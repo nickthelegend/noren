@@ -41,8 +41,8 @@ describe('Noren SDK: deposit and earn, borrow, reputation, World ID', () => {
     const dep = await c.deposit({ asset: NATIVE_ETH, amount: 10n ** 18n })
     expect(dep.shares).toBeGreaterThan(0n)
     expect(await bal(WETH, dep.vault)).toBe(10n ** 18n)
-    const nv = await c.deposit({ asset: STOCKS.NVDA, amount: 2n * 10n ** 18n })
-    expect(nv.assets).toBe(2n * 10n ** 18n)
+    const nv = await c.deposit({ asset: STOCKS.NVDA, amount: 2n * 10n ** 8n })
+    expect(nv.assets).toBe(2n * 10n ** 8n)
     console.log('fork tx deposit 1 ETH', dep.hash, '| deposit 2 NVDA', nv.hash)
 
     // credit limit with the deposits only

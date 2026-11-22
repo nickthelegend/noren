@@ -38,7 +38,7 @@ describe('Noren SDK: loans that pay themselves down', () => {
   it('1 ETH + 1 NVDA locked, 500 USDC borrowed, real Aqua fills, keeper harvest repays exactly the yield', async () => {
     const c = createNorenEarn({ publicClient, walletClient: wallet(customer), addresses: deployment })
     await c.deposit({ asset: NATIVE_ETH, amount: 10n ** 18n })
-    await c.deposit({ asset: STOCKS.NVDA, amount: 10n ** 18n })
+    await c.deposit({ asset: STOCKS.NVDA, amount: 10n ** 8n })
     await c.lock({ asset: NATIVE_ETH })
     await c.lock({ asset: STOCKS.NVDA })
     await c.borrow({ amountUsdc: 500_000_000n })
@@ -52,7 +52,7 @@ describe('Noren SDK: loans that pay themselves down', () => {
     // real fills: a trader buys ETH and NVDA from the vaults' Aqua asks
     const t = createNorenEarn({ publicClient, walletClient: wallet(trader), addresses: deployment })
     const ethSale = await t.buyAsset({ asset: WETH, amountOut: 3n * 10n ** 17n })
-    const nvdaSale = await t.buyAsset({ asset: STOCKS.NVDA, amountOut: 25n * 10n ** 16n })
+    const nvdaSale = await t.buyAsset({ asset: STOCKS.NVDA, amountOut: 25n * 10n ** 6n })
     expect(ethSale.sale.maker.toLowerCase()).toBe(c.vaultFor(NATIVE_ETH).toLowerCase())
     expect(nvdaSale.sale.maker.toLowerCase()).toBe(c.vaultFor(STOCKS.NVDA).toLowerCase())
     const fees = ethSale.sale.feeUsdc + nvdaSale.sale.feeUsdc

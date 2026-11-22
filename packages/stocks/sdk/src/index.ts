@@ -5,6 +5,7 @@ import {
   encodeAbiParameters,
   keccak256,
   defineChain,
+  parseAbi,
   hashDomain,
   parseSignature,
   zeroAddress,
@@ -16,10 +17,10 @@ import {
   type TransactionReceipt,
   type WalletClient,
 } from 'viem'
-import { aquaAbi, erc20PermitAbi, norenAssetOracleAbi, norenCreditAbi, norenCreditLensAbi, norenGatewayAbi, norenLiquidityAbi, norenReputationAbi, norenVaultAbi, stockTokenAbi, v4QuoterAbi } from './abi.js'
+import { aquaAbi, erc20PermitAbi, norenAssetOracleAbi, norenCreditAbi, norenCreditLensAbi, norenGatewayAbi, norenLiquidityAbi, norenReputationAbi, norenVaultAbi } from './abi.js'
 import {
   AQUA,
-  V4_QUOTER,
+  AERODROME_FACTORY,
   defaultPegTerms,
   formatUnitsTrim,
   liquidationPriceUsd8,
@@ -91,6 +92,9 @@ export function attestationCommitment(kind: number, proofId: Hex, salt: Hex): He
 export function attestationKindsOf(bitmap: bigint): AttestationKind[] {
   return (Object.keys(ATTESTATION_KINDS) as AttestationKind[]).filter((k) => (bitmap >> BigInt(ATTESTATION_KINDS[k])) & 1n)
 }
+
+const aerodromeFactoryAbi = parseAbi(['function getPool(address tokenA, address tokenB, bool stable) view returns (address)'])
+const aerodromePoolAbi = parseAbi(['function getAmountOut(uint256 amountIn, address tokenIn) view returns (uint256)'])
 
 export function createNorenStocks({
   publicClient,
@@ -168,7 +172,8 @@ export function createNorenStocks({
         separator.toLowerCase(),
     )
     if (!version) return undefined
-    const deadline = BigInt(Math.floor(Date.now() / 1000) + 3600)
+    // From the chain, not the wall clock: a fork may run ahead of real time.
+    const deadline = (await pc.getBlock()).timestamp + 3600n
     const signature = (await wc.signTypedData({
       account: wc.account,
       domain: { name, version, chainId, verifyingContract: asset },
@@ -430,8 +435,8 @@ export function createNorenStocks({
 
   /**
    * Pay-in-3 schedule and liquidation terms in the app's words: "Your 10 NVDA liquidates if
-   * NVDA < $X or if you miss two payments". X uses the outstanding debt, the live Stock Token
-   * uiMultiplier, the USDC/USD feed and NorenCredit's liquidation threshold, the same inputs as
+   * NVDA < $X or if you miss two payments". X uses the outstanding debt, the stock's Chainlink
+   * total-return price (multiplier 1e18 on Base), the USDC/USD feed and NorenCredit's liquidation threshold, the same inputs as
    * NorenCredit.planLiquidatable.
    */
   const liquidationInfo = async (planId: bigint) => {
@@ -611,9 +616,9 @@ export function createNorenStocks({
   }
 
   /**
-   * Best execution for selling `amountIn` of `asset`: the best Aqua maker quote (Chainlink-pegged)
-   * next to the live Uniswap v4 pool (fee 0.3%, tick spacing 60, no hooks) and the Chainlink value.
-   * Uniswap is quoted only; Noren routes to the maker. A v4 quote that cannot be read is null with a reason.
+   * Best execution for selling `amountIn` of `asset`: the best Aqua maker quote (Chainlink-pegged) next to the live
+   * Aerodrome v2 volatile pool for the asset and USDC, and the Chainlink value. Aerodrome is quoted only; Noren routes
+   * to the maker. An Aerodrome quote that cannot be read (no pool, no liquidity) is null with a reason.
    */
   const bestExecution = async ({ asset, amountIn }: { asset: Address; amountIn: bigint }) => {
     const liquidity = needLiquidity()
@@ -622,24 +627,20 @@ export function createNorenStocks({
       read(addresses.oracle, norenAssetOracleAbi, 'valueUsd8', [asset, amountIn]),
     ])) as [[Hex, bigint], bigint]
     const chainlinkUsdc = (await read(addresses.oracle, norenAssetOracleAbi, 'usd8ToUsdc', [valueUsd8, 0])) as bigint
-    let uniswapV4Usdc: bigint | null = null
-    let uniswapV4Error: string | null = null
+    let aerodromeUsdc: bigint | null = null
+    let aerodromeError: string | null = null
+    let aerodromePool: Address | null = null
     try {
-      const [c0, c1] = BigInt(addresses.usdc) < BigInt(asset) ? [addresses.usdc, asset] : [asset, addresses.usdc]
-      const { result } = await pc.simulateContract({
-        address: V4_QUOTER,
-        abi: v4QuoterAbi,
-        functionName: 'quoteExactInputSingle',
-        args: [{ poolKey: { currency0: c0, currency1: c1, fee: 3000, tickSpacing: 60, hooks: zeroAddress }, zeroForOne: c0 === asset, exactAmount: amountIn, hookData: '0x' }],
-      })
-      uniswapV4Usdc = (result as [bigint, bigint])[0]
+      aerodromePool = (await read(AERODROME_FACTORY, aerodromeFactoryAbi, 'getPool', [asset, addresses.usdc, false])) as Address
+      if (aerodromePool === zeroAddress) throw new Error('no Aerodrome volatile pool for this asset and USDC')
+      aerodromeUsdc = (await read(aerodromePool, aerodromePoolAbi, 'getAmountOut', [amountIn, asset])) as bigint
     } catch (e) {
-      uniswapV4Error = (e as Error).message.split('\n')[0]
+      aerodromeError = (e as Error).message.split('\n')[0]
     }
     const maker = BigInt(strategyHash) === 0n ? null : { strategyHash, usdcOut: makerUsdc }
-    const winner = maker && (uniswapV4Usdc === null || makerUsdc >= uniswapV4Usdc) ? 'aqua-maker' : uniswapV4Usdc !== null ? 'uniswap-v4' : 'none'
+    const winner = maker && (aerodromeUsdc === null || makerUsdc >= aerodromeUsdc) ? 'aqua-maker' : aerodromeUsdc !== null ? 'aerodrome' : 'none'
     const bps = (x: bigint | null) => (x === null || chainlinkUsdc === 0n ? null : Number(((chainlinkUsdc - x) * 10_000n) / chainlinkUsdc))
-    return { asset, amountIn, chainlinkUsdc, maker, makerDiscountBps: bps(maker ? makerUsdc : null), uniswapV4Usdc, uniswapV4DiscountBps: bps(uniswapV4Usdc), uniswapV4Error, winner }
+    return { asset, amountIn, chainlinkUsdc, maker, makerDiscountBps: bps(maker ? makerUsdc : null), aerodromePool, aerodromeUsdc, aerodromeDiscountBps: bps(aerodromeUsdc), aerodromeError, winner }
   }
 
   // ---------------------------------------------------------------- vault

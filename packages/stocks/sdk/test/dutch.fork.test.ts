@@ -84,7 +84,7 @@ describe('Noren SDK: partial Dutch-auction liquidation through SwapVM', () => {
     await c.applyAttestation(signed)
     const id = toHex(crypto.getRandomValues(new Uint8Array(32)))
     await m.createInvoice({ invoiceId: id, amountUsdc: 300_000_000n, expiry: BigInt(Math.floor(Date.now() / 1000) + 86400) })
-    const plan = await c.openPlan({ invoiceId: id, merchant: merchant.address, collateral: STOCKS.NVDA, collateralAmount: 3n * 10n ** 18n })
+    const plan = await c.openPlan({ invoiceId: id, merchant: merchant.address, collateral: STOCKS.NVDA, collateralAmount: 4n * 10n ** 8n })
 
     const k = createNorenDutch({ publicClient, walletClient: wallet(keeper), addresses: deployment })
     const healthy = await k.auctionStatus(plan.planId)
@@ -122,11 +122,11 @@ describe('Noren SDK: partial Dutch-auction liquidation through SwapVM', () => {
     const p = (await publicClient.readContract({ address: deployment.credit, abi: norenCreditAbi, functionName: 'plan', args: [plan.planId] })) as any
     expect(p.status).toBe(1) // still Active
     expect(p.paid).toBe(2)
-    expect(p.collateralAmount).toBe(3n * 10n ** 18n - res.filled.collateralSold - res.filled.keeperBonus)
+    expect(p.collateralAmount).toBe(4n * 10n ** 8n - res.filled.collateralSold - res.filled.keeperBonus)
     const after = await k.auctionStatus(plan.planId)
     expect(after.open).toBe(false)
     expect(after.liquidatable).toBe(false)
     await expect(k.fillPartialLiquidation({ planId: plan.planId })).rejects.toThrow(/AuctionNotOpen/)
-    console.log(`fill ${res.receipt.transactionHash}: sold ${res.filled.collateralSold} NVDA wei, keeper ${res.filled.keeperBonus}, plan keeps ${p.collateralAmount}`)
+    console.log(`fill ${res.receipt.transactionHash}: sold ${res.filled.collateralSold} NVDA raw units (8 decimals), keeper ${res.filled.keeperBonus}, plan keeps ${p.collateralAmount}`)
   })
 })

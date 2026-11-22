@@ -6,8 +6,8 @@ import { STOCKS, USDC, WETH } from './addresses.js'
 export const AQUA = '0x1111113CCf1426A8E30e2bfF5E005d929bF6a90a' as Address
 /** Official AquaSwapVMRouter v1.0.2. Noren's flows use its own build with NorenOraclePeg added (addresses.swapRouter). */
 export const OFFICIAL_SWAPVM_ROUTER = '0x111111338c5091E8440b67B168bAe16a668AC0De' as Address
-/** Uniswap v4 V4Quoter on Base (best-execution comparison only). */
-export const V4_QUOTER = '0x8Dc178eFB8111BB0973Dd9d722ebeFF267c98F94' as Address
+/** Aerodrome v2 PoolFactory on Base: the venue that lists Coinbase stock pools (best-execution comparison only). */
+export const AERODROME_FACTORY = '0x420DD381b31aEf6683db6B902084cB0FFECe40Da' as Address
 /** NorenLiquidity.PegTerms.askSpreadBps value for a buy-only strategy. */
 export const ONE_SIDED = 0xffff
 

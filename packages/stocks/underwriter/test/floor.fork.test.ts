@@ -35,7 +35,7 @@ it('fresh wallet with Stock Tokens: tier 1 floor, fully secured line opens', asy
   const donorWallet = createWalletClient({ account: donor, transport: http(rpc) })
   const chain = { id: await client.getChainId(), name: 'fork', nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 }, rpcUrls: { default: { http: [rpc] } } }
   await client.waitForTransactionReceipt({
-    hash: await donorWallet.writeContract({ chain, address: STOCKS.NVDA, abi: parseAbi(['function transfer(address,uint256) returns (bool)']), functionName: 'transfer', args: [fresh.address, 10n ** 18n] }),
+    hash: await donorWallet.writeContract({ chain, address: STOCKS.NVDA, abi: parseAbi(['function transfer(address,uint256) returns (bool)']), functionName: 'transfer', args: [fresh.address, 10n ** 8n] }),
   })
   await client.request({ method: 'anvil_setBalance', params: [fresh.address, '0x16345785D8A0000'] } as any) // 0.1 ETH for gas on the fork
 
@@ -58,7 +58,7 @@ it('fresh wallet with Stock Tokens: tier 1 floor, fully secured line opens', asy
   const terms = await sdk.creditTerms(fresh.address)
   expect(terms.tier).toBe(decision.terms!.tier)
   const limit = terms.limitUsdc < 100_000_000n ? terms.limitUsdc : 100_000_000n
-  const line = await sdk.openCreditLine({ collateral: STOCKS.NVDA, collateralAmount: 10n ** 18n, limitUsdc6: limit, expiry: BigInt(Math.floor(Date.now() / 1000) + 7 * 86400) })
+  const line = await sdk.openCreditLine({ collateral: STOCKS.NVDA, collateralAmount: 10n ** 8n, limitUsdc6: limit, expiry: BigInt(Math.floor(Date.now() / 1000) + 7 * 86400) })
   expect(line.collateralValueUsd8 * 10000n).toBeGreaterThanOrEqual(limit * 100n * BigInt(terms.ratioBps))
 }, 180_000)
 
@@ -66,13 +66,10 @@ it('fresh wallet without Stock Tokens is declined with its factors', async () =>
   const fresh = privateKeyToAccount(generatePrivateKey())
   const history = await readWalletHistory(fresh.address, { contractRpc: rpc })
   const decision = await decideTerms(history)
-  if (decision.zg.status === 'refused') {
-    // deterministic path (0G not configured): no stock, no history -> declined
-    expect(decision.sign).toBe(false)
-    expect(decision.terms).toBeNull()
-  } else {
-    expect(decision.logEntry?.zgRequestId).toBeTruthy() // 0G decided; its decision stands
-  }
+  // deterministic path: no stock, no history -> declined
+  expect(decision.source).toBe('refused')
+  expect(decision.sign).toBe(false)
+  expect(decision.terms).toBeNull()
   expect(decision.score.factors.length).toBe(6) // five history factors + offchainProof (Reclaim)
   for (const f of decision.score.factors) expect(f.source.length).toBeGreaterThan(0)
 }, 180_000)

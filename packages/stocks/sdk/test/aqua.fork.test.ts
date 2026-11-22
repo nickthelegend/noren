@@ -68,13 +68,16 @@ describe('Noren SDK: Aqua makers, pay with stocks, Pay in 3, liquidation through
     expect(after.aquaUsdc).toBe(0n)
   })
 
-  it('compares the maker quote with Uniswap v4 for best execution', async () => {
+  it('compares the maker quote with the Aerodrome pool for best execution', async () => {
     const c = createNorenStocks({ publicClient, addresses: deployment })
-    const best = await c.bestExecution({ asset: STOCKS.NVDA, amountIn: 10n ** 18n })
+    const best = await c.bestExecution({ asset: STOCKS.NVDA, amountIn: 10n ** 8n })
     expect(best.maker).not.toBeNull()
     expect(best.chainlinkUsdc).toBeGreaterThan(best.maker!.usdcOut)
-    // The snapshot only holds warmed v4 pool state; an unreadable quote is reported, never invented.
-    if (best.uniswapV4Usdc === null) expect(best.uniswapV4Error).toBeTruthy()
+    // The real Aerodrome NVDAc/USDC pool on Base is nearly empty: the pegged maker pays far more.
+    expect(best.aerodromePool).not.toBeNull()
+    if (best.aerodromeUsdc === null) expect(best.aerodromeError).toBeTruthy()
+    else expect(best.maker!.usdcOut).toBeGreaterThan(best.aerodromeUsdc)
+    expect(best.winner).toBe('aqua-maker')
     console.log('best execution 1 NVDA', best)
   })
 
@@ -100,13 +103,13 @@ describe('Noren SDK: Aqua makers, pay with stocks, Pay in 3, liquidation through
     await c.applyAttestation(signed)
     const id = invoiceId()
     await m.createInvoice({ invoiceId: id, amountUsdc: 300_000_000n, expiry: expiry() })
-    const opened = await c.openPlan({ invoiceId: id, merchant: merchant.address, collateral: STOCKS.NVDA, collateralAmount: 3n * 10n ** 18n })
+    const opened = await c.openPlan({ invoiceId: id, merchant: merchant.address, collateral: STOCKS.NVDA, collateralAmount: 4n * 10n ** 8n })
     const info = await c.liquidationInfo(opened.planId)
     expect(info.schedule).toHaveLength(3)
     expect(info.schedule.reduce((a, s) => a + s.amountUsdc, 0n)).toBe(300_000_000n)
     expect(info.liquidationPriceUsd8).toBeGreaterThan(0n)
     expect(info.liquidationPriceUsd8).toBeLessThan(info.priceUsd8)
-    expect(info.message).toMatch(/^Your 3(\.\d+)? NVDA liquidates if NVDA < \$\d+(\.\d+)? or if you miss two payments$/)
+    expect(info.message).toMatch(/^Your 4(\.\d+)? NVDA liquidates if NVDA < \$\d+(\.\d+)? or if you miss two payments$/)
     console.log(info.message)
 
     // miss installments 1 and 2 (interval and grace are 15 minutes on the demo fork)
