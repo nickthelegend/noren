@@ -27,7 +27,7 @@ describe('scoreWallet', () => {
 })
 
 describe('collateral-only floor', () => {
-  const unknownAge = { status: 'unavailable' as const, source: 'robinhood-mainnet:eth_getLogs(Transfer)', note: 'No activity on Robinhood mainnet yet', days: 0 }
+  const unknownAge = { status: 'unavailable' as const, source: 'base-mainnet:eth_getLogs(Transfer)', note: 'No activity on Base mainnet yet', days: 0 }
   const fresh = (stockUsd: bigint) =>
     make({
       accountAge: unknownAge,
@@ -63,7 +63,7 @@ describe('collateral-only floor', () => {
     const age = s.factors.find((f) => f.id === 'accountAge')!
     expect(age.value).toBe('unknown')
     expect(age.points).toBe(0)
-    expect(age.source).toContain('robinhood-mainnet')
+    expect(age.source).toContain('base-mainnet')
   })
 
   it('never lowers terms that history already earned', () => {

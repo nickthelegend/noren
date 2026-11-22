@@ -1,4 +1,4 @@
-// Noren on Robinhood Chain: typed helpers for checkout (pay with stocks through 1inch Aqua makers),
+// Noren on Base: typed helpers for checkout (pay with stocks through 1inch Aqua makers),
 // Pay in 3, the Arc credit line, Aqua maker strategies and liquidations through SwapVM.
 import {
   decodeEventLog,
@@ -92,7 +92,7 @@ export function attestationKindsOf(bitmap: bigint): AttestationKind[] {
   return (Object.keys(ATTESTATION_KINDS) as AttestationKind[]).filter((k) => (bitmap >> BigInt(ATTESTATION_KINDS[k])) & 1n)
 }
 
-export function createNorenRobinhood({
+export function createNorenStocks({
   publicClient,
   walletClient,
   addresses,
@@ -120,7 +120,7 @@ export function createNorenRobinhood({
       wc.chain ??
       defineChain({
         id: await pc.getChainId(),
-        name: 'Robinhood Chain',
+        name: 'Base',
         nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
         rpcUrls: { default: { http: [addresses.rpcUrl ?? 'http://127.0.0.1:8720'] } },
       })
@@ -161,7 +161,7 @@ export function createNorenRobinhood({
       read(asset, erc20PermitAbi, 'nonces', [account()]),
       pc.getChainId(),
     ])) as [string, Hex, bigint, number]
-    // USDC and Robinhood Stock Tokens both use version "1" (probed); verify against the chain.
+    // USDC and Coinbase tokenized stocks both use version "1" (probed); verify against the chain.
     const version = ['1', '2'].find(
       (v) =>
         hashDomain({ domain: { name, version: v, chainId: BigInt(chainId), verifyingContract: asset }, types: { EIP712Domain: EIP712_DOMAIN } }).toLowerCase() ===

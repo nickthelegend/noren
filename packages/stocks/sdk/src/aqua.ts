@@ -2,11 +2,11 @@
 import type { Address, Hex } from 'viem'
 import { STOCKS, USDC, WETH } from './addresses.js'
 
-/** Official 1inch deployments on Robinhood Chain (github.com/1inch/aqua deployments.md). */
+/** Official 1inch deployments on Base (github.com/1inch/aqua deployments.md). */
 export const AQUA = '0x1111113CCf1426A8E30e2bfF5E005d929bF6a90a' as Address
 /** Official AquaSwapVMRouter v1.0.2. Noren's flows use its own build with NorenOraclePeg added (addresses.swapRouter). */
 export const OFFICIAL_SWAPVM_ROUTER = '0x111111338c5091E8440b67B168bAe16a668AC0De' as Address
-/** Uniswap v4 V4Quoter on Robinhood Chain (best-execution comparison only). */
+/** Uniswap v4 V4Quoter on Base (best-execution comparison only). */
 export const V4_QUOTER = '0x8Dc178eFB8111BB0973Dd9d722ebeFF267c98F94' as Address
 /** NorenLiquidity.PegTerms.askSpreadBps value for a buy-only strategy. */
 export const ONE_SIDED = 0xffff
@@ -30,7 +30,7 @@ export const defaultPegTerms = (asset: Address, overrides: Partial<PegTerms> = {
   ...overrides,
 })
 
-/** Ticker for a Robinhood asset address ("ETH" for WETH, "USDC" for USDC). */
+/** Ticker for a Base asset address ("ETH" for WETH, "USDC" for USDC). */
 export function symbolOf(asset: Address): string {
   const a = asset.toLowerCase()
   if (a === WETH.toLowerCase()) return 'ETH'

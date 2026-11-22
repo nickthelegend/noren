@@ -4,7 +4,7 @@ import { norenCreditAbi, norenReputationAbi } from '../../sdk/src/abi.js'
 import { ACCOUNT_AGE_TYPES } from '../../sdk/src/earn.js'
 import type { Attestation } from '../../sdk/src/index.js'
 
-// Anvil published dev key #9: used only when the target is a local chain-4663 fork.
+// Anvil published dev key #9: used only when the target is a local Base (chain 8453) fork.
 const DEV_KEY = '0x2a871d0798f97d79848a013d4936a73bf4cc922c825d33c1cf7073dff6d409c6' as Hex
 
 export const attestationTypes = {
@@ -39,13 +39,13 @@ export async function signAttestation({
   if (terms.tier === 0) return { declined: true, reason: 'Tier 0 has no credit limit' }
   const url = publicClient.transport.url ?? ''
   // EIP-712 must use the chain id the contract sees (block.chainid); a local fork may be re-tagged
-  // to Robinhood testnet (46630) for the CRE simulator, so read it rather than trust the caller.
+  // (the caller can be wrong), so read it rather than trust the caller.
   const liveChainId = await publicClient.getChainId()
   if (liveChainId !== chainId) throw new Error(`Chain id mismatch: RPC reports ${liveChainId}, caller passed ${chainId}`)
   const loopback = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|\/|$)/.test(url)
-  const local = loopback && (chainId === 4663 || chainId === 46630)
-  const key = process.env.NOREN_RH_UNDERWRITER_KEY as Hex | undefined
-  if (!key && !local) throw new Error('Setup required: NOREN_RH_UNDERWRITER_KEY')
+  const local = loopback && chainId === 8453
+  const key = process.env.NOREN_BASE_UNDERWRITER_KEY as Hex | undefined
+  if (!key && !local) throw new Error('Setup required: NOREN_BASE_UNDERWRITER_KEY')
   const account = privateKeyToAccount(key ?? DEV_KEY)
 
   const [expected, minRatio, nonce] = await Promise.all([
@@ -96,9 +96,9 @@ export async function signAccountAge({
   if (!(ageDays > 0)) return { declined: true, reason: 'Account age unknown or under a day: nothing to attest' }
   const url = publicClient.transport.url ?? ''
   const chainId = await publicClient.getChainId()
-  const local = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|\/|$)/.test(url) && (chainId === 4663 || chainId === 46630)
-  const key = process.env.NOREN_RH_UNDERWRITER_KEY as Hex | undefined
-  if (!key && !local) throw new Error('Setup required: NOREN_RH_UNDERWRITER_KEY')
+  const local = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|\/|$)/.test(url) && chainId === 8453
+  const key = process.env.NOREN_BASE_UNDERWRITER_KEY as Hex | undefined
+  if (!key && !local) throw new Error('Setup required: NOREN_BASE_UNDERWRITER_KEY')
   const signer = privateKeyToAccount(key ?? DEV_KEY)
   const now = (await publicClient.getBlock()).timestamp
   const firstSeenAt = now - BigInt(Math.floor(ageDays)) * 86_400n

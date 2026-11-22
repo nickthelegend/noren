@@ -1,14 +1,14 @@
 import { beforeAll, afterAll, describe, it, expect } from 'vitest'
 import { createPublicClient, createWalletClient, http, toHex, type Hex } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
-import { createNorenRobinhood, STOCKS, USDC, INSTALLMENTS } from '../src/index.js'
+import { createNorenStocks, STOCKS, USDC, INSTALLMENTS } from '../src/index.js'
 import { erc20PermitAbi, norenCreditAbi } from '../src/abi.js'
 import { loadForkDeployment } from '../src/node.js'
 import { signAttestation } from '../../underwriter/src/attest.js'
 
 // Anvil published dev keys, local fork only: #1 customer, #2 merchant, #3 Aqua maker, #4 keeper.
 const setup = 'Setup required: sh scripts/fork-snapshot.sh && sh scripts/serve-snapshot.sh (deployment with NorenLiquidity)'
-const rpc = process.env.NOREN_RH_RPC ?? 'http://127.0.0.1:8720'
+const rpc = process.env.NOREN_BASE_RPC ?? 'http://127.0.0.1:8720'
 const customer = privateKeyToAccount('0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d')
 const merchant = privateKeyToAccount('0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a')
 const maker = privateKeyToAccount('0x7c852118294e51e653712a81e05800f419141751be58f605c371e15141b007a6')
@@ -19,7 +19,7 @@ let deployment: ReturnType<typeof loadForkDeployment>, snapshot: Hex
 beforeAll(async () => {
   try {
     deployment = loadForkDeployment()
-    if ((await publicClient.getChainId()) !== 4663 || !deployment.liquidity || !(await publicClient.getBytecode({ address: deployment.liquidity }))) throw new Error(setup)
+    if ((await publicClient.getChainId()) !== 8453 || !deployment.liquidity || !(await publicClient.getBytecode({ address: deployment.liquidity }))) throw new Error(setup)
     snapshot = (await publicClient.request({ method: 'evm_snapshot' } as any)) as Hex
   } catch {
     throw new Error(setup)
@@ -34,8 +34,8 @@ const bal = (token: Hex, who: Hex) => publicClient.readContract({ address: token
 
 describe('Noren SDK: Aqua makers, pay with stocks, Pay in 3, liquidation through SwapVM', () => {
   it('routes a stock payment to the seeded maker and books its fee', async () => {
-    const m = createNorenRobinhood({ publicClient, walletClient: wallet(merchant), addresses: deployment })
-    const c = createNorenRobinhood({ publicClient, walletClient: wallet(customer), addresses: deployment })
+    const m = createNorenStocks({ publicClient, walletClient: wallet(merchant), addresses: deployment })
+    const c = createNorenStocks({ publicClient, walletClient: wallet(customer), addresses: deployment })
     const id = invoiceId()
     await m.createInvoice({ invoiceId: id, amountUsdc: 50_000_000n, expiry: expiry() })
     const q = await c.quote({ merchant: merchant.address, invoiceId: id, asset: STOCKS.NVDA })
@@ -54,7 +54,7 @@ describe('Noren SDK: Aqua makers, pay with stocks, Pay in 3, liquidation through
   })
 
   it('a new maker ships, quotes and docks a strategy', async () => {
-    const mk = createNorenRobinhood({ publicClient, walletClient: wallet(maker), addresses: deployment })
+    const mk = createNorenStocks({ publicClient, walletClient: wallet(maker), addresses: deployment })
     const shipped = await mk.shipMakerStrategy({ asset: STOCKS.TSLA, usdcAmount: 1_000_000_000n, terms: { bidSpreadBps: 40, salt: 7n } })
     expect(shipped.strategyHash).toMatch(/^0x[0-9a-f]{64}$/)
     const pos = await mk.makerPositions(maker.address)
@@ -69,7 +69,7 @@ describe('Noren SDK: Aqua makers, pay with stocks, Pay in 3, liquidation through
   })
 
   it('compares the maker quote with Uniswap v4 for best execution', async () => {
-    const c = createNorenRobinhood({ publicClient, addresses: deployment })
+    const c = createNorenStocks({ publicClient, addresses: deployment })
     const best = await c.bestExecution({ asset: STOCKS.NVDA, amountIn: 10n ** 18n })
     expect(best.maker).not.toBeNull()
     expect(best.chainlinkUsdc).toBeGreaterThan(best.maker!.usdcOut)
@@ -79,9 +79,9 @@ describe('Noren SDK: Aqua makers, pay with stocks, Pay in 3, liquidation through
   })
 
   it('Pay in 3: schedule, "liquidates if NVDA < $X or if you miss two payments", then a keeper liquidates through makers', async () => {
-    const m = createNorenRobinhood({ publicClient, walletClient: wallet(merchant), addresses: deployment })
-    const c = createNorenRobinhood({ publicClient, walletClient: wallet(customer), addresses: deployment })
-    const k = createNorenRobinhood({ publicClient, walletClient: wallet(keeper), addresses: deployment })
+    const m = createNorenStocks({ publicClient, walletClient: wallet(merchant), addresses: deployment })
+    const c = createNorenStocks({ publicClient, walletClient: wallet(customer), addresses: deployment })
+    const k = createNorenStocks({ publicClient, walletClient: wallet(keeper), addresses: deployment })
     expect(Number(await publicClient.readContract({ address: deployment.credit, abi: norenCreditAbi, functionName: 'INSTALLMENTS' }))).toBe(INSTALLMENTS)
     // Shorten the schedule to 15-minute installments on this fork (owner = Anvil key #0; evm_revert
     // restores it) so two missed payments fit inside the feeds' maximum age.
@@ -95,7 +95,7 @@ describe('Noren SDK: Aqua makers, pay with stocks, Pay in 3, liquidation through
       chain: null,
     })
     await publicClient.waitForTransactionReceipt({ hash: setParams })
-    const signed = await signAttestation({ borrower: customer.address, terms: { tier: 3, limitUsdc: 2_500_000_000n, collateralRatioBps: 13000 }, credit: deployment.credit, chainId: 4663, publicClient })
+    const signed = await signAttestation({ borrower: customer.address, terms: { tier: 3, limitUsdc: 2_500_000_000n, collateralRatioBps: 13000 }, credit: deployment.credit, chainId: 8453, publicClient })
     if (signed.declined) throw new Error(signed.reason)
     await c.applyAttestation(signed)
     const id = invoiceId()

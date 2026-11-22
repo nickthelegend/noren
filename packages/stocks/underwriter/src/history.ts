@@ -1,12 +1,12 @@
 // Wallet history for the Noren underwriter. Every factor says where it came from:
-// - account age and transaction count: Robinhood Chain MAINNET (the wallet's real history)
-// - Stock Token / ETH / USDC holdings and Noren repayments: the chain NorenCredit lives on (the
+// - account age and transaction count: Base MAINNET (the wallet's real history)
+// - Coinbase stock / ETH / USDC holdings and Noren repayments: the chain NorenCredit lives on (the
 //   configured contract RPC: the local fork in dev, mainnet in production), because that is where
 //   the collateral will be locked.
 // Nothing is invented: a source that fails is reported as unavailable with the reason.
 import { createPublicClient, http, padHex, parseAbiItem, toHex, type Address, type PublicClient } from 'viem'
-import { aggregatorV3Abi, erc20PermitAbi, norenCreditAbi, stockTokenAbi } from '../../sdk/src/abi.js'
-import { FEEDS, ROBINHOOD_RPC, STOCKS, USDC, WETH } from '../../sdk/src/addresses.js'
+import { aggregatorV3Abi, b20AssetAbi, erc20PermitAbi, norenCreditAbi } from '../../sdk/src/abi.js'
+import { FEEDS, BASE_RPC, STOCKS, USDC, WETH } from '../../sdk/src/addresses.js'
 import { loadForkDeployment } from '../../sdk/src/node.js'
 
 export type FactorData = { status: 'available' | 'unavailable'; source: string; note: string }
@@ -30,28 +30,28 @@ const TRANSFER = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523
 const LOG_WINDOW = 10_000_000n // this RPC allows 10M-block ranges for one address + one topic
 const AGE_CACHE_MS = 10 * 60_000
 /** Upper bound on the first-activity scan so /attest stays responsive; past it the age is reported unknown. */
-const AGE_SCAN_BUDGET_MS = Number(process.env.NOREN_RH_AGE_SCAN_MS ?? 30_000)
+const AGE_SCAN_BUDGET_MS = Number(process.env.NOREN_BASE_AGE_SCAN_MS ?? 30_000)
 
 const clientFor = (url: string): PublicClient =>
   createPublicClient({ transport: http(url, { fetchOptions: { headers: { 'user-agent': 'curl/8.7.1' } }, retryCount: 4, retryDelay: 1_500 }) })
 const why = (e: unknown) => (e instanceof Error ? e.message.split('\n')[0].slice(0, 200) : String(e))
 const isLoopback = (url: string) => /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|\/|$)/.test(url)
-const chainLabel = (url: string) => (isLoopback(url) ? 'local-fork' : 'robinhood-mainnet')
+const chainLabel = (url: string) => (isLoopback(url) ? 'local-fork' : 'base-mainnet')
 const ageCache = new Map<string, { until: number; value: WalletHistory['accountAge'] }>()
 
 /** Optional: Blockscout PRO with an API key. The public explorer API sits behind a Cloudflare challenge (403). */
 async function blockscoutFirstBlock(address: Address): Promise<bigint | undefined> {
   const key = process.env.BLOCKSCOUT_API_KEY
   if (!key) return undefined
-  const res = await fetch(`https://api.blockscout.com/4663/api/v2/addresses/${address}?apikey=${encodeURIComponent(key)}`)
+  const res = await fetch(`https://api.blockscout.com/8453/api/v2/addresses/${address}?apikey=${encodeURIComponent(key)}`)
   if (!res.ok) throw new Error(`Blockscout PRO HTTP ${res.status}`)
   const data = (await res.json()) as { creation_block_number?: number | string }
   return data.creation_block_number === undefined ? undefined : BigInt(data.creation_block_number)
 }
 
 /**
- * First activity on mainnet. Historical state is pruned on the public RPC (only ~10 minutes is
- * kept), so a nonce/balance binary search over old blocks is impossible; instead the earliest
+ * First activity on mainnet. The public RPC does not serve state from the wallet's first days, so a
+ * nonce/balance binary search over old blocks is impossible; instead the earliest
  * inbound USDC/WETH/Stock Token Transfer log of the address is found with eth_getLogs (a lower bound
  * on age). A wallet with nonce 0 and no token balance has no activity to date.
  */
@@ -63,9 +63,9 @@ async function accountAge(address: Address, mainnet: PublicClient, nonce: number
     let first = await blockscoutFirstBlock(address).catch(() => undefined)
     let source = 'blockscout-pro'
     if (first === undefined) {
-      source = 'robinhood-mainnet:eth_getLogs(Transfer)'
+      source = 'base-mainnet:eth_getLogs(Transfer)'
       if (nonce === 0 && !hasBalances) {
-        result = { status: 'unavailable', source, note: 'No activity on Robinhood mainnet yet (nonce 0, no token balance): age unknown', days: 0 }
+        result = { status: 'unavailable', source, note: 'No activity on Base mainnet yet (nonce 0, no token balance): age unknown', days: 0 }
         ageCache.set(address.toLowerCase(), { until: Date.now() + AGE_CACHE_MS, value: result })
         return result
       }
@@ -92,7 +92,7 @@ async function accountAge(address: Address, mainnet: PublicClient, nonce: number
       result = { status: 'available', source, note, days: Math.max(0, Number((b.timestamp - a.timestamp) / 86_400n)) }
     }
   } catch (e) {
-    result = { status: 'unavailable', source: 'robinhood-mainnet:eth_getLogs(Transfer)', note: `age unknown: ${why(e)}`, days: 0 }
+    result = { status: 'unavailable', source: 'base-mainnet:eth_getLogs(Transfer)', note: `age unknown: ${why(e)}`, days: 0 }
   }
   ageCache.set(address.toLowerCase(), { until: Date.now() + AGE_CACHE_MS, value: result })
   return result
@@ -123,7 +123,8 @@ async function earliestLog(client: PublicClient, token: Address, topics: (string
   }
 }
 
-/** Balances on `client`'s chain valued with Chainlink (decimals read live, Stock Tokens x uiMultiplier). */
+/** Balances on `client`'s chain valued with Chainlink (decimals read live). A Coinbase stock's feed is the total-return
+ *  value of one raw token, so value = raw x price; shares (raw x the B20 multiplier) are reported for display. */
 async function holdings(address: Address, client: PublicClient, label: string): Promise<WalletHistory['holdings']> {
   const assets: AssetHolding[] = []
   const failures: string[] = []
@@ -138,14 +139,14 @@ async function holdings(address: Address, client: PublicClient, label: string): 
       const raw = token ? await client.readContract({ address: token, abi: erc20PermitAbi, functionName: 'balanceOf', args: [address] }) : await client.getBalance({ address })
       if (raw === 0n) continue
       const decimals = token ? Number(await client.readContract({ address: token, abi: erc20PermitAbi, functionName: 'decimals' })) : 18
-      const mult = stock && token ? await client.readContract({ address: token, abi: stockTokenAbi, functionName: 'uiMultiplier' }) : 10n ** 18n
+      const mult = stock && token ? await client.readContract({ address: token, abi: b20AssetAbi, functionName: 'multiplier' }) : 10n ** 18n
       const [dec, round] = await Promise.all([
         client.readContract({ address: feed, abi: aggregatorV3Abi, functionName: 'decimals' }),
         client.readContract({ address: feed, abi: aggregatorV3Abi, functionName: 'latestRoundData' }),
       ])
       if (round[1] <= 0n || round[3] <= 0n) throw new Error('invalid feed answer or timestamp')
       const priceUsd8 = dec >= 8 ? round[1] / 10n ** BigInt(dec - 8) : round[1] * 10n ** BigInt(8 - dec)
-      const valueUsd8 = (raw * mult * priceUsd8) / (10n ** 18n * 10n ** BigInt(decimals))
+      const valueUsd8 = (raw * priceUsd8) / 10n ** BigInt(decimals)
       assets.push({ symbol, raw, shares: (raw * mult) / 10n ** 18n, priceUsd8, valueUsd8, feedUpdatedAt: round[3] })
     } catch (e) {
       failures.push(`${symbol}: ${why(e)}`)
@@ -164,7 +165,7 @@ async function holdings(address: Address, client: PublicClient, label: string): 
 /** Noren repayment events and history() on the chain NorenCredit is deployed to. */
 async function readRepayments(address: Address, client: PublicClient, label: string, credit?: Address, deployBlock?: number): Promise<WalletHistory['repaymentHistory']> {
   const empty = { onTime: 0, late: 0, defaults: 0, completed: 0, clean: 0, events: [] as WalletHistory['repaymentHistory']['events'] }
-  if (!credit) return { ...empty, status: 'unavailable', source: 'noren-credit', note: 'Setup required: NOREN_RH_CREDIT' }
+  if (!credit) return { ...empty, status: 'unavailable', source: 'noren-credit', note: 'Setup required: NOREN_BASE_CREDIT' }
   try {
     const events: WalletHistory['repaymentHistory']['events'] = []
     const definitions = [
@@ -193,20 +194,20 @@ export async function readWalletHistory(
   try {
     deployment = loadForkDeployment()
   } catch {}
-  const mainnetUrl = opts.mainnetRpc ?? process.env.ROBINHOOD_RPC ?? ROBINHOOD_RPC
-  const contractUrl = opts.contractRpc ?? process.env.NOREN_RH_RPC ?? deployment?.rpcUrl ?? 'http://127.0.0.1:8720'
+  const mainnetUrl = opts.mainnetRpc ?? process.env.BASE_RPC ?? BASE_RPC
+  const contractUrl = opts.contractRpc ?? process.env.NOREN_BASE_RPC ?? deployment?.rpcUrl ?? 'http://127.0.0.1:8720'
   const mainnet = clientFor(mainnetUrl)
   const contract = clientFor(contractUrl)
   const label = chainLabel(contractUrl)
-  const credit = opts.credit ?? (process.env.NOREN_RH_CREDIT as Address | undefined) ?? deployment?.credit
+  const credit = opts.credit ?? (process.env.NOREN_BASE_CREDIT as Address | undefined) ?? deployment?.credit
 
   const txCount: WalletHistory['txCount'] = await mainnet
     .getTransactionCount({ address })
-    .then((count) => ({ status: 'available' as const, source: 'robinhood-mainnet:eth_getTransactionCount', note: '', count }))
-    .catch((e) => ({ status: 'unavailable' as const, source: 'robinhood-mainnet:eth_getTransactionCount', note: `unknown: ${why(e)}`, count: 0 }))
+    .then((count) => ({ status: 'available' as const, source: 'base-mainnet:eth_getTransactionCount', note: '', count }))
+    .catch((e) => ({ status: 'unavailable' as const, source: 'base-mainnet:eth_getTransactionCount', note: `unknown: ${why(e)}`, count: 0 }))
   const [held, repaymentHistory] = await Promise.all([holdings(address, contract, label), readRepayments(address, contract, label, credit, opts.deployBlock ?? deployment?.deployBlock)])
   // Mainnet balances decide whether a log scan for first activity is worth running.
-  const mainnetHeld = label === 'robinhood-mainnet' ? held : await holdings(address, mainnet, 'robinhood-mainnet')
+  const mainnetHeld = label === 'base-mainnet' ? held : await holdings(address, mainnet, 'base-mainnet')
   const age = await accountAge(address, mainnet, txCount.status === 'available' ? txCount.count : null, mainnetHeld.assets.length > 0)
   return { address, txCount, accountAge: age, holdings: held, repaymentHistory }
 }

@@ -93,7 +93,7 @@ export function createNorenDutch({
       wc.chain ??
       defineChain({
         id: await pc.getChainId(),
-        name: 'Robinhood Chain',
+        name: 'Base',
         nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
         rpcUrls: { default: { http: [addresses.rpcUrl ?? 'http://127.0.0.1:8720'] } },
       })

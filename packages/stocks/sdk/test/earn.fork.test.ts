@@ -7,7 +7,7 @@ import { loadForkDeployment, loadWorldAttesterKey } from '../src/node.js'
 
 // Anvil published dev keys, local fork only: #1 customer, #2 merchant, #3 trader (the demo Aqua maker's wallet).
 const setup = 'Setup required: sh scripts/fork-snapshot.sh && sh scripts/serve-snapshot.sh (deployment with NorenBorrow)'
-const rpc = process.env.NOREN_RH_RPC ?? 'http://127.0.0.1:8720'
+const rpc = process.env.NOREN_BASE_RPC ?? 'http://127.0.0.1:8720'
 const customer = privateKeyToAccount('0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d')
 const merchant = privateKeyToAccount('0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a')
 const trader = privateKeyToAccount('0x7c852118294e51e653712a81e05800f419141751be58f605c371e15141b007a6') // #3, holds real USDC
@@ -19,7 +19,7 @@ beforeAll(async () => {
   try {
     deployment = loadForkDeployment() as typeof deployment
     deployment.rpcUrl = rpc
-    if ((await publicClient.getChainId()) !== 4663 || !deployment.borrow || !(await publicClient.getBytecode({ address: deployment.borrow }))) throw new Error(setup)
+    if ((await publicClient.getChainId()) !== 8453 || !deployment.borrow || !(await publicClient.getBytecode({ address: deployment.borrow }))) throw new Error(setup)
     snapshot = (await publicClient.request({ method: 'evm_snapshot' } as any)) as Hex
   } catch {
     throw new Error(setup)

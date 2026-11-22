@@ -1,16 +1,16 @@
-// End to end on the local Robinhood snapshot: a brand-new wallet (no mainnet history) that holds
+// End to end on the local Base fork: a brand-new wallet (no mainnet history) that holds
 // real NVDA gets the collateral-only floor from the underwriter and opens a fully secured Arc line.
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { createPublicClient, createWalletClient, http, parseAbi, type Hex } from 'viem'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
-import { createNorenRobinhood, STOCKS } from '../../sdk/src/index.js'
+import { createNorenStocks, STOCKS } from '../../sdk/src/index.js'
 import { loadForkDeployment } from '../../sdk/src/node.js'
 import { decideTerms } from '../src/decide.js'
 import { readWalletHistory } from '../src/history.js'
 import { signAttestation } from '../src/attest.js'
 
 const setup = 'Setup required: sh scripts/fork-snapshot.sh && sh scripts/serve-snapshot.sh'
-const rpc = process.env.NOREN_RH_RPC ?? 'http://127.0.0.1:8720'
+const rpc = process.env.NOREN_BASE_RPC ?? 'http://127.0.0.1:8720'
 const client = createPublicClient({ transport: http(rpc) })
 // Anvil #1, the funded demo customer (published key, local only), hands the new wallet 1 NVDA.
 const donor = privateKeyToAccount('0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d')
@@ -20,7 +20,7 @@ let snapshot: Hex
 beforeAll(async () => {
   try {
     deployment = loadForkDeployment()
-    if (![4663, 46630].includes(await client.getChainId()) || !(await client.getBytecode({ address: deployment.credit }))) throw new Error(setup)
+    if (![8453].includes(await client.getChainId()) || !(await client.getBytecode({ address: deployment.credit }))) throw new Error(setup)
     snapshot = (await client.request({ method: 'evm_snapshot' } as any)) as Hex
   } catch {
     throw new Error(setup)
@@ -40,7 +40,7 @@ it('fresh wallet with Stock Tokens: tier 1 floor, fully secured line opens', asy
   await client.request({ method: 'anvil_setBalance', params: [fresh.address, '0x16345785D8A0000'] } as any) // 0.1 ETH for gas on the fork
 
   const history = await readWalletHistory(fresh.address, { contractRpc: rpc })
-  expect(history.txCount.source).toContain('robinhood-mainnet')
+  expect(history.txCount.source).toContain('base-mainnet')
   expect(history.holdings.source).toContain('local-fork')
   expect(history.accountAge.status).toBe('unavailable')
   const decision = await decideTerms(history)
@@ -53,7 +53,7 @@ it('fresh wallet with Stock Tokens: tier 1 floor, fully secured line opens', asy
 
   const signed = await signAttestation({ borrower: fresh.address, terms: decision.terms!, credit: deployment.credit, chainId: await client.getChainId(), publicClient: client })
   if (signed.declined) throw new Error(signed.reason)
-  const sdk = createNorenRobinhood({ publicClient: client, walletClient: createWalletClient({ account: fresh, chain, transport: http(rpc) }), addresses: deployment })
+  const sdk = createNorenStocks({ publicClient: client, walletClient: createWalletClient({ account: fresh, chain, transport: http(rpc) }), addresses: deployment })
   await sdk.applyAttestation(signed)
   const terms = await sdk.creditTerms(fresh.address)
   expect(terms.tier).toBe(decision.terms!.tier)

@@ -3,18 +3,18 @@ import { fileURLToPath } from 'node:url'
 import { beforeAll, afterAll, describe, it, expect } from 'vitest'
 import { createPublicClient, createWalletClient, http, parseAbi, toHex, type Address, type Hex } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
-import { createNorenDutch, createNorenRobinhood, STOCKS, USDC } from '../src/index.js'
+import { createNorenDutch, createNorenStocks, STOCKS, USDC } from '../src/index.js'
 import { erc20PermitAbi, norenCreditAbi } from '../src/abi.js'
 import { loadForkDeployment } from '../src/node.js'
 import { signAttestation } from '../../underwriter/src/attest.js'
 
-// Partial Dutch-auction liquidation through the SDK on the warmed Robinhood mainnet snapshot (real
+// Partial Dutch-auction liquidation through the SDK on the warmed Base mainnet snapshot (real
 // NVDA, USDC, Chainlink feeds and the official Aqua registry; Noren deployed from this branch, so the
 // router carries NorenDutchDecay at opcode 35). Anvil published dev keys, local fork only:
 // #0 owner, #1 customer, #2 merchant, #3 Aqua maker, #4 keeper. Every change is reverted afterwards.
 const setup =
   'Setup required: sh scripts/fork-snapshot.sh && sh scripts/serve-snapshot.sh, built from a branch whose router has NorenDutchDecay (opcode 35), then forge build in contracts/'
-const rpc = process.env.NOREN_RH_RPC ?? 'http://127.0.0.1:8720'
+const rpc = process.env.NOREN_BASE_RPC ?? 'http://127.0.0.1:8720'
 const owner = privateKeyToAccount('0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80')
 const customer = privateKeyToAccount('0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d')
 const merchant = privateKeyToAccount('0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a')
@@ -34,7 +34,7 @@ let snapshot: Hex
 beforeAll(async () => {
   try {
     deployment = loadForkDeployment()
-    if ((await publicClient.getChainId()) !== 4663 || !deployment.swapRouter || !(await publicClient.getBytecode({ address: deployment.swapRouter }))) throw new Error(setup)
+    if ((await publicClient.getChainId()) !== 8453 || !deployment.swapRouter || !(await publicClient.getBytecode({ address: deployment.swapRouter }))) throw new Error(setup)
     await publicClient.readContract({ address: deployment.swapRouter, abi: parseAbi(['function NOREN_DUTCH_DECAY_OPCODE() view returns (uint8)']), functionName: 'NOREN_DUTCH_DECAY_OPCODE' })
     snapshot = (await publicClient.request({ method: 'evm_snapshot' } as any)) as Hex
   } catch {
@@ -77,9 +77,9 @@ describe('Noren SDK: partial Dutch-auction liquidation through SwapVM', () => {
     const shipped = await mk.shipDutchStrategy({ asset: STOCKS.NVDA, usdcAmount: 5_000_000_000n, salt: 11n })
     expect(shipped.strategyHash).toMatch(/^0x[0-9a-f]{64}$/)
 
-    const m = createNorenRobinhood({ publicClient, walletClient: wallet(merchant), addresses: deployment })
-    const c = createNorenRobinhood({ publicClient, walletClient: wallet(customer), addresses: deployment })
-    const signed = await signAttestation({ borrower: customer.address, terms: { tier: 3, limitUsdc: 2_500_000_000n, collateralRatioBps: 13000 }, credit: deployment.credit, chainId: 4663, publicClient })
+    const m = createNorenStocks({ publicClient, walletClient: wallet(merchant), addresses: deployment })
+    const c = createNorenStocks({ publicClient, walletClient: wallet(customer), addresses: deployment })
+    const signed = await signAttestation({ borrower: customer.address, terms: { tier: 3, limitUsdc: 2_500_000_000n, collateralRatioBps: 13000 }, credit: deployment.credit, chainId: 8453, publicClient })
     if (signed.declined) throw new Error(signed.reason)
     await c.applyAttestation(signed)
     const id = toHex(crypto.getRandomValues(new Uint8Array(32)))

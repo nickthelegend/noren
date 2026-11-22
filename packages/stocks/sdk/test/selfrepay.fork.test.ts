@@ -9,7 +9,7 @@ import { loadForkDeployment } from '../src/node.js'
 // the official Aqua registry). Anvil published dev keys, local fork only: #1 customer (borrower), #3 trader (the demo
 // maker's wallet, holds real USDC), #4 keeper.
 const setup = 'Setup required: sh scripts/fork-snapshot.sh && sh scripts/serve-snapshot.sh (deployment with NorenBorrow.harvestToRepay)'
-const rpc = process.env.NOREN_RH_RPC ?? 'http://127.0.0.1:8720'
+const rpc = process.env.NOREN_BASE_RPC ?? 'http://127.0.0.1:8720'
 const customer = privateKeyToAccount('0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d')
 const trader = privateKeyToAccount('0x7c852118294e51e653712a81e05800f419141751be58f605c371e15141b007a6')
 const keeper = privateKeyToAccount('0x47e179ec197488593b187f80a00eb0da91f1b9d0b13f8733639f19c30a34926a')
@@ -21,7 +21,7 @@ beforeAll(async () => {
   try {
     deployment = loadForkDeployment() as typeof deployment
     deployment.rpcUrl = rpc
-    if ((await publicClient.getChainId()) !== 4663 || !deployment.borrow) throw new Error(setup)
+    if ((await publicClient.getChainId()) !== 8453 || !deployment.borrow) throw new Error(setup)
     // an older snapshot's NorenBorrow has no harvestToRepay: this read reverts there
     await publicClient.readContract({ address: deployment.borrow, abi: norenBorrowAbi, functionName: 'totalYieldRepaidUsdc' })
     snapshot = (await publicClient.request({ method: 'evm_snapshot' } as any)) as Hex

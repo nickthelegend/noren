@@ -23,7 +23,7 @@ import { NATIVE_ETH, WETH, type NorenAddresses } from './addresses.js'
 const YEAR = 365n * 86_400n
 const BPS = 10_000n
 const MAX = 2n ** 256n - 1n
-/** Anvil published dev key #7: the fork-only stand-in for the World ID server key (loopback 4663/46630 only). */
+/** Anvil published dev key #7: the fork-only stand-in for the World ID server key (loopback chain 8453 only). */
 const FORK_WORLD_ID_KEY = '0x4bbbf85ce3377467afe5d46f804f221813b2bb87f24d81f60f1fcdbf7cbf4356' as Hex
 
 export const VERIFIED_HUMAN_TYPES = {
@@ -70,7 +70,7 @@ export function nullifierToBytes32(n: string | bigint): Hex {
 /**
  * Sign NorenReputation's EIP-712 `VerifiedHuman(account, nullifierHash, expiry)` with the World ID
  * server key. Call only after World's /api/v4/verify returned success for a proof bound to `account`.
- * Key: NOREN_WORLD_ATTESTER_KEY. Only on a loopback RPC whose chain id is 4663 or 46630 does it fall
+ * Key: NOREN_WORLD_ATTESTER_KEY. Only on a loopback RPC whose chain id is 8453 (a local Base fork) does it fall
  * back to Anvil's published key #7 (the fork's configured signer), and the result says so.
  * Checks before signing: signer == worldIdSigner(), local digest == hashVerifiedHuman(), the nullifier
  * is unused and the account is not yet verified (readable errors instead of a reverted transaction).
@@ -92,7 +92,7 @@ export async function signVerifiedHuman({
 }) {
   const url = (publicClient.transport as { url?: string }).url ?? ''
   const chainId = await publicClient.getChainId()
-  const forkOnly = isLoopback(url) && (chainId === 4663 || chainId === 46630)
+  const forkOnly = isLoopback(url) && chainId === 8453
   if (!key && !forkOnly) throw new Error('Setup required: NOREN_WORLD_ATTESTER_KEY')
   const signer = privateKeyToAccount(key ?? FORK_WORLD_ID_KEY)
   const nullifierHash = nullifierToBytes32(nullifier)
@@ -173,7 +173,7 @@ export function createNorenEarn({
       wc.chain ??
       defineChain({
         id: await pc.getChainId(),
-        name: 'Robinhood Chain',
+        name: 'Base',
         nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
         rpcUrls: { default: { http: [addresses.rpcUrl ?? 'http://127.0.0.1:8720'] } },
       })

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Deploy Noren to the local Robinhood mainnet fork (port 8720) and seed demo balances.
+# Deploy Noren to the local Base mainnet fork (port 8720) and seed demo balances.
 # Uses Anvil's published dev keys, which are only acceptable on a disposable local fork.
 # Prints the addresses and writes packages/stocks/.fork/deployment.json.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PORT="${NOREN_RH_FORK_PORT:-8720}"
+PORT="${NOREN_BASE_FORK_PORT:-8720}"
 RPC="http://127.0.0.1:$PORT"
 case "$RPC" in http://127.0.0.1:*) ;; *) echo "Refusing: deploy-fork only targets a local fork" >&2; exit 1;; esac
 [ "$(cast chain-id --rpc-url "$RPC" 2>/dev/null)" = 4663 ] || { echo "Start the fork first: sh scripts/fork.sh" >&2; exit 1; }
@@ -20,12 +20,12 @@ MERCHANT=0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC
 MAKER=0x90F79bf6EB2c4f870365E785982E1f101E93b906
 MAKER_KEY=0x7c852118294e51e653712a81e05800f419141751be58f605c371e15141b007a6
 KEEPER=0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65
-FORWARDER="${NOREN_RH_FORWARDER:-0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f}"
-UNDERWRITER="${NOREN_RH_UNDERWRITER:-0xa0Ee7A142d267C1f36714E4a8F75612F20a79720}"
+FORWARDER="${NOREN_BASE_FORWARDER:-0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f}"
+UNDERWRITER="${NOREN_BASE_UNDERWRITER:-0xa0Ee7A142d267C1f36714E4a8F75612F20a79720}"
 # World ID attester (NorenReputation.worldIdSigner): the address of NOREN_WORLD_ATTESTER_KEY, from the
 # environment or the main checkout's gitignored .env (the key itself is never printed). Without one,
 # Anvil's published #7 stands in on the fork.
-WORLD_ID_SIGNER="${NOREN_RH_WORLD_ID_SIGNER:-}"
+WORLD_ID_SIGNER="${NOREN_BASE_WORLD_ID_SIGNER:-}"
 if [ -z "$WORLD_ID_SIGNER" ]; then
   ENV_FILE="${NOREN_ENV_FILE:-$(cd "$ROOT" && cd "$(git rev-parse --git-common-dir)/.." 2>/dev/null && pwd)/.env}"
   ATTESTER_KEY="${NOREN_WORLD_ATTESTER_KEY:-}"
@@ -34,8 +34,8 @@ if [ -z "$WORLD_ID_SIGNER" ]; then
   unset ATTESTER_KEY
   WORLD_ID_SIGNER="${WORLD_ID_SIGNER:-0x14dC79964da2C08b23698B3D3cc7Ca32193d9955}"
 fi
-INTERVAL="${NOREN_RH_INSTALLMENT_INTERVAL:-1209600}"
-GRACE="${NOREN_RH_GRACE:-259200}"
+INTERVAL="${NOREN_BASE_INSTALLMENT_INTERVAL:-1209600}"
+GRACE="${NOREN_BASE_GRACE:-259200}"
 POOL_MANAGER=0x8366a39CC670B4001A1121B8F6A443A643e40951
 USDC=0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168
 NVDA=0xd0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC
@@ -49,14 +49,14 @@ done
 mkdir -p "$ROOT/.fork"
 (cd "$ROOT/../aqua/swapvm-ext" && forge build >/dev/null 2>"$ROOT/.fork/swapvm-build.log") || { echo "Setup required: pnpm install, then forge build in packages/aqua/swapvm-ext" >&2; exit 1; }
 cd "$ROOT/contracts"
-OUT="$(NOREN_RH_OWNER=$OWNER NOREN_RH_UNDERWRITER=$UNDERWRITER NOREN_RH_FORWARDER=$FORWARDER NOREN_RH_WORLD_ID_SIGNER=$WORLD_ID_SIGNER \
-  NOREN_RH_INSTALLMENT_INTERVAL=$INTERVAL NOREN_RH_GRACE=$GRACE \
+OUT="$(NOREN_BASE_OWNER=$OWNER NOREN_BASE_UNDERWRITER=$UNDERWRITER NOREN_BASE_FORWARDER=$FORWARDER NOREN_BASE_WORLD_ID_SIGNER=$WORLD_ID_SIGNER \
+  NOREN_BASE_INSTALLMENT_INTERVAL=$INTERVAL NOREN_BASE_GRACE=$GRACE \
   forge script script/Deploy.s.sol:Deploy --rpc-url "$RPC" --broadcast --private-key "$OWNER_KEY" 2>&1)" || { echo "$OUT" >&2; exit 1; }
 pick() { sed -nE "s/.*$1[[:space:]]+(0x[[:xdigit:]]{40}).*/\1/p" <<<"$OUT" | tail -1; }
-ORACLE=$(pick NOREN_RH_ORACLE); VAULT=$(pick NOREN_RH_VAULT); GATEWAY=$(pick NOREN_RH_GATEWAY); CREDIT=$(pick NOREN_RH_CREDIT)
-ROUTER=$(pick NOREN_RH_SWAPVM_ROUTER); LIQUIDITY=$(pick NOREN_RH_LIQUIDITY); DUTCH=$(pick NOREN_RH_DUTCH_AUCTION)
-REPUTATION=$(pick NOREN_RH_REPUTATION); BORROW=$(pick NOREN_RH_BORROW); CREDIT_LENS=$(pick NOREN_RH_CREDIT_LENS)
-DEPOSIT_VAULTS=$(sed -nE 's/.*NOREN_RH_DEPOSIT_VAULT[[:space:]]+(0x[[:xdigit:]]{40})[[:space:]]+(0x[[:xdigit:]]{40}).*/{"asset":"\1","vault":"\2"}/p' <<<"$OUT" | paste -sd, - | sed 's/^/[/;s/$/]/')
+ORACLE=$(pick NOREN_BASE_ORACLE); VAULT=$(pick NOREN_BASE_VAULT); GATEWAY=$(pick NOREN_BASE_GATEWAY); CREDIT=$(pick NOREN_BASE_CREDIT)
+ROUTER=$(pick NOREN_BASE_SWAPVM_ROUTER); LIQUIDITY=$(pick NOREN_BASE_LIQUIDITY); DUTCH=$(pick NOREN_BASE_DUTCH_AUCTION)
+REPUTATION=$(pick NOREN_BASE_REPUTATION); BORROW=$(pick NOREN_BASE_BORROW); CREDIT_LENS=$(pick NOREN_BASE_CREDIT_LENS)
+DEPOSIT_VAULTS=$(sed -nE 's/.*NOREN_BASE_DEPOSIT_VAULT[[:space:]]+(0x[[:xdigit:]]{40})[[:space:]]+(0x[[:xdigit:]]{40}).*/{"asset":"\1","vault":"\2"}/p' <<<"$OUT" | paste -sd, - | sed 's/^/[/;s/$/]/')
 [ -n "$BORROW" ] && [ -n "$REPUTATION" ] || { echo "$OUT" >&2; exit 1; }
 [ -n "$CREDIT" ] && [ -n "$LIQUIDITY" ] || { echo "$OUT" >&2; exit 1; }
 DEPLOY_BLOCK=$(cast block-number --rpc-url "$RPC")
@@ -82,14 +82,14 @@ TX_LP_DEPOSIT=$(cast send --rpc-url "$RPC" --private-key "$OWNER_KEY" "$VAULT" '
 # Aqua maker: ships NorenOraclePeg strategies for NVDA, TSLA, AAPL, SPY, MSFT, AMZN, GOOGL, META and WETH (10,000 USDC each) and registers them.
 STRATEGIES="[]"
 if [ "${NOREN_AQUA_SEED_MAKERS:-1}" = 1 ]; then
-  SEED="$(NOREN_RH_LIQUIDITY=$LIQUIDITY forge script script/SeedMakers.s.sol:SeedMakers --rpc-url "$RPC" --broadcast --private-key "$MAKER_KEY" 2>&1)" || { echo "$SEED" >&2; exit 1; }
+  SEED="$(NOREN_BASE_LIQUIDITY=$LIQUIDITY forge script script/SeedMakers.s.sol:SeedMakers --rpc-url "$RPC" --broadcast --private-key "$MAKER_KEY" 2>&1)" || { echo "$SEED" >&2; exit 1; }
   STRATEGIES=$(sed -nE 's/.*NOREN_AQUA_STRATEGY[[:space:]]+(0x[[:xdigit:]]{40})[[:space:]]+(0x[[:xdigit:]]{64}).*/{"asset":"\1","strategyHash":"\2"}/p' <<<"$SEED" | paste -sd, - | sed 's/^/[/;s/$/]/')
 fi
 
 mkdir -p "$ROOT/.fork"
 cat >"$ROOT/.fork/deployment.json" <<JSON
 {
-  "network": "robinhood-mainnet-fork",
+  "network": "base-mainnet-fork",
   "chainId": 4663,
   "rpcUrl": "$RPC",
   "deployBlock": $DEPLOY_BLOCK,

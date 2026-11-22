@@ -1,15 +1,15 @@
 // Noren underwriter HTTP API (port 8721).
 //   GET  /health
-//   GET  /score/:address   real Robinhood mainnet history + deterministic score (no signing)
-//   POST /attest {borrower} history -> 0G credit check (or the labelled deterministic score when 0G
-//                           is not configured) -> limit x NorenReputation multiplier -> EIP-712 CreditAttestation signature
+//   GET  /score/:address   real Base mainnet history + deterministic score (no signing)
+//   POST /attest {borrower} history -> deterministic score (or the collateral-only floor)
+//                           -> limit x NorenReputation multiplier -> EIP-712 CreditAttestation signature
 //   Both read the Reclaim proof store (NOREN_RECLAIM_STORE, default data/reclaim-proofs.json): a verified off-chain
 //   fact adds the offchainProof factor. /score also answers what the score would be with one ("reclaim.ifVerified").
 //   POST /attest-age {account} mainnet first-activity scan -> EIP-712 AccountAge for NorenReputation
 import { createServer } from 'node:http'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { appendDecision, toStoredDecision } from '@noren/ai-underwriter'
+import { appendDecision } from './store.js'
 import { createPublicClient, http, isAddress, type Address } from 'viem'
 import { loadForkDeployment } from '../../sdk/src/node.js'
 import { reputationMultiplierBps, securedTerms, signAccountAge, signAttestation, withSecured } from './attest.js'
@@ -18,8 +18,8 @@ import { readWalletHistory } from './history.js'
 import { offchainProofOf } from './reclaim.js'
 import { OFFCHAIN_PROOF_POINTS, scoreWallet } from './score.js'
 
-const port = Number(process.env.NOREN_RH_UNDERWRITER_PORT ?? 8721)
-const decisionsLog = process.env.NOREN_RH_DECISIONS_LOG ?? resolve(fileURLToPath(new URL('../../.fork/credit-decisions.jsonl', import.meta.url)))
+const port = Number(process.env.NOREN_BASE_UNDERWRITER_PORT ?? 8721)
+const decisionsLog = process.env.NOREN_BASE_DECISIONS_LOG ?? resolve(fileURLToPath(new URL('../../.fork/credit-decisions.jsonl', import.meta.url)))
 const serialize = (value: unknown) => JSON.stringify(value, (_, v: unknown) => (typeof v === 'bigint' ? v.toString() : v))
 
 const server = createServer(async (req, res) => {
@@ -42,8 +42,7 @@ const server = createServer(async (req, res) => {
       const score = scoreWallet(history, { offchain })
       // "After" for the UI: this wallet plus one more credit-score proof (+15, the largest boost), within the 20-point cap.
       const ifVerified = scoreWallet(history, { offchain: { provider: 'Reclaim', proofId: 'hypothetical', points: (offchain?.points ?? 0) + 15 } })
-      // When 0G is configured it sets the signed terms (see decide.ts); the score, this factor included, decides only without it.
-      const decidedBy = process.env.ZG_PC_API_KEY ? '0g' : 'deterministic-score'
+      const decidedBy = 'deterministic-score'
       return send(200, { history, score, reclaim: { verified: !!offchain, ...(offchain ? { provider: offchain.provider, proofId: offchain.proofId } : {}), points: Math.min(OFFCHAIN_PROOF_POINTS, offchain?.points ?? 0), maxPoints: OFFCHAIN_PROOF_POINTS, decidedBy, ifVerified: { score: ifVerified.score, tier: ifVerified.tier, limitUsdc: ifVerified.limitUsdc, collateralRatioBps: ifVerified.collateralRatioBps } } })
     }
     if (req.method === 'POST' && req.url === '/attest') {
@@ -57,8 +56,7 @@ const server = createServer(async (req, res) => {
 
       const history = await readWalletHistory(borrower)
       const decision = await decideTerms(history, { offchain: await offchainProofOf(borrower) })
-      if (decision.zg.status !== 'refused' || decision.zg.evidence) await appendDecision(decisionsLog, toStoredDecision(decision.zg, borrower))
-      if (decision.logEntry) console.log(serialize({ attestationLog: decision.logEntry, borrower }))
+      await appendDecision(decisionsLog, { subject: borrower, source: decision.source, sign: decision.sign, terms: decision.terms, score: decision.score.score })
       if (decision.source === 'refused') return send(502, { error: decision.note, decision })
       if (!decision.sign || !decision.terms) return send(200, { declined: true, decision })
 
@@ -66,18 +64,17 @@ const server = createServer(async (req, res) => {
       try {
         deployment = loadForkDeployment()
       } catch {}
-      const credit = (process.env.NOREN_RH_CREDIT as Address | undefined) ?? deployment?.credit
-      if (!credit) throw new Error('Setup required: NOREN_RH_CREDIT')
-      const rpc = process.env.NOREN_RH_RPC ?? deployment?.rpcUrl ?? 'http://127.0.0.1:8720'
+      const credit = (process.env.NOREN_BASE_CREDIT as Address | undefined) ?? deployment?.credit
+      if (!credit) throw new Error('Setup required: NOREN_BASE_CREDIT')
+      const rpc = process.env.NOREN_BASE_RPC ?? deployment?.rpcUrl ?? 'http://127.0.0.1:8720'
       const client = createPublicClient({ transport: http(rpc) })
       // Reputation milestones (World ID, on-time repayments, repaid loans) scale the attested limit.
-      const reputation = (process.env.NOREN_RH_REPUTATION as Address | undefined) ?? (deployment as { reputation?: Address } | undefined)?.reputation
+      const reputation = (process.env.NOREN_BASE_REPUTATION as Address | undefined) ?? (deployment as { reputation?: Address } | undefined)?.reputation
       const multiplier = await reputationMultiplierBps(client, reputation, borrower)
       const scaled = { ...decision.terms, limitUsdc: (decision.terms.limitUsdc * BigInt(multiplier.bps)) / 10_000n }
-      const secured = await securedTerms(client, reputation, (deployment as { borrow?: Address } | undefined)?.borrow ?? (process.env.NOREN_RH_BORROW as Address | undefined), borrower)
+      const secured = await securedTerms(client, reputation, (deployment as { borrow?: Address } | undefined)?.borrow ?? (process.env.NOREN_BASE_BORROW as Address | undefined), borrower)
       const terms = withSecured(scaled, secured)
       const signed = await signAttestation({ borrower, terms, credit, chainId: await client.getChainId(), publicClient: client })
-      if (decision.logEntry) console.log(serialize({ attestationLog: decision.logEntry, borrower, signed: !signed.declined }))
       return send(200, { decisionSource: decision.source, decision, reputationMultiplier: { ...multiplier, baseLimitUsdc: decision.terms.limitUsdc }, secured, ...signed })
     }
     if (req.method === 'POST' && req.url === '/attest-age') {
@@ -92,9 +89,9 @@ const server = createServer(async (req, res) => {
       try {
         deployment = loadForkDeployment()
       } catch {}
-      const reputation = (process.env.NOREN_RH_REPUTATION as Address | undefined) ?? (deployment as { reputation?: Address } | undefined)?.reputation
-      if (!reputation) throw new Error('Setup required: NOREN_RH_REPUTATION')
-      const client = createPublicClient({ transport: http(process.env.NOREN_RH_RPC ?? deployment?.rpcUrl ?? 'http://127.0.0.1:8720') })
+      const reputation = (process.env.NOREN_BASE_REPUTATION as Address | undefined) ?? (deployment as { reputation?: Address } | undefined)?.reputation
+      if (!reputation) throw new Error('Setup required: NOREN_BASE_REPUTATION')
+      const client = createPublicClient({ transport: http(process.env.NOREN_BASE_RPC ?? deployment?.rpcUrl ?? 'http://127.0.0.1:8720') })
       const history = await readWalletHistory(account)
       if (history.accountAge.status !== 'available') return send(200, { declined: true, reason: history.accountAge.note, accountAge: history.accountAge })
       const signed = await signAccountAge({ account, ageDays: history.accountAge.days, reputation, publicClient: client })

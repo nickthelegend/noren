@@ -54,7 +54,7 @@ export function scoreWallet(history: WalletHistory, extras: { offchain?: Offchai
   const d = history.accountAge.days
   add('accountAge', 'Account age (days)', history.accountAge.status === 'available' ? d : 'unknown', d < 7 ? 0 : Math.min(25, ((d - 7) * 25) / 173), 25, history.accountAge)
   const n = history.txCount.count
-  add('txCount', 'Transactions on Robinhood mainnet', history.txCount.status === 'available' ? n : 'unknown', Math.min(20, (Math.log1p(n) / Math.log1p(500)) * 20), 20, history.txCount)
+  add('txCount', 'Transactions on Base mainnet', history.txCount.status === 'available' ? n : 'unknown', Math.min(20, (Math.log1p(n) / Math.log1p(500)) * 20), 20, history.txCount)
   const stockUsd = Number(history.holdings.stockValueUsd8) / 1e8
   const totalUsd = Number(history.holdings.totalValueUsd8) / 1e8
   add('stockHoldings', 'Stock Token holdings (USD)', Math.floor(stockUsd), Math.min(25, (stockUsd / 10_000) * 25), 25, history.holdings)

@@ -1,31 +1,34 @@
 import type { Address } from 'viem'
 
-export const CHAIN_ID = 4663
-export const ROBINHOOD_RPC = 'https://rpc.mainnet.chain.robinhood.com'
-export const USDC = '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168' as Address
-export const WETH = '0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73' as Address
+/** Base mainnet. Stocks are Coinbase tokenized stocks (B20 Asset precompiles, 8 decimals) from
+ *  https://api.coinbase.com/v1/tokenized-stocks; prices are Chainlink's tokenized-equity feeds on Base. */
+export const CHAIN_ID = 8453
+export const BASE_RPC = 'https://mainnet.base.org'
+export const USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' as Address
+export const WETH = '0x4200000000000000000000000000000000000006' as Address
 export const NATIVE_ETH = '0x0000000000000000000000000000000000000000' as Address
 export const STOCKS = {
-  TSLA: '0x322F0929c4625eD5bAd873c95208D54E1c003b2d',
-  AAPL: '0xaF3D76f1834A1d425780943C99Ea8A608f8a93f9',
-  NVDA: '0xd0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC',
-  SPY: '0x117cc2133c37B721F49dE2A7a74833232B3B4C0C',
-  AMZN: '0x12f190a9F9d7D37a250758b26824B97CE941bF54',
-  MSFT: '0xe93237C50D904957Cf27E7B1133b510C669c2e74',
-  GOOGL: '0x2e0847E8910a9732eB3fb1bb4b70a580ADAD4FE3',
-  META: '0xc0D6457C16Cc70d6790Dd43521C899C87ce02f35',
+  NVDA: '0xb20000000000000000000078ee7ce2fE4908108C',
+  TSLA: '0xb2000000000000000000001e800a7f5189430cD0',
+  AAPL: '0xb200000000000000000000C2e324d24d7eEcd1fb',
+  GOOGL: '0xb2000000000000000000002D0BA3164cc74f58B7',
+  META: '0xb2000000000000000000008bC8786B856E61707C',
+  MSFT: '0xB200000000000000000000Ab99cFa739E253872B',
+  AMZN: '0xb200000000000000000000d9192b6B456483C2E8',
+  MSTR: '0xb2000000000000000000004884b426556b92883d',
 } as const satisfies Record<string, Address>
+/** The real Chainlink feeds (NorenAssetOracle reads each stock through a NorenRiskFeed over these). */
 export const FEEDS = {
-  TSLA: '0x4A1166a659A55625345e9515b32adECea5547C38',
-  AAPL: '0x6B22A786bAa607d76728168703a39Ea9C99f2cD0',
-  NVDA: '0x379EC4f7C378F34a1B47E4F3cbeBCbAC3E8E9F15',
-  SPY: '0x319724394D3A0e3669269846abE664Cd621f9f6A',
-  MSFT: '0x45C3C877C15E6BA2EBB19eA114Ea508d14C1Af2E',
-  GOOGL: '0xF6f373a037c30F0e5010d854385cA89185AE638b',
-  AMZN: '0xD5a1508ceD74c084eBf3cBe853e2C968fB2a651C',
-  META: '0x7C38C00C30BEe9378381E7B6135d7283356D71b1',
-  ETH: '0x78F3556b67E17Df817D51Ef5a990cDaF09E8d3A9',
-  USDC: '0x61B7e5650328764B076A108EFF5fa7282a1B9aD2',
+  NVDA: '0x04689a41629776563E6822F76f2e57D148d28513',
+  TSLA: '0xFaf869185383a24F8cb00e27BdA6b63B9905DCb4',
+  AAPL: '0x787f13dEa48Db0897CbCDD985de77809D837F988',
+  GOOGL: '0x5bF49E0ffA937CE2FfF033c739aD7C634c4D34F2',
+  META: '0x6526aE6797A76123638b863AeE4dD27Ba4E4b27D',
+  MSFT: '0xeB10A6c9aa7E537aEd766C08c35Dae35B321b18c',
+  AMZN: '0x06A8E4b3aBB3B7543d8396FB2B763d22820cB295',
+  MSTR: '0xB3cE282CD188b35DA0E38D8Bc7d58e33173D202a',
+  ETH: '0x71041dddad3595F9CEd3DcCFBe3D1F4b0a16Bb70',
+  USDC: '0x7e860098F58bBFC8648a4311b374B1D669a2bc6B',
 } as const satisfies Record<string, Address>
 export interface NorenAddresses {
   oracle: Address
@@ -36,7 +39,7 @@ export interface NorenAddresses {
   weth: Address
   /** NorenLiquidity (Aqua maker registry and SwapVM routing). */
   liquidity?: Address
-  /** NorenAquaSwapVMRouter: SwapVM v1.0.2 AquaSwapVMRouter + NorenOraclePeg, redeployed on the fork. */
+  /** NorenAquaSwapVMRouter: SwapVM v1.0.2 AquaSwapVMRouter + NorenOraclePeg, redeployed on Base. */
   swapRouter?: Address
   /** Official 1inch Aqua registry. */
   aqua?: Address
