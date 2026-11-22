@@ -73,7 +73,7 @@ docs/CREDIT.md for how kinds move the LTV ladder.
 
 ## Effect on the credit limit (contracts unchanged)
 
-1. The history underwriter (`packages/robinhood/underwriter`) reads the store and adds the factor **"Off-chain facts
+1. The history underwriter (`packages/stocks/underwriter`) reads the store and adds the factor **"Off-chain facts
    proved with Reclaim (zkTLS)"** (`offchainProof`, the sum of the proofs' points, at most 20).
 2. The score sets the tier the underwriter signs into the EIP-712 `CreditAttestation` that `NorenCredit` verifies: a
    better tier means a higher limit and a lower collateral ratio on the stock-backed credit line (150% → 140% → 130% →
@@ -114,5 +114,5 @@ easiest phone login. In the app the same flow is Credit → Raise your limit →
 - `packages/server/src/reclaim-onchain.fork.test.ts` (fork, 1): against the deployed NorenReputation, records an identity
   attestation (kind 4, salted commitment, 10,000 bps), reads it back with `attestationsOf`, and a second one of the same
   kind is refused (`KindAlreadyRecorded`).
-- `packages/robinhood/underwriter/test/score.test.ts`: the factor adds the proofs' points, is capped at 20, can move a
+- `packages/stocks/underwriter/test/score.test.ts`: the factor adds the proofs' points, is capped at 20, can move a
   wallet from tier 0 to tier 1, and never lifts the score above 100.

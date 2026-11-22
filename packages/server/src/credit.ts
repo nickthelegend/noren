@@ -130,7 +130,7 @@ export async function robinhoodFaucet(rpcUrl: string, to: Address, amounts = { n
 
 /* ------------------------------------------------------------------ Pay with stock: NorenGateway on Robinhood */
 
-/** NorenGateway (packages/robinhood): a merchant invoice in USDG that a customer pays with USDG, ETH or a Stock Token. */
+/** NorenGateway (packages/stocks): a merchant invoice in USDG that a customer pays with USDG, ETH or a Stock Token. */
 export const gatewayAbi = parseAbi([
   'function createInvoice(bytes32 invoiceId, uint128 amountUsdg, uint64 expiry)',
   'function invoice(address merchant, bytes32 invoiceId) view returns ((uint128 amountUsdg, uint64 expiry, uint8 status, address payer, address asset, uint256 assetIn))',

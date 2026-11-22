@@ -17,8 +17,8 @@ import {
   formatHealth,
   usd,
   type NorenAddresses,
-} from '@noren/robinhood/sdk'
-import { signAttestation } from '@noren/robinhood/underwriter'
+} from '@noren/stocks/sdk'
+import { signAttestation } from '@noren/stocks/underwriter'
 
 const [deploymentPath, artifactPath] = process.argv.slice(2)
 if (!deploymentPath || !artifactPath) throw new Error('usage: tsx dutch-demo.ts <deployment.json> <NorenDutchAuction artifact>')

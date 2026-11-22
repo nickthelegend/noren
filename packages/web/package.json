@@ -16,7 +16,7 @@
     "@fontsource/space-mono": "5.3.0",
     "@noren/cctp": "workspace:*",
     "@noren/core": "workspace:*",
-    "@noren/robinhood": "workspace:*",
+    "@noren/stocks": "workspace:*",
     "@noren/world-id": "workspace:*",
     "@noren/xchain-aqua": "workspace:*",
     "@privy-io/react-auth": "3.50.0",

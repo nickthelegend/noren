@@ -1,6 +1,6 @@
 /**
  * The credit-line calls behind the Noren app:
- * - the history underwriter (packages/robinhood): factor scores and an EIP-712 attestation NorenCredit verifies
+ * - the history underwriter (packages/stocks): factor scores and an EIP-712 attestation NorenCredit verifies
  * - the AI credit check on 0G Private Computer (packages/ai-underwriter): decision, rationale, request ID, TEE status
  * - NorenCredit + NorenAssetOracle on the Robinhood fork: terms, collateral value, applyAttestation, openCreditLine
  * - NorenCreditLine on Arc: the bridged line
@@ -51,13 +51,13 @@ async function getJson(url: string, init?: RequestInit) {
 
 export function creditActions(_cfg: Config, oc: Onchain) {
   const c = oc.credit;
-  const contract = () => { if (!c?.creditContract) throw setup("NorenCredit isn't deployed on the Robinhood fork (packages/robinhood)"); return c.creditContract; };
+  const contract = () => { if (!c?.creditContract) throw setup("NorenCredit isn't deployed on the Robinhood fork (packages/stocks)"); return c.creditContract; };
   const terms = async () => { const { pub } = oc.robinhood(); return pub.readContract({ address: contract(), abi: creditAbi, functionName: "creditTerms", args: [oc.address] }); };
 
   return {
     /** History score from the underwriter, plus the terms NorenCredit holds on-chain for this wallet. */
     async underwrite(): Promise<Underwriting> {
-      if (!c?.underwriterUrl) throw setup("the history underwriter isn't running (packages/robinhood)");
+      if (!c?.underwriterUrl) throw setup("the history underwriter isn't running (packages/stocks)");
       const { score, reclaim } = await getJson(`${c.underwriterUrl}/score/${oc.address}`);
       const onchain = c.creditContract ? await terms().catch(() => null) : null;
       const factors: Factor[] = (score.factors ?? []).map((f: { label: string; value: number | string; points: number; maxPoints: number; status: string; note: string; id: string }) => ({
@@ -108,7 +108,7 @@ export function creditActions(_cfg: Config, oc: Onchain) {
      */
     async quote(s: Collateral, amount: string): Promise<Quote> {
       const { pub } = oc.robinhood();
-      if (!c?.creditLens) throw setup("NorenCreditLens isn't in this stack's config (rebuild the Robinhood snapshot: sh packages/robinhood/scripts/fork-snapshot.sh)");
+      if (!c?.creditLens) throw setup("NorenCreditLens isn't in this stack's config (rebuild the Robinhood snapshot: sh packages/stocks/scripts/fork-snapshot.sh)");
       const raw = parseUnits(amount, s.decimals);
       const [[limitUsdc6, value8, lensLtv], t, p, repLtv] = await Promise.all([
         pub.readContract({ address: c.creditLens as Address, abi: lensAbi, functionName: "maxCreditLimit", args: [oc.address, s.token, raw] }),

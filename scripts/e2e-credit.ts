@@ -60,7 +60,7 @@ ok('Robinhood fork faucet', `3 NVDA (tx ${f.NVDA}) and 120 USDG (tx ${f.USDG}) m
 
 // 2. attestation
 const nonce = await rh.readContract({ address: c.creditContract, abi: creditAbi, functionName: 'attestationNonce', args: [borrower.address] });
-if (!c.underwriterUrl) throw new Error('Setup required: the history underwriter is not running (pnpm dev:all with packages/robinhood/underwriter)');
+if (!c.underwriterUrl) throw new Error('Setup required: the history underwriter is not running (pnpm dev:all with packages/stocks/underwriter)');
 const r = await fetch(`${c.underwriterUrl}/attest`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ borrower: borrower.address }) }).then(r => r.json());
 if (r.declined || !r.attestation) throw new Error(`Underwriter declined the borrower: ${r.reason ?? r.error}`);
 const attestation = { ...r.attestation, limitUsdg: BigInt(r.attestation.limitUsdg), nonce: BigInt(r.attestation.nonce), expiry: BigInt(r.attestation.expiry) };

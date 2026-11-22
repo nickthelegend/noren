@@ -1,6 +1,6 @@
 /**
  * dev:all, credit: deploys the other agents' contracts onto the local forks, unchanged.
- *   - Robinhood contracts (packages/robinhood): their own Deploy.s.sol on the Robinhood fork, then seeds the USDG vault from a real holder.
+ *   - Robinhood contracts (packages/stocks): their own Deploy.s.sol on the Robinhood fork, then seeds the USDG vault from a real holder.
  *   - NorenCreditLine (packages/arc-credit) on the Arc fork, funded with fork-shim USDC.
  * Anvil's published dev accounts sign everything here; they are only meaningful on these disposable forks.
  */
@@ -32,7 +32,7 @@ export async function deployRobinhood(robinhoodRpc: string, forwarder: Address =
   const key = toHex(owner.getHdKey().privateKey!);
   let out: string;
   try {
-    out = execFileSync('forge', ['script', 'script/Deploy.s.sol:Deploy', '--rpc-url', robinhoodRpc, '--broadcast', '--private-key', key], { cwd: resolve('packages/robinhood/contracts'), env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    out = execFileSync('forge', ['script', 'script/Deploy.s.sol:Deploy', '--rpc-url', robinhoodRpc, '--broadcast', '--private-key', key], { cwd: resolve('packages/stocks/contracts'), env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (e: any) { throw new Error(`Robinhood Deploy.s.sol failed: ${String(e.stdout ?? '').slice(-600)} ${String(e.stderr ?? '').replace(/0x[0-9a-f]{64}/gi, '0x…').slice(-400)}`); }
   const pick = (name: string) => { const m = new RegExp(`${name}\\s+(0x[0-9a-fA-F]{40})`).exec(out); if (!m) throw new Error(`Robinhood deploy printed no ${name}`); return m[1] as Address; };
   const d = { oracle: pick('NOREN_RH_ORACLE'), vault: pick('NOREN_RH_VAULT'), gateway: pick('NOREN_RH_GATEWAY'), credit: pick('NOREN_RH_CREDIT') };
@@ -76,7 +76,7 @@ export async function deployCreditLine(arc: ArcContext, poolUsdc = 10_000_000_00
 export async function adoptSnapshotDeployment(robinhoodRpc: string, file: string, forwarder: Address = FORWARDER.robinhood): Promise<RobinhoodDeployment> {
   const d = JSON.parse(readFileSync(file, 'utf8'));
   const c: any = createPublicClient({ transport: http(robinhoodRpc), cacheTime: 0 });
-  for (const k of ['oracle', 'vault', 'gateway', 'credit']) if ((await c.getCode({ address: d[k] }) ?? '0x') === '0x') throw new Error(`Snapshot has no ${k} at ${d[k]}: rebuild it with sh packages/robinhood/scripts/fork-snapshot.sh`);
+  for (const k of ['oracle', 'vault', 'gateway', 'credit']) if ((await c.getCode({ address: d[k] }) ?? '0x') === '0x') throw new Error(`Snapshot has no ${k} at ${d[k]}: rebuild it with sh packages/stocks/scripts/fork-snapshot.sh`);
   const abi = parseAbi(['function setForwarder(address f)', 'function forwarder() view returns (address)']);
   if ((await c.readContract({ address: d.credit, abi, functionName: 'forwarder' })).toLowerCase() !== forwarder.toLowerCase()) {
     const h = await rpc(robinhoodRpc, 'eth_sendTransaction', [{ from: d.owner, to: d.credit, data: encodeFunctionData({ abi, functionName: 'setForwarder', args: [forwarder] }) }]) as Hex;

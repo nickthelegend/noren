@@ -6,7 +6,7 @@
  */
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import type { Address } from "viem";
-import { createNorenEarn, USDG, WETH } from "@noren/robinhood/sdk";
+import { createNorenEarn, USDG, WETH } from "@noren/stocks/sdk";
 import { msgOf } from "../ui";
 import type { Wallet } from "./NorenApp";
 import { TOKENS, fmtUnits } from "./tokens";

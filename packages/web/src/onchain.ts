@@ -111,7 +111,7 @@ export function makeOnchain(cfg: Config) {
     async lines(): Promise<Line[]> {
       const c = need();
       const fromRh = credit?.robinhoodFromBlock ? BigInt(credit.robinhoodFromBlock) : undefined;
-      if (!credit?.creditContract) throw new Error("Setup required: NorenCredit isn't deployed on the Robinhood fork (packages/robinhood)");
+      if (!credit?.creditContract) throw new Error("Setup required: NorenCredit isn't deployed on the Robinhood fork (packages/stocks)");
       const opened = await c.getLogs({ address: credit.creditContract, event: creditEvents.opened, args: { borrower: account.address }, fromBlock: fromRh ?? "earliest", toBlock: "latest" });
       if (!opened.length) return [];
       const closed = await c.getLogs({ address: credit.creditContract, event: creditEvents.closed, fromBlock: fromRh ?? "earliest", toBlock: "latest" });

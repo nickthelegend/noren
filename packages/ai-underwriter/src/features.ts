@@ -1,5 +1,5 @@
 // The wallet-history features sent to the sealed model. They come from the Robinhood-side
-// underwriter (packages/robinhood/underwriter, readWalletHistory). The wallet address is never
+// underwriter (packages/stocks/underwriter, readWalletHistory). The wallet address is never
 // part of the features: the model sees numbers, not an identity.
 import { createHash } from 'node:crypto'
 

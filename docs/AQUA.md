@@ -49,10 +49,10 @@ The deployed Aqua bytecode (5,619 B) belongs to a later Aqua build than the 0.1.
 | --- | --- | --- |
 | `NorenOraclePeg` (SwapVM instruction, opcode 34) | SwapVM-1.1 | `packages/aqua/swapvm-ext/src/instructions/NorenOraclePeg.sol` |
 | `NorenAquaSwapVMRouter` (AquaOpcodes table + NorenOraclePeg) | SwapVM-1.1 | `packages/aqua/swapvm-ext/src/routers/NorenAquaSwapVMRouter.sol` |
-| `NorenLiquidity`: builds canonical maker orders, keeps the strategy registry, routes to the best quote, books fees, sells collateral | MIT | `packages/robinhood/contracts/src/NorenLiquidity.sol` |
-| `NorenGateway`: pay with stocks/ETH through makers, vault fallback | MIT | `packages/robinhood/contracts/src/NorenGateway.sol` |
-| `NorenCredit`: Pay in 3, `liquidatePlanViaAqua`, `liquidateLineViaAqua` | MIT | `packages/robinhood/contracts/src/NorenCredit.sol` |
-| `NorenVault`: vault-backed Aqua strategy (owner) | MIT | `packages/robinhood/contracts/src/NorenVault.sol` |
+| `NorenLiquidity`: builds canonical maker orders, keeps the strategy registry, routes to the best quote, books fees, sells collateral | MIT | `packages/stocks/contracts/src/NorenLiquidity.sol` |
+| `NorenGateway`: pay with stocks/ETH through makers, vault fallback | MIT | `packages/stocks/contracts/src/NorenGateway.sol` |
+| `NorenCredit`: Pay in 3, `liquidatePlanViaAqua`, `liquidateLineViaAqua` | MIT | `packages/stocks/contracts/src/NorenCredit.sol` |
+| `NorenVault`: vault-backed Aqua strategy (owner) | MIT | `packages/stocks/contracts/src/NorenVault.sol` |
 
 The MIT contracts never compile SwapVM source. They call the router and Aqua through ABI interfaces (`interfaces/IAquaSwapVM.sol`). The router is deployed from its build artifact (`vm.getCode` plus the deterministic CREATE2 deployer).
 
@@ -139,8 +139,8 @@ The pegged maker's price does not move with size, while the pool's does. For sma
 | Suite | Command | Result |
 | --- | --- | --- |
 | swapvm-ext (Foundry, 0.8.30, fresh fork, port 8761) | `sh packages/aqua/scripts/test-swapvm.sh` | **18 passed** |
-| Robinhood contracts (Foundry, fresh fork) | `NOREN_RH_TEST_PORT=8762 sh packages/robinhood/scripts/test-fork.sh` | **112 passed**: the 94 existing tests (updated to Pay in 3, none removed), 1 new Pay-in-3 rule test, and 17 in `NorenAqua.t.sol` |
-| Robinhood SDK and underwriter (Vitest, warmed snapshot + live mainnet reads) | `NOREN_RH_RPC=http://127.0.0.1:8765 pnpm --filter @noren/robinhood test` | **18 passed** (4 in `sdk/test/aqua.fork.test.ts`) |
+| Robinhood contracts (Foundry, fresh fork) | `NOREN_RH_TEST_PORT=8762 sh packages/stocks/scripts/test-fork.sh` | **112 passed**: the 94 existing tests (updated to Pay in 3, none removed), 1 new Pay-in-3 rule test, and 17 in `NorenAqua.t.sol` |
+| Robinhood SDK and underwriter (Vitest, warmed snapshot + live mainnet reads) | `NOREN_RH_RPC=http://127.0.0.1:8765 pnpm --filter @noren/stocks test` | **18 passed** (4 in `sdk/test/aqua.fork.test.ts`) |
 
 The attacks covered:
 
@@ -159,7 +159,7 @@ The attacks covered:
 sh packages/aqua/scripts/aqua-demo.sh     # port 8760, ~2 min, stops its anvil on exit
 ```
 
-The script forks mainnet, deploys Noren, seeds the maker (demo account #3) and runs ten steps. Each step prints its fork transaction hashes and the real ERC-20 deltas. A recorded run is in [`packages/aqua/demo/aqua-demo-transcript.txt`](../packages/aqua/demo/aqua-demo-transcript.txt). It was recorded before NorenLiquidity gained its ask side (`bestAskForAsset`, `buyFromMakers`), when the fork deployed it at `0xF19E8291e051c543690e5A7B8B3A4A1b41e9f992`; the current deploy (router with NorenDutchDecay, `0x2a067d09ac287DAFA15BaCf09C3B4C181267296A`) puts it at `0x177763Ad96482f04a15da837E030009E2a7D9a22`. Apps read the address from `packages/robinhood/.fork/deployment.json`, never from the transcript. Highlights from it (all hashes are **fork** transactions, block 107370002, not mainnet):
+The script forks mainnet, deploys Noren, seeds the maker (demo account #3) and runs ten steps. Each step prints its fork transaction hashes and the real ERC-20 deltas. A recorded run is in [`packages/aqua/demo/aqua-demo-transcript.txt`](../packages/aqua/demo/aqua-demo-transcript.txt). It was recorded before NorenLiquidity gained its ask side (`bestAskForAsset`, `buyFromMakers`), when the fork deployed it at `0xF19E8291e051c543690e5A7B8B3A4A1b41e9f992`; the current deploy (router with NorenDutchDecay, `0x2a067d09ac287DAFA15BaCf09C3B4C181267296A`) puts it at `0x177763Ad96482f04a15da837E030009E2a7D9a22`. Apps read the address from `packages/stocks/.fork/deployment.json`, never from the transcript. Highlights from it (all hashes are **fork** transactions, block 107370002, not mainnet):
 
 - Maker ships 4 strategies, e.g. `Aqua.ship` `0x8d14b67e…c760` and `NorenLiquidity.register` `0x670763f5…b2d9`.
 - A 250 USDG invoice paid with 1.359921 NVDA (`0x4c8e15d8…3e5d`): merchant +250 USDG, maker −250 USDG and +1.359921 NVDA, maker fee 1.25 USDG.
@@ -171,7 +171,7 @@ The script forks mainnet, deploys Noren, seeds the maker (demo account #3) and r
 
 ## SDK (for the Noren app and web agent)
 
-`createNorenRobinhood({ publicClient, walletClient, addresses })` from `@noren/robinhood/sdk`. `addresses` is `.fork/deployment.json`, which now includes `liquidity`, `swapRouter`, `aqua` and `makerStrategies`.
+`createNorenRobinhood({ publicClient, walletClient, addresses })` from `@noren/stocks/sdk`. `addresses` is `.fork/deployment.json`, which now includes `liquidity`, `swapRouter`, `aqua` and `makerStrategies`.
 
 | Function | Returns |
 | --- | --- |
@@ -242,7 +242,7 @@ maker buy price  = Chainlink price · (1 - makerDiscount(t))
 
 ### NorenDutchAuction (MIT)
 
-`packages/robinhood/contracts/src/NorenDutchAuction.sol` calls the router and Aqua through ABIs only, and builds the canonical Dutch maker order. NorenCredit gains `auctionSeize` (only the configured auction may call it), `cumulativeDue` and `setDutchAuction`. `repay()` now counts any part of an installment a fill already paid.
+`packages/stocks/contracts/src/NorenDutchAuction.sol` calls the router and Aqua through ABIs only, and builds the canonical Dutch maker order. NorenCredit gains `auctionSeize` (only the configured auction may call it), `cumulativeDue` and `setDutchAuction`. `repay()` now counts any part of an installment a fill already paid.
 
 | Function | Who | What |
 | --- | --- | --- |
@@ -292,8 +292,8 @@ Transcript: [`packages/aqua/demo/dutch-demo-transcript.txt`](../packages/aqua/de
 | Suite | Command | Result |
 | --- | --- | --- |
 | swapvm-ext (Foundry, fresh fork) | `NOREN_AQUA_TEST_PORT=8861 sh packages/aqua/scripts/test-swapvm.sh` | **27 passed, 1 skipped** (the weekend test skips on weekdays); 10 of them in `NorenDutchDecay.t.sol` |
-| Robinhood contracts (Foundry, fresh fork) | `NOREN_RH_TEST_PORT=8862 sh packages/robinhood/scripts/test-fork.sh --match-contract NorenDutch` | **16 passed** (`NorenDutch.t.sol`). The full suite was 149 of 150 on Nov 6. The failure, `test_weekendAllowsStaleStockButNotEth`, compares the live feed's age at fork time and is unrelated to this change |
-| Robinhood SDK on the warmed snapshot | `NOREN_RH_RPC=http://127.0.0.1:8864 pnpm --filter @noren/robinhood test` | **20 passed** (1 in `sdk/test/dutch.fork.test.ts`) |
+| Robinhood contracts (Foundry, fresh fork) | `NOREN_RH_TEST_PORT=8862 sh packages/stocks/scripts/test-fork.sh --match-contract NorenDutch` | **16 passed** (`NorenDutch.t.sol`). The full suite was 149 of 150 on Nov 6. The failure, `test_weekendAllowsStaleStockButNotEth`, compares the live feed's age at fork time and is unrelated to this change |
+| Robinhood SDK on the warmed snapshot | `NOREN_RH_RPC=http://127.0.0.1:8864 pnpm --filter @noren/stocks test` | **20 passed** (1 in `sdk/test/dutch.fork.test.ts`) |
 
 What the tests cover:
 - the discount grows over time (`vm.warp`) and is flat at the cap;
@@ -314,7 +314,7 @@ What the tests cover:
 
 ### SDK
 
-`createNorenDutch({ publicClient, walletClient, addresses })` from `@noren/robinhood/sdk`. `addresses.dutchAuction` is the NorenDutchAuction address.
+`createNorenDutch({ publicClient, walletClient, addresses })` from `@noren/stocks/sdk`. `addresses.dutchAuction` is the NorenDutchAuction address.
 
 | Function | Returns |
 | --- | --- |

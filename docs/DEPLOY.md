@@ -2,7 +2,7 @@
 
 How to put the whole Arc-side Noren stack on the **public Arc testnet** (chain 5042002, no forks), with its CCIP endpoints on Base Sepolia, Ethereum Sepolia and Robinhood testnet. Also covers how the CRE, CCIP and CCTP pieces connect, which contracts are mocks, and the explorer-verified source of every Noren contract that is live today.
 
-The Robinhood-side credit contracts (NorenCredit, NorenBorrow, the deposit vaults) are **not** deployed publicly: Robinhood testnet has no Chainlink feeds, and Robinhood mainnet means real money. They run on a local Anvil fork of Robinhood mainnet (`packages/robinhood/scripts/deploy-fork.sh`), with real tokens and feeds.
+The Robinhood-side credit contracts (NorenCredit, NorenBorrow, the deposit vaults) are **not** deployed publicly: Robinhood testnet has no Chainlink feeds, and Robinhood mainnet means real money. They run on a local Anvil fork of Robinhood mainnet (`packages/stocks/scripts/deploy-fork.sh`), with real tokens and feeds.
 
 ## One command
 
@@ -199,7 +199,7 @@ vercel deploy --prebuilt --prod                     # production, only after Nic
 | Aubelle backend | https://noren-shop-api.201-18-198-162.sslip.io | |
 
 Arc is the **public Arc testnet** (5042002), never a fork. The Robinhood side is the warmed Robinhood Chain · mainnet snapshot
-(`packages/robinhood/scripts/fork-snapshot.sh`, then `deploy/vps/noren-rh/prepare-snapshot.ts`).
+(`packages/stocks/scripts/fork-snapshot.sh`, then `deploy/vps/noren-rh/prepare-snapshot.ts`).
 
 - Frontends: built on the Mac with `VITE_NOREN_HOSTED=1 VITE_NOREN_API=https://noren-api.201-18-198-162.sslip.io VITE_NOREN_RH_RPC=https://noren-rh-rpc.201-18-198-162.sslip.io pnpm --filter @noren/web build` (plus `packages/web/public/zk` prover artifacts), and only `dist/` is uploaded (`vercel deploy --prod --project <name>`).
 - Backends: `deploy/vps/` (compose files, Dockerfiles, `noren-api/sync.sh`). `/opt/hk/noren-api` runs `api`, `postman`, `shop`, `arc-rpc`; `/opt/hk/noren-rh` runs `anvil` + the read-only `rpc` proxy.

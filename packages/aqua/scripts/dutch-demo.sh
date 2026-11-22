@@ -7,7 +7,7 @@
 # stopped on exit. Transcript: packages/aqua/.fork/dutch-demo.txt
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-RH="$ROOT/../robinhood"
+RH="$ROOT/../stocks"
 UPSTREAM="${ROBINHOOD_RPC:-https://rpc.mainnet.chain.robinhood.com}"
 PORT="${NOREN_DUTCH_DEMO_PORT:-8860}"
 RPC="http://127.0.0.1:$PORT"

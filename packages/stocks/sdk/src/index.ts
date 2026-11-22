@@ -296,7 +296,7 @@ export function createNorenRobinhood({
   }
 
   const needs = (a: Address | undefined, name: string): Address => {
-    if (!a) throw new Error(`Setup required: addresses.${name} (packages/robinhood/.fork/deployment.json)`)
+    if (!a) throw new Error(`Setup required: addresses.${name} (packages/stocks/.fork/deployment.json)`)
     return a
   }
 

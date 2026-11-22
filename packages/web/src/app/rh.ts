@@ -1,5 +1,5 @@
-/** The Robinhood package's SDK (`@noren/robinhood/sdk`), wired to the browser's test key and the fork addresses in /config. */
-import { createNorenDutch, createNorenRobinhood, USDG, WETH } from "@noren/robinhood/sdk";
+/** The Robinhood package's SDK (`@noren/stocks/sdk`), wired to the browser's test key and the fork addresses in /config. */
+import { createNorenDutch, createNorenRobinhood, USDG, WETH } from "@noren/stocks/sdk";
 import type { Address } from "viem";
 import type { Wallet } from "./NorenApp";
 

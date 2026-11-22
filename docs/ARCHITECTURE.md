@@ -28,12 +28,12 @@ One product, three surfaces: **Noren Merchant** (dashboard), the **Noren app** (
 
 | Component | What it does | Code |
 |---|---|---|
-| NorenCredit | Applies EIP-712 credit attestations (tiers that move with repayment history), opens collateralised credit lines for Arc (`CreditLineOpened`), takes utilisation reports from CRE, and runs **Pay in 3** plans (`INSTALLMENTS = 3`, default after two missed payments). Liquidations sell collateral to Aqua makers through SwapVM. | `packages/robinhood` |
-| NorenGateway | Merchant invoices in USDG, paid with USDG, ETH or Stock Tokens. Stock and ETH payments go to the best 1inch Aqua maker; `NorenVault` is the fallback. | `packages/robinhood` |
-| NorenLiquidity | The Aqua maker registry: best-quote routing for stock payments and collateral sales in liquidations. | `packages/robinhood` |
+| NorenCredit | Applies EIP-712 credit attestations (tiers that move with repayment history), opens collateralised credit lines for Arc (`CreditLineOpened`), takes utilisation reports from CRE, and runs **Pay in 3** plans (`INSTALLMENTS = 3`, default after two missed payments). Liquidations sell collateral to Aqua makers through SwapVM. | `packages/stocks` |
+| NorenGateway | Merchant invoices in USDG, paid with USDG, ETH or Stock Tokens. Stock and ETH payments go to the best 1inch Aqua maker; `NorenVault` is the fallback. | `packages/stocks` |
+| NorenLiquidity | The Aqua maker registry: best-quote routing for stock payments and collateral sales in liquidations. | `packages/stocks` |
 | NorenAquaSwapVMRouter + NorenOraclePeg | The official AquaSwapVMRouter (SwapVM v1.0.2) plus one instruction that prices a Stock Token from its Chainlink feed and `uiMultiplier`, against the official Aqua registry `0x1111113ccf1426a8e30e2bff5e005d929bf6a90a`. Powered by SwapVM — © Degensoft Ltd 2025. Details: [AQUA.md](AQUA.md). | `packages/aqua/swapvm-ext` (SwapVM-1.1) |
-| NorenVault | ERC-4626 USDG lender pool: funds Pay in 3, holds fallback inventory, and can back an Aqua maker strategy with idle USDG. | `packages/robinhood` |
-| NorenAssetOracle | Stock Token prices from Chainlink with `uiMultiplier`, staleness rules and a haircut while US markets are closed. | `packages/robinhood` |
+| NorenVault | ERC-4626 USDG lender pool: funds Pay in 3, holds fallback inventory, and can back an Aqua maker strategy with idle USDG. | `packages/stocks` |
+| NorenAssetOracle | Stock Token prices from Chainlink with `uiMultiplier`, staleness rules and a haircut while US markets are closed. | `packages/stocks` |
 | NorenSettlementDesk | Settle to Arc: a merchant's USDG goes to USDC on Arc through Relay or Across, approved by the CRE settlement workflow. | `packages/bridge-settlement` |
 | Stock Tokens, USDG, WETH, Chainlink feeds | The real mainnet contracts and state, on a local node only. | Robinhood, Paxos, Chainlink |
 
@@ -54,7 +54,7 @@ All three run in the CRE CLI simulator with `--broadcast` through the real MockK
 |---|---|---|
 | Merchant server | Invoices, bind/pay/refund API, HMAC-signed webhooks, SSE; relays private payments and pays the gas; settles pay-later and pay-with-stocks invoices from `Drawn` and `InvoicePaid` logs; mounts World ID and Settle to Arc. | `packages/server` |
 | ASP postman | Approves pool deposits only if `USDC.isBlacklisted(depositor)` is false; batches `Entrypoint.updateRoot`. | `packages/postman` |
-| History underwriter | Reads a wallet's Robinhood Chain history (age, transactions, Stock Token holdings, Noren repayments) and signs the EIP-712 attestation. A wallet that locks stock always gets the collateral-only tier. | `packages/robinhood/underwriter` |
+| History underwriter | Reads a wallet's Robinhood Chain history (age, transactions, Stock Token holdings, Noren repayments) and signs the EIP-712 attestation. A wallet that locks stock always gets the collateral-only tier. | `packages/stocks/underwriter` |
 | 0G credit check | Sealed model (0GM-1.0, TeeML) on 0G Private Computer: decision, rationale, request ID and TEE verification. | `packages/ai-underwriter` |
 | World ID | IDKit 4 server-signed requests, World verification, nullifier registry: one unsecured starter line per human. | `packages/world-id` |
 | Web | Landing, Noren Merchant, Noren app, hosted checkout. | `packages/web` |
@@ -147,5 +147,5 @@ A merchant's USDG from stock payments is requested on `NorenSettlementDesk`; the
 
 ## Deployment
 
-- **Local:** `pnpm dev:all` (everything) and `pnpm dev:stack` (private payments only). `pnpm e2e` and `pnpm e2e:credit` run the flows end to end. Local runs write `deployments/5042002-fork.json` (e2e) or `deployments/31337-fork.json` (dev stack). The Robinhood snapshot and its deployment record live in `packages/robinhood/.fork/` (`sh packages/robinhood/scripts/fork-snapshot.sh`).
+- **Local:** `pnpm dev:all` (everything) and `pnpm dev:stack` (private payments only). `pnpm e2e` and `pnpm e2e:credit` run the flows end to end. Local runs write `deployments/5042002-fork.json` (e2e) or `deployments/31337-fork.json` (dev stack). The Robinhood snapshot and its deployment record live in `packages/stocks/.fork/` (`sh packages/stocks/scripts/fork-snapshot.sh`).
 - **Public Arc testnet:** `pnpm deploy:arc:dry` measures the deploy on a fork from the real deployer address; `pnpm deploy:arc` writes `deployments/5042002.json`. Its status and the funding it needs are in [ARC.md](ARC.md#public-arc-testnet-deployment).

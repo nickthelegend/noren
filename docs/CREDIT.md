@@ -2,7 +2,7 @@
 
 Noren's Robinhood Chain module lets a customer pay a merchant with USDG, ETH or a Robinhood Stock Token, buy now and pay in three USDG installments (Pay in 3) against stock or ETH collateral, and open a USDC credit line that a Chainlink CRE workflow carries to Arc, where it can be spent at Noren merchants. Stock and ETH conversions and liquidations go through 1inch Aqua maker strategies on SwapVM; see [AQUA.md](AQUA.md).
 
-Code: [`packages/robinhood`](../packages/robinhood) (package `@noren/robinhood`). Everything below runs on a **local Anvil fork of Robinhood Chain mainnet (chain 4663)** with the real USDG, WETH, Stock Tokens and Chainlink feeds. No mainnet transaction is ever sent. The contracts are unaudited.
+Code: [`packages/stocks`](../packages/stocks) (package `@noren/stocks`). Everything below runs on a **local Anvil fork of Robinhood Chain mainnet (chain 4663)** with the real USDG, WETH, Stock Tokens and Chainlink feeds. No mainnet transaction is ever sent. The contracts are unaudited.
 
 ## Contracts
 
@@ -17,7 +17,7 @@ Code: [`packages/robinhood`](../packages/robinhood) (package `@noren/robinhood`)
 | `NorenBorrow` | Borrow USDG from NorenVault against deposit shares at 66–80% LTV, health factor, Aqua liquidation. It is NorenVault's receivables source (Pay-in-3 receivables + loans) ([EARN.md](EARN.md)) |
 | `NorenReputation` | Points, milestones and tiers from on-time installments, repaid loans, account age and World ID (`VerifiedHuman` EIP-712); `creditLimitOf` ([EARN.md](EARN.md)) |
 
-Source: `packages/robinhood/contracts/src`. Addresses of the Robinhood mainnet tokens, feeds and the real role holders used on forks are in `contracts/script/RobinhoodMainnet.sol`.
+Source: `packages/stocks/contracts/src`. Addresses of the Robinhood mainnet tokens, feeds and the real role holders used on forks are in `contracts/script/RobinhoodMainnet.sol`.
 
 ### Pricing rules (`NorenAssetOracle`)
 
@@ -62,7 +62,7 @@ The tokens are beacon proxies (beacon and access registry `0xe10b6f6B275de231345
 
 ## Underwriter
 
-`packages/robinhood/underwriter` builds a wallet history, decides terms and signs the EIP-712 attestation. Every factor in the response names its source:
+`packages/stocks/underwriter` builds a wallet history, decides terms and signs the EIP-712 attestation. Every factor in the response names its source:
 
 | Factor | Max | Source |
 | --- | --- | --- |
@@ -86,7 +86,7 @@ Why no binary search for age: the public RPC prunes state older than ~10 minutes
 
 HTTP (port 8721): `GET /health`, `GET /score/:address`, `POST /attest {"borrower": "0x..."}`, `POST /attest-age {"account": "0x..."}`.
 
-## EIP probes (`pnpm --filter @noren/robinhood probe`, Nov 6 2026)
+## EIP probes (`pnpm --filter @noren/stocks probe`, Nov 6 2026)
 
 | EIP | Result |
 | --- | --- |
@@ -125,7 +125,7 @@ Demo accounts (Anvil published keys, local only): #0 owner and LP (250,000 USDG 
 - **Pay in 3:** over-limit and under-collateralised opens; early collateral withdrawal (impossible until the last installment); one missed payment is not a default, two (or a missed final one) are; overdue liquidation math (vault made whole, liquidator gets debt + 5%); price-drop liquidation through a real `updateMultiplier`; bad debt when underwater; blocklisted borrower.
 - **Arc line:** forwarder-only, stale or replayed reports, future `asOf`, workflow metadata, two-step close, past-due and under-collateralised liquidation.
 
-`pnpm --filter @noren/robinhood test` (Vitest, snapshot served on 8720 plus live mainnet reads): **19 passed, 0 failed** in 7 files:
+`pnpm --filter @noren/stocks test` (Vitest, snapshot served on 8720 plus live mainnet reads): **19 passed, 0 failed** in 7 files:
 
 - **score (9):** tier boundaries, liquidation cap, unavailable factors, and the collateral-only floor: one TSLA on a fresh wallet gives a tier-1, 150%, 173 USDG line, a fresh wallet without stock is declined with all five factors, history is never lowered.
 - **history.live (1):** real mainnet history of the Uniswap v4 PoolManager.

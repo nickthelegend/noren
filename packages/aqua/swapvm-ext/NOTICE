@@ -33,7 +33,7 @@ Build and deploy (reproducible)
   pnpm install                                   # fetches the pinned upstream commits
   cd packages/aqua/swapvm-ext && forge build     # solc 0.8.30, via-IR, cancun
   sh packages/aqua/scripts/test-swapvm.sh        # tests on a fresh Robinhood mainnet fork
-  The router is deployed by packages/robinhood/contracts/script/Deploy.s.sol (CREATE2, local fork
+  The router is deployed by packages/stocks/contracts/script/Deploy.s.sol (CREATE2, local fork
   only) with constructor (aqua = 0x1111113ccf1426a8e30e2bff5e005d929bf6a90a, weth =
   0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73, owner, "Noren SwapVM", "1.0.2-noren.1").
 

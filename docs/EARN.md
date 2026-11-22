@@ -2,7 +2,7 @@
 
 In the Noren app a customer deposits ETH, a Stock Token or USDG. The deposit earns the spread that 1inch Aqua maker strategies charge, and the customer gets a receipt token for it. They can borrow USDG against that receipt at a Chainlink-priced loan-to-value. Repaying on time and verifying with World ID raise both the LTV and the credit limit.
 
-Code: [`packages/robinhood`](../packages/robinhood) (contracts, SDK, underwriter). Everything below runs on a **local Anvil fork of Robinhood Chain mainnet (chain 4663)**, with the real WETH, USDG, Stock Tokens and Chainlink feeds and the official Aqua registry. No mainnet transaction is ever sent, and the contracts are unaudited. Pricing rules, Pay in 3 and the Arc credit line are covered in [CREDIT.md](CREDIT.md). Makers and SwapVM are covered in [AQUA.md](AQUA.md).
+Code: [`packages/stocks`](../packages/stocks) (contracts, SDK, underwriter). Everything below runs on a **local Anvil fork of Robinhood Chain mainnet (chain 4663)**, with the real WETH, USDG, Stock Tokens and Chainlink feeds and the official Aqua registry. No mainnet transaction is ever sent, and the contracts are unaudited. Pricing rules, Pay in 3 and the Arc credit line are covered in [CREDIT.md](CREDIT.md). Makers and SwapVM are covered in [AQUA.md](AQUA.md).
 
 ## Contracts
 
@@ -127,7 +127,7 @@ Without World ID an account stays at tier 1 or below, whatever else it does. Tin
 
 ### Credit-limit growth (demo numbers, from the contracts)
 
-1 ETH and 2 NVDA deposited, nothing else (`packages/robinhood/demo/earn-demo-transcript.txt`):
+1 ETH and 2 NVDA deposited, nothing else (`packages/stocks/demo/earn-demo-transcript.txt`):
 
 | Step | LTV | Credit limit (USD, 6 dp) | Pay-in-3 multiplier |
 | --- | --- | --- | --- |
@@ -141,7 +141,7 @@ That is +22.8% on the same deposits. The Foundry test `test_creditLimitGrowthSto
 ## World ID attestation (production path)
 
 1. The World ID server (`packages/world-id`) verifies the proof with World's `/api/v4/verify`. The proof is bound to the wallet through `signal = wallet`, and the server checks the nullifier.
-2. Then it calls `recordVerifiedHuman({ publicClient, addresses, account, nullifier, relayer? })` from `@noren/robinhood/sdk`. That function:
+2. Then it calls `recordVerifiedHuman({ publicClient, addresses, account, nullifier, relayer? })` from `@noren/stocks/sdk`. That function:
    - signs EIP-712 `VerifiedHuman(address account, bytes32 nullifierHash, uint64 expiry)` with domain `NorenReputation` / `1` / chain id / registry address. It first checks that the signer is `worldIdSigner()`, that the local digest equals `hashVerifiedHuman()`, that the nullifier is unused and that the account is not yet verified.
    - relays `verifyHuman` and returns the reputation, milestones and credit limit before and after. The new LTV tier and limit apply in the same block.
 3. **Key.** The key is `NOREN_WORLD_ATTESTER_KEY`, held by Noren's server in the gitignored `.env`. It is a Noren key, not World's RP signing key. The fork deployment sets `NorenReputation.worldIdSigner` to its address. Anvil's published key #7 is used only when no key is configured, and only on a loopback chain 4663/46630; anywhere else signing fails with "Setup required: NOREN_WORLD_ATTESTER_KEY".
@@ -174,12 +174,12 @@ Node-only: `loadWorldAttesterKey()` reads `NOREN_WORLD_ATTESTER_KEY` from the en
 ## Demo (fork transactions)
 
 ```
-sh packages/robinhood/scripts/fork-snapshot.sh         # NOREN_RH_SNAPSHOT_TMP_PORT / NOREN_RH_FORK_PORT pick the ports
-sh packages/robinhood/scripts/serve-snapshot.sh
-NOREN_RH_RPC=http://127.0.0.1:<port> pnpm --filter @noren/robinhood exec tsx scripts/earn-demo.ts
+sh packages/stocks/scripts/fork-snapshot.sh         # NOREN_RH_SNAPSHOT_TMP_PORT / NOREN_RH_FORK_PORT pick the ports
+sh packages/stocks/scripts/serve-snapshot.sh
+NOREN_RH_RPC=http://127.0.0.1:<port> pnpm --filter @noren/stocks exec tsx scripts/earn-demo.ts
 ```
 
-The demo reverts the chain when it finishes. The recorded run is [`packages/robinhood/demo/earn-demo-transcript.txt`](../packages/robinhood/demo/earn-demo-transcript.txt), on the snapshot of mainnet block 107405037. Every hash below is a **fork** transaction:
+The demo reverts the chain when it finishes. The recorded run is [`packages/stocks/demo/earn-demo-transcript.txt`](../packages/stocks/demo/earn-demo-transcript.txt), on the snapshot of mainnet block 107405037. Every hash below is a **fork** transaction:
 
 - `depositETH` 1 ETH → nETH: `0x9cad4717…a20be4a`.
 - A trader buys 0.3 ETH from nETH at Chainlink + 40 bps for 668.56 USDG, a fee of 2.66 USDG: `0xe2fffd7b…e46c807`.
@@ -197,9 +197,9 @@ Fork-only settings, all labelled in the transcript:
 
 | Suite | Command | Result |
 | --- | --- | --- |
-| Foundry, fresh mainnet fork | `NOREN_RH_TEST_PORT=8900 sh packages/robinhood/scripts/test-fork.sh` | **158 passed** in 11 suites (8 in `NorenSelfRepay.t.sol`; none of the existing tests changed) |
-| Vitest, warmed snapshot + live mainnet reads | `NOREN_RH_RPC=http://127.0.0.1:8902 pnpm --filter @noren/robinhood test` | **21 passed** in 9 files (new: `sdk/test/selfrepay.fork.test.ts`) |
-| Typecheck | `pnpm --filter @noren/robinhood typecheck` | passes |
+| Foundry, fresh mainnet fork | `NOREN_RH_TEST_PORT=8900 sh packages/stocks/scripts/test-fork.sh` | **158 passed** in 11 suites (8 in `NorenSelfRepay.t.sol`; none of the existing tests changed) |
+| Vitest, warmed snapshot + live mainnet reads | `NOREN_RH_RPC=http://127.0.0.1:8902 pnpm --filter @noren/stocks test` | **21 passed** in 9 files (new: `sdk/test/selfrepay.fork.test.ts`) |
+| Typecheck | `pnpm --filter @noren/stocks typecheck` | passes |
 
 `NorenEarn.t.sol` covers:
 - **Yield:** receipt shares backing Aqua; yield from real ask and bid fills equal to the booked fees; the stock vault earning its spread; a share price unmoved by later deposits.

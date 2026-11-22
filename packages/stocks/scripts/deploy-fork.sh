@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deploy Noren to the local Robinhood mainnet fork (port 8720) and seed demo balances.
 # Uses Anvil's published dev keys, which are only acceptable on a disposable local fork.
-# Prints the addresses and writes packages/robinhood/.fork/deployment.json.
+# Prints the addresses and writes packages/stocks/.fork/deployment.json.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PORT="${NOREN_RH_FORK_PORT:-8720}"

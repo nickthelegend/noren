@@ -19,7 +19,7 @@ On Nov 7 (02:58–03:10 IST) the release branch (`main` plus the `v5`, `deploy-w
 | 9 | CCIP API status (live) | `pnpm test:live` in packages/ccip | 2 | run |
 | 10–14 | CRE workflows (bun): credit bridge, pricing, CCTP relay, settlement desk, cross-chain Aqua | `bun test` in each workflow | 31 + 8 + 8 + 15 + 14 | run |
 | 15 | `NorenOraclePeg` + `NorenDutchDecay` + Aqua SwapVM router | `sh packages/aqua/scripts/test-swapvm.sh` | 27 (+1 weekend-only skip) | run |
-| 16 | Robinhood contracts on a fresh local fork of Robinhood Chain mainnet, incl. `NorenPayEveryAsset` (an invoice paid with each of SPY, MSFT, AMZN, GOOGL, META, TSLA, AAPL, NVDA, ETH and USDG) | `sh packages/robinhood/scripts/test-fork.sh` | **188** (185 + 3 new) | run |
+| 16 | Robinhood contracts on a fresh local fork of Robinhood Chain mainnet, incl. `NorenPayEveryAsset` (an invoice paid with each of SPY, MSFT, AMZN, GOOGL, META, TSLA, AAPL, NVDA, ETH and USDG) | `sh packages/stocks/scripts/test-fork.sh` | **188** (185 + 3 new) | run |
 | 17 | Robinhood SDK fork tests (Aqua makers, Dutch cure, self-repay) | `pnpm exec vitest run sdk/test/{aqua,dutch,selfrepay}.fork.test.ts` against a served snapshot | 4 + 1 + 1 | *count* (Nov 6 run) |
 | 18 | Cross-chain Aqua (Arc fork + Robinhood snapshot, Arc fork + Base Sepolia fork) | `sh packages/xchain-aqua/scripts/test-forks.sh` | 31 | *count* (Nov 6 run; 18 + 13 functions) |
 | 19 | 1inch Aqua v1.0.0 stack on an Arc testnet fork | `sh packages/xchain-aqua/scripts/test-aqua-live.sh` | 8 | *count* (Nov 6 run; 8 functions) |
@@ -38,9 +38,9 @@ End-to-end runs (not counted above): `pnpm e2e:credit` **8/8** steps (26.4–30.
 
 | Suite | Command | Result |
 |---|---|---|
-| Robinhood contracts, fresh mainnet fork | `NOREN_RH_TEST_PORT=8900 sh packages/robinhood/scripts/test-fork.sh` | **158 passed**, 11 suites (150 before + **8 new** in `NorenSelfRepay.t.sol`; no existing test changed) |
-| Robinhood SDK and underwriter on the rebuilt warmed snapshot (mainnet block 107689497) + live mainnet reads | `NOREN_RH_RPC=http://127.0.0.1:8902 pnpm --filter @noren/robinhood exec vitest run` | **21 passed**, 9 files (new: `sdk/test/selfrepay.fork.test.ts`) |
-| Robinhood SDK and web typecheck, web production build | `pnpm --filter @noren/robinhood typecheck`; `cd packages/web && pnpm exec tsc --noEmit -p . && pnpm exec vite build` | pass |
+| Robinhood contracts, fresh mainnet fork | `NOREN_RH_TEST_PORT=8900 sh packages/stocks/scripts/test-fork.sh` | **158 passed**, 11 suites (150 before + **8 new** in `NorenSelfRepay.t.sol`; no existing test changed) |
+| Robinhood SDK and underwriter on the rebuilt warmed snapshot (mainnet block 107689497) + live mainnet reads | `NOREN_RH_RPC=http://127.0.0.1:8902 pnpm --filter @noren/stocks exec vitest run` | **21 passed**, 9 files (new: `sdk/test/selfrepay.fork.test.ts`) |
+| Robinhood SDK and web typecheck, web production build | `pnpm --filter @noren/stocks typecheck`; `cd packages/web && pnpm exec tsc --noEmit -p . && pnpm exec vite build` | pass |
 | `pnpm e2e:credit` against this branch's `pnpm dev:all` (rebuilt snapshot) | `NOREN_MERCHANT_TOKEN=<printed> pnpm e2e:credit` | **8/8** in 26.4 s; CRE Robinhood → Arc in 6.0 s; 0.039949 NVDA at $188.34 filled by an Aqua maker (fee 0.0301 USDG) |
 
 So the total becomes **599 passed** (590 + 8 Foundry + 1 SDK fork test), 1 weekend-only skip.
@@ -107,7 +107,7 @@ So the total becomes **590 passed** (589 + the live Arc swap test), 1 weekend-on
 | `@noren/ccip` SDK / live CCIP API | `pnpm test:sdk` / `pnpm test:live` in packages/ccip | **7** / **2 passed** |
 | CRE workflows (bun) | `bun test` in each workflow | credit bridge **31**, pricing **8**, CCTP relay **8**, settlement desk **15**, cross-chain Aqua **14** |
 | `NorenOraclePeg` + `NorenDutchDecay` (opcode 35) + Aqua router (SwapVM) | `sh packages/aqua/scripts/test-swapvm.sh` | **27 passed, 1 skipped** (18 + 10; weekend-only case) |
-| Robinhood contracts on a fresh mainnet fork, incl. `NorenDutch` (partial Dutch-auction liquidations, 16) | `sh packages/robinhood/scripts/test-fork.sh` | **150 passed** |
+| Robinhood contracts on a fresh mainnet fork, incl. `NorenDutch` (partial Dutch-auction liquidations, 16) | `sh packages/stocks/scripts/test-fork.sh` | **150 passed** |
 | Robinhood SDK on the rebuilt warmed snapshot: Aqua makers and `createNorenDutch` (overdue plan cured by one partial fill) | `NOREN_RH_RPC=<served snapshot> pnpm exec vitest run sdk/test/aqua.fork.test.ts` / `dutch.fork.test.ts` | **4** / **1 passed** |
 | Cross-chain Aqua, Arc fork + Robinhood snapshot, then Arc fork + Base Sepolia fork | `sh packages/xchain-aqua/scripts/test-forks.sh` | **31 passed** (19 + 12) |
 | 1inch Aqua stack on an Arc testnet fork (official Aqua v1.0.0) | `sh packages/xchain-aqua/scripts/test-aqua-live.sh` | **8 passed** |
@@ -134,7 +134,7 @@ Everything ran on local nodes: an Anvil fork of Arc testnet (chain 5042002) and 
 | CRE pricing at `dev:all` start | `NorenRateOracle` written through the MockKeystoneForwarder in 5.0–5.3 s; a €6.90 invoice (7.740672 USDC) passes `verifyQuote` at its own Chainlink rounds |
 | CRE credit bridge relay | one simulator run per event, 4.6–5.2 s, `--broadcast` through the Arc and Robinhood forwarders |
 | Settle to Arc | CRE settlement-desk workflow approved 7.50 USDG (Relay 7.475568, Across 7.491332 USDC quoted; fair 7.501225; minimum 7.426212) in 6.4–7.1 s. The Across SpokePool is not on the snapshot node, so the deposit for an Across approval is shown, not executed. |
-| Robinhood contracts (`sh packages/robinhood/scripts/test-fork.sh`) | **112 passed**, 8 suites, fresh mainnet fork (incl. Aqua maker routing, Pay in 3, SwapVM liquidations) |
+| Robinhood contracts (`sh packages/stocks/scripts/test-fork.sh`) | **112 passed**, 8 suites, fresh mainnet fork (incl. Aqua maker routing, Pay in 3, SwapVM liquidations) |
 | 1inch Aqua SwapVM extension (`sh packages/aqua/scripts/test-swapvm.sh`) | **18 passed** (`NorenOraclePeg`, router against the official Aqua registry) |
 | 1inch Aqua demo (`sh packages/aqua/scripts/aqua-demo.sh`) | ten steps with fork tx hashes and real ERC-20 deltas; recorded run in `packages/aqua/demo/aqua-demo-transcript.txt` |
 | `NorenCreditLine` (`forge test` in packages/arc-credit) | **47 passed** |

@@ -48,9 +48,9 @@ importers:
 
   packages/aqua:
     dependencies:
-      '@noren/robinhood':
+      '@noren/stocks':
         specifier: workspace:*
-        version: link:../robinhood
+        version: link:../stocks
       viem:
         specifier: 2.51.3
         version: 2.51.3(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.7)
@@ -213,31 +213,6 @@ importers:
         specifier: 2.51.3
         version: 2.51.3(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.7)
 
-  packages/robinhood:
-    dependencies:
-      '@noren/ai-underwriter':
-        specifier: workspace:*
-        version: link:../ai-underwriter
-      '@openzeppelin/contracts':
-        specifier: 5.1.0
-        version: 5.1.0
-      viem:
-        specifier: 2.51.3
-        version: 2.51.3(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.7)
-    devDependencies:
-      '@types/node':
-        specifier: 24.10.1
-        version: 24.10.1
-      tsx:
-        specifier: 4.20.6
-        version: 4.20.6
-      typescript:
-        specifier: 5.9.3
-        version: 5.9.3
-      vitest:
-        specifier: 3.2.4
-        version: 3.2.4(@types/debug@4.1.13)(@types/node@24.10.1)
-
   packages/server:
     dependencies:
       '@noren/core':
@@ -274,6 +249,31 @@ importers:
         specifier: 2.51.3
         version: 2.51.3(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.7)
 
+  packages/stocks:
+    dependencies:
+      '@noren/ai-underwriter':
+        specifier: workspace:*
+        version: link:../ai-underwriter
+      '@openzeppelin/contracts':
+        specifier: 5.1.0
+        version: 5.1.0
+      viem:
+        specifier: 2.51.3
+        version: 2.51.3(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.7)
+    devDependencies:
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
+      tsx:
+        specifier: 4.20.6
+        version: 4.20.6
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: 3.2.4
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@24.10.1)
+
   packages/web:
     dependencies:
       '@fontsource-variable/geist':
@@ -297,9 +297,9 @@ importers:
       '@noren/core':
         specifier: workspace:*
         version: link:../core
-      '@noren/robinhood':
+      '@noren/stocks':
         specifier: workspace:*
-        version: link:../robinhood
+        version: link:../stocks
       '@noren/world-id':
         specifier: workspace:*
         version: link:../world-id
@@ -9054,7 +9054,7 @@ snapshots:
 
   '@scure/bip32@1.7.0':
     dependencies:
-      '@noble/curves': 1.9.1
+      '@noble/curves': 1.9.7
       '@noble/hashes': 1.8.0
       '@scure/base': 1.2.6
 
@@ -13425,7 +13425,7 @@ snapshots:
   ox@0.6.7(typescript@5.9.3)(zod@3.25.76):
     dependencies:
       '@adraffy/ens-normalize': 1.11.1
-      '@noble/curves': 1.9.1
+      '@noble/curves': 1.9.7
       '@noble/hashes': 1.8.0
       '@scure/bip32': 1.7.0
       '@scure/bip39': 1.6.0
@@ -13439,7 +13439,7 @@ snapshots:
   ox@0.6.9(typescript@5.9.3)(zod@3.25.76):
     dependencies:
       '@adraffy/ens-normalize': 1.11.1
-      '@noble/curves': 1.9.1
+      '@noble/curves': 1.9.7
       '@noble/hashes': 1.8.0
       '@scure/bip32': 1.7.0
       '@scure/bip39': 1.6.0

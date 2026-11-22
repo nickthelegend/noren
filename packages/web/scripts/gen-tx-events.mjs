@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
-const roots = ["packages/contracts/src", "packages/robinhood/contracts/src", "packages/arc-credit", "packages/bridge-settlement", "packages/world-id", "packages/aqua/swapvm-ext/src", "packages/aqua/node_modules/@1inch/aqua/src", "packages/aqua/node_modules/@1inch/swap-vm/src"];
+const roots = ["packages/contracts/src", "packages/stocks/contracts/src", "packages/arc-credit", "packages/bridge-settlement", "packages/world-id", "packages/aqua/swapvm-ext/src", "packages/aqua/node_modules/@1inch/aqua/src", "packages/aqua/node_modules/@1inch/swap-vm/src"];
 const prim = /^(address|bool|string|bytes\d*|u?int\d*)(\[\d*\])*$/;
 const skipDir = new Set(["node_modules", "lib", "test", "out", "cache", "script"]);
 const files = [];

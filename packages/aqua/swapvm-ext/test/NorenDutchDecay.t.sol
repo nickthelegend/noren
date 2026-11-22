@@ -14,7 +14,7 @@ import { NorenOraclePeg, NorenOraclePegArgsBuilder } from "../src/instructions/N
 import { NorenDutchDecay, NorenDutchDecayArgsBuilder, INorenDutchAuctionHouse } from "../src/instructions/NorenDutchDecay.sol";
 
 /// @dev The auction-house role the instruction trusts: it records auction starts and is the taker.
-/// (Noren's real house is NorenDutchAuction in packages/robinhood; this one only exercises the
+/// (Noren's real house is NorenDutchAuction in packages/stocks; this one only exercises the
 /// instruction against the official Aqua registry on the fork.)
 contract TestAuctionHouse is INorenDutchAuctionHouse {
     mapping(bytes32 => uint256) public starts;

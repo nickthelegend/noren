@@ -5,7 +5,7 @@ import {IReceiver, IERC165} from '../interfaces/IReceiver.sol';
 
 /// DEV_ONLY: fork-only test harness; scripts/deploy-public.sh refuses any step that deploys it.
 /// @title NorenCreditHarness (TEST HARNESS, not the product contract)
-/// @notice Stand-in for packages/robinhood NorenCredit on Robinhood Chain, used by
+/// @notice Stand-in for packages/stocks NorenCredit on Robinhood Chain, used by
 ///         packages/cre-bridge/scripts/fork-simulate.sh with NOREN_BRIDGE_RECEIVER=harness when the
 ///         real contract is not available. It emits the identical CreditLineOpened and
 ///         CreditLineClosed events from the fixed interface and accepts the identical onReport

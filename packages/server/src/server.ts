@@ -177,7 +177,7 @@ export function createMerchantServer(options: ServerOptions): Server {
     mirroring.set(key, p); return p;
   }
   async function mirrorOnRobinhood(row: RecordRow) {
-    if (!rh || !options.credit?.gateway) throw new Error('Setup required: NorenGateway is not deployed on the Robinhood fork (pnpm dev:all with packages/robinhood)');
+    if (!rh || !options.credit?.gateway) throw new Error('Setup required: NorenGateway is not deployed on the Robinhood fork (pnpm dev:all with packages/stocks)');
     const merchant = row.invoice.merchant;
     const gateway = options.credit.gateway, id = row.invoice.invoiceId;
     const existing = await rh.readContract({ address: gateway, abi: gatewayAbi, functionName: 'invoice', args: [merchant, id] });

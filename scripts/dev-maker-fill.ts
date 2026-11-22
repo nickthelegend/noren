@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createPublicClient, createWalletClient, http, parseUnits, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { createNorenEarn, STOCKS, USDG, WETH } from '../packages/robinhood/sdk/src/index.ts';
+import { createNorenEarn, STOCKS, USDG, WETH } from '../packages/stocks/sdk/src/index.ts';
 import { robinhoodFaucet } from '../packages/server/src/credit.ts';
 
 const RPC = process.env.NOREN_RH_RPC ?? 'http://127.0.0.1:8646';
@@ -15,7 +15,7 @@ if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(RPC)) throw new Error('Refusing: this sc
 const rounds = Number(process.argv[2] ?? 3), per = parseUnits(process.argv[3] ?? '0.2', 18);
 const pc: any = createPublicClient({ transport: http(RPC), cacheTime: 0 });
 if (!(await pc.request({ method: 'anvil_nodeInfo' }).catch(() => null))) throw new Error(`Refusing: ${RPC} is not an Anvil fork`);
-const d = JSON.parse(readFileSync(resolve('packages/robinhood/.fork/deployment.json'), 'utf8'));
+const d = JSON.parse(readFileSync(resolve('packages/stocks/.fork/deployment.json'), 'utf8'));
 const trader = privateKeyToAccount('0x7c852118294e51e653712a81e05800f419141751be58f605c371e15141b007a6' as Hex); // Anvil #3, fork only
 const wc = createWalletClient({ account: trader, transport: http(RPC) });
 const earn = createNorenEarn({ publicClient: pc, walletClient: wc as any, addresses: { ...d, usdg: USDG, weth: WETH, rpcUrl: RPC } });

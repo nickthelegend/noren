@@ -3,7 +3,7 @@
  *   - Arc testnet fork (8645) + Noren contracts + ASP postman (8788) + merchant server (8790)   [startStack]
  *   - Robinhood Chain (8646): a warmed snapshot of mainnet state (real Stock Tokens, USDG, Chainlink feeds) with the
  *     Robinhood contracts deployed
- *   - NorenCredit, NorenGateway, NorenVault + underwriter (packages/robinhood), NorenCreditLine (packages/arc-credit),
+ *   - NorenCredit, NorenGateway, NorenVault + underwriter (packages/stocks), NorenCreditLine (packages/arc-credit),
  *     and the Chainlink CRE bridge in the CRE CLI simulator (packages/cre-bridge), when those packages are present
  * A missing package is reported as "Setup required" and the rest still starts; nothing is faked in its place.
  */
@@ -41,18 +41,18 @@ run(async () => {
   // Robinhood Chain *mainnet* state: real Stock Tokens and Chainlink feeds (Robinhood testnet has neither). The public RPC
   // keeps only ~10 minutes of state, so a live fork breaks; dev:all loads the Robinhood package's warmed snapshot
   // (mainnet state at a block, with NorenCredit/NorenGateway/NorenVault deployed by its own scripts).
-  const snapshot = resolve('packages/robinhood/.fork/robinhood-snapshot.json');
+  const snapshot = resolve('packages/stocks/.fork/robinhood-snapshot.json');
   let robinhood: RobinhoodDeployment | undefined;
   let robinhoodRpc: string;
   if (existsSync(snapshot)) {
     robinhoodRpc = await startFork('Robinhood Chain', PORTS.robinhood, { state: snapshot }, ROBINHOOD.chainId, assertRobinhoodFork);
-    robinhood = await adoptSnapshotDeployment(robinhoodRpc, resolve('packages/robinhood/.fork/deployment.json'));
-    for (const m of await seedLiquidityMakers(robinhoodRpc, resolve('packages/robinhood/.fork/deployment.json')).catch((e) => [`Setup required: couldn't seed the Aqua makers (${e.message})`])) console.log(`Aqua (fork): ${m}`);
+    robinhood = await adoptSnapshotDeployment(robinhoodRpc, resolve('packages/stocks/.fork/deployment.json'));
+    for (const m of await seedLiquidityMakers(robinhoodRpc, resolve('packages/stocks/.fork/deployment.json')).catch((e) => [`Setup required: couldn't seed the Aqua makers (${e.message})`])) console.log(`Aqua (fork): ${m}`);
     console.log(`Robinhood snapshot: ${robinhoodRpc} (mainnet block ${robinhood.forkedFromBlock}); NorenCredit ${robinhood.credit}, NorenGateway ${robinhood.gateway}, NorenVault ${robinhood.vault}`);
   } else {
     robinhoodRpc = await startFork('Robinhood Chain', PORTS.robinhood, ROBINHOOD.rpc, ROBINHOOD.chainId, assertRobinhoodFork);
-    missing.push('Robinhood snapshot: run sh packages/robinhood/scripts/fork-snapshot.sh once (a live fork of the public RPC stops working after ~10 minutes)');
-    if (has('packages/robinhood/contracts/script/Deploy.s.sol')) {
+    missing.push('Robinhood snapshot: run sh packages/stocks/scripts/fork-snapshot.sh once (a live fork of the public RPC stops working after ~10 minutes)');
+    if (has('packages/stocks/contracts/script/Deploy.s.sol')) {
       try { robinhood = await deployRobinhood(robinhoodRpc); } catch (e: any) { missing.push(`Robinhood deploy failed: ${e.message}`); }
     }
   }
@@ -61,7 +61,7 @@ run(async () => {
   if (robinhood?.borrow) await forkLoanMilestone(robinhoodRpc, robinhood.borrow).then(() => console.log('NorenBorrow (fork): a loan counts as repaid-loan milestone after 15 min')).catch((e) => missing.push(`NorenBorrow fork params: ${e.message}`));
   // Loans that pay themselves down: real Aqua fills against the vaults a new loan is locked in (fork only).
   if (robinhood?.borrow && existsSync(snapshot)) {
-    try { const d = JSON.parse((await import('node:fs')).readFileSync(resolve('packages/robinhood/.fork/deployment.json'), 'utf8')); onStop(startSelfRepayFills(robinhoodRpc, d).stop); }
+    try { const d = JSON.parse((await import('node:fs')).readFileSync(resolve('packages/stocks/.fork/deployment.json'), 'utf8')); onStop(startSelfRepayFills(robinhoodRpc, d).stop); }
     catch (e: any) { missing.push(`Demo fills: ${e.message}`); }
   }
 
@@ -146,13 +146,13 @@ run(async () => {
             srcChainId: String(xchain.srcChainId), arcFromBlock: String(xchain.deployBlockArc), rhFromBlock: String(xchain.deployBlockRh) };
         } catch (e: any) { missing.push(`Cross-chain Aqua: ${e.message}`); }
       }
-      if (has('packages/robinhood/underwriter/src/server.ts') && robinhood) {
+      if (has('packages/stocks/underwriter/src/server.ts') && robinhood) {
         try {
           Object.assign(process.env, { NOREN_RH_CREDIT: robinhood.credit, NOREN_RH_RPC: robinhoodRpc, NOREN_RH_DECISIONS_LOG: resolve('data/underwriter-decisions.jsonl'), NOREN_RECLAIM_STORE: resolve('data/reclaim-proofs.json') }); // history stays on Robinhood mainnet (read-only)
-          const { server } = await import('../packages/robinhood/underwriter/src/server.ts' as string);
+          const { server } = await import('../packages/stocks/underwriter/src/server.ts' as string);
           pub.underwriterUrl = await listen(server, UNDERWRITER_PORT);
         } catch (e: any) { missing.push(`History underwriter failed to start: ${e.message}`); }
-      } else missing.push('packages/robinhood/underwriter: merge the Robinhood branch with the underwriter');
+      } else missing.push('packages/stocks/underwriter: merge the Robinhood branch with the underwriter');
       if (has('packages/ai-underwriter/src/server.ts')) {
         try {
           const { createCreditServer } = await import('../packages/ai-underwriter/src/server.ts');

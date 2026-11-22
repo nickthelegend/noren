@@ -1,5 +1,5 @@
 // Probe which signature/account EIPs Robinhood Chain actually supports.
-//   pnpm --filter @noren/robinhood probe            (needs the fork on 8720 for the fork half)
+//   pnpm --filter @noren/stocks probe            (needs the fork on 8720 for the fork half)
 // Read-only against mainnet: eth_call / eth_estimateGas only, nothing is broadcast to mainnet.
 // The EIP-7702 authorisation is signed by a throwaway key generated in memory for this run.
 import {

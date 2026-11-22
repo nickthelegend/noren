@@ -18,7 +18,7 @@ import {
 
 // ---------------------------------------------------------------- ABIs (fixed interfaces)
 
-/** NorenCredit on Robinhood Chain (packages/robinhood). */
+/** NorenCredit on Robinhood Chain (packages/stocks). */
 export const robinhoodEventsAbi = parseAbi([
   "event CreditLineOpened(address indexed borrower, bytes32 indexed lineId, uint256 limitUsdc6, uint64 expiry, uint256 collateralValueUsd8)",
   "event CreditLineClosed(bytes32 indexed lineId)",
@@ -38,7 +38,7 @@ export const creditLineAbi = parseAbi([
 
 /**
  * Read of the Robinhood receiver's last accepted Arc snapshot, used to skip writes it would reject
- * as stale. NorenCredit (packages/robinhood) exposes it as line(lineId).asOf; the labelled
+ * as stale. NorenCredit (packages/stocks) exposes it as line(lineId).asOf; the labelled
  * NorenCreditHarness as utilisation(lineId).
  */
 export const robinhoodLineAbi = parseAbi([

@@ -20,7 +20,7 @@
     "typescript": "5.9.3"
   },
   "dependencies": {
-    "@noren/robinhood": "workspace:*",
+    "@noren/stocks": "workspace:*",
     "viem": "2.51.3"
   }
 }

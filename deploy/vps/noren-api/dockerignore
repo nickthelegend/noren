@@ -21,7 +21,7 @@ arc-studio
 robinhood
 packages/web/src
 packages/web/public
-packages/robinhood/.fork
+packages/stocks/.fork
 packages/*/contracts/out
 packages/*/contracts/lib
 packages/contracts/lib

@@ -1,7 +1,7 @@
 # Noren: Robinhood Chain mainnet snapshot for the hosted demo (behind Coolify's Traefik, network "coolify").
 # Redeploy: cd /opt/hk/noren-rh && docker compose up -d
 # anvil loads a warmed snapshot of Robinhood Chain mainnet state with the Noren contracts deployed
-# (packages/robinhood/scripts/fork-snapshot.sh), with NO upstream fork URL, so it never depends on the public RPC.
+# (packages/stocks/scripts/fork-snapshot.sh), with NO upstream fork URL, so it never depends on the public RPC.
 # State persists in the noren-rh-state volume (dumped every 5 min and on exit). It is test state: no real funds.
 # Only the read-only proxy is public; anvil itself (unlocked dev accounts, anvil_* methods) is reachable on the
 # private network by the Noren server only.

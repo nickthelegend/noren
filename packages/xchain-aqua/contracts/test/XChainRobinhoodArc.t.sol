@@ -21,7 +21,7 @@ interface IStock {
 /// Arc (Arc Testnet fork with official Aqua) by a maker's NorenOraclePeg Aqua strategy, priced from
 /// the real Chainlink NVDA/USD round the escrow read on Robinhood.
 contract XChainRobinhoodArcTest is XChainForkBase {
-  /// @dev Holds NVDA, TSLA, AAPL and USDG in the warmed snapshot (packages/robinhood fork-snapshot.sh).
+  /// @dev Holds NVDA, TSLA, AAPL and USDG in the warmed snapshot (packages/stocks fork-snapshot.sh).
   address internal constant SNAPSHOT_CUSTOMER = 0x70997970C51812dc3A010C7d01b50e0d17dc79C8;
   uint256 internal constant AMOUNT = 2e18; // 2 NVDA
 

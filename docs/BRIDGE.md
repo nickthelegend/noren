@@ -4,7 +4,7 @@ A Noren customer locks Stock Tokens or ETH on Robinhood Chain and gets a USDC cr
 
 - Arc contract: `NorenCreditLine` in [packages/arc-credit](../packages/arc-credit).
 - Workflow: [packages/cre-bridge](../packages/cre-bridge).
-- Robinhood contract: `NorenCredit` in packages/robinhood, on the Robinhood credit branch.
+- Robinhood contract: `NorenCredit` in packages/stocks, on the Robinhood credit branch.
 - Real routes for moving value between the chains: [BRIDGE-ROUTES.md](BRIDGE-ROUTES.md).
 
 ## Flow
@@ -169,7 +169,7 @@ The world-id sink should send the payload above, with `lineId` dropped or comput
 
 **CRE note.** CRE has no Robinhood mainnet target, so the workflow addresses the Robinhood fork through the `robinhood-testnet` selector. The CRE simulator (CLI v1.39.0) does not compare the RPC's chain ID with the selector. The full run passed with the fork at its real chain ID 4663. It also passed served as 46630 (`NOREN_RH_CHAIN_ID=46630 NOREN_BRIDGE_RECEIVER=harness`). A real DON deployment would point at Robinhood Testnet, which has no Chainlink stock feeds.
 
-**Fork state window.** A plain Anvil fork of Robinhood mainnet breaks after about 10 minutes, because the public RPC keeps only about 10 minutes of state history. The whole script runs in about 2.5 minutes. For longer demos, use the warmed snapshot from packages/robinhood (`scripts/fork-snapshot.sh` and `serve-snapshot.sh`).
+**Fork state window.** A plain Anvil fork of Robinhood mainnet breaks after about 10 minutes, because the public RPC keeps only about 10 minutes of state history. The whole script runs in about 2.5 minutes. For longer demos, use the warmed snapshot from packages/stocks (`scripts/fork-snapshot.sh` and `serve-snapshot.sh`).
 
 **Fork clock.** The forks keep separate clocks. `NorenCredit` settles only on an Arc report dated at or after the close. So before each freeze and the final repayment, the script moves Arc's next block to just after the Robinhood close if Arc is behind, and it prints when it does. In the recorded run it was needed twice: the Arc fork's clock trailed Robinhood's by 7–8 seconds.
 

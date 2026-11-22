@@ -19,8 +19,8 @@ import {
   formatUnitsTrim,
   usd,
   type NorenAddresses,
-} from '@noren/robinhood/sdk'
-import { signAttestation } from '@noren/robinhood/underwriter'
+} from '@noren/stocks/sdk'
+import { signAttestation } from '@noren/stocks/underwriter'
 
 const [deploymentPath, broadcastDir] = process.argv.slice(2)
 if (!deploymentPath) throw new Error('usage: tsx aqua-demo.ts <deployment.json> <contracts/broadcast dir>')

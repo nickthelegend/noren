@@ -1,4 +1,4 @@
-// Needs pnpm dev:all (the Robinhood fork on 8646 with packages/robinhood/.fork/deployment.json). Runs against the real
+// Needs pnpm dev:all (the Robinhood fork on 8646 with packages/stocks/.fork/deployment.json). Runs against the real
 // deployed NorenReputation (with recordAttestation): it records kind + salted commitment and the chain shows only that.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -7,7 +7,7 @@ import { createPublicClient, http } from 'viem';
 import { privateKeyToAccount, generatePrivateKey } from 'viem/accounts';
 import { commitmentOf, newSalt, recordOnchain, reputationAttestationAbi } from './reclaim-onchain.ts';
 
-const d = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../robinhood/.fork/deployment.json'), 'utf8'));
+const d = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../stocks/.fork/deployment.json'), 'utf8'));
 const rpcUrl = process.env.NOREN_RH_RPC ?? 'http://127.0.0.1:8646';
 
 describe('recordOnchain on the Robinhood fork', () => {

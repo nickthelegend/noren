@@ -43,7 +43,7 @@ export function EarnTab({ w }: { w: Wallet }) {
     return () => { on = false; };
   }, [v?.vault, amt, mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!list.length) return <div className="nk-col"><Card title="Earn"><div className="nk-pad"><SetupCard title="The deposit vaults aren't deployed on this stack" text="NorenDepositVault isn't in this stack's config. Rebuild the Robinhood snapshot (sh packages/robinhood/scripts/fork-snapshot.sh) and restart pnpm dev:all." /></div></Card></div>;
+  if (!list.length) return <div className="nk-col"><Card title="Earn"><div className="nk-pad"><SetupCard title="The deposit vaults aren't deployed on this stack" text="NorenDepositVault isn't in this stack's config. Rebuild the Robinhood snapshot (sh packages/stocks/scripts/fork-snapshot.sh) and restart pnpm dev:all." /></div></Card></div>;
 
   const go = async () => {
     if (!v || !amt) return;

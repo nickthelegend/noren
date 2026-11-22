@@ -47,7 +47,7 @@ export function BorrowTab({ w }: { w: Wallet }) {
   }, [w.tick, borrow, list.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const amt = useMemo(() => parseAmount(amount, 6), [amount]);
-  if (!borrow || !list.length) return <div className="nk-col"><Card title="Borrow"><div className="nk-pad"><SetupCard title="NorenBorrow isn't deployed on this stack" text="Rebuild the Robinhood snapshot (sh packages/robinhood/scripts/fork-snapshot.sh) and restart pnpm dev:all." /></div></Card></div>;
+  if (!borrow || !list.length) return <div className="nk-col"><Card title="Borrow"><div className="nk-pad"><SetupCard title="NorenBorrow isn't deployed on this stack" text="Rebuild the Robinhood snapshot (sh packages/stocks/scripts/fork-snapshot.sh) and restart pnpm dev:all." /></div></Card></div>;
 
   const run = async (k: string, f: (x: ReturnType<Wallet["oc"]["robinhood"]>) => Promise<ReactNode>) => {
     setBusy(k); setNote(null);

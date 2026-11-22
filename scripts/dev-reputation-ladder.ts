@@ -17,7 +17,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createPublicClient, createWalletClient, erc20Abi, http, isAddress, parseAbi, parseEventLogs, toHex, type Address, type Hex } from 'viem';
-import { norenBorrowAbi, norenCreditAbi, norenDepositVaultAbi, norenGatewayAbi } from '../packages/robinhood/sdk/src/abi.ts';
+import { norenBorrowAbi, norenCreditAbi, norenDepositVaultAbi, norenGatewayAbi } from '../packages/stocks/sdk/src/abi.ts';
 import { robinhoodFaucet } from '../packages/server/src/credit.ts';
 import { attestRepayment, attestationsFor } from '../packages/server/src/attestations.ts';
 
@@ -32,7 +32,7 @@ const pc: any = createPublicClient({ transport: http(RPC), cacheTime: 0 });
 if (![4663, 46630].includes(await pc.getChainId())) throw new Error('Setup required: the Robinhood fork is not on ' + RPC + ' (pnpm dev:all)');
 const info = await pc.request({ method: 'anvil_nodeInfo' }).catch(() => null);
 if (!info) throw new Error('Refusing: ' + RPC + ' is not an Anvil fork');
-const d = JSON.parse(readFileSync(resolve('packages/robinhood/.fork/deployment.json'), 'utf8'));
+const d = JSON.parse(readFileSync(resolve('packages/stocks/.fork/deployment.json'), 'utf8'));
 const NVDA = '0xd0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC' as Address;
 const NATIVE_ETH = '0x0000000000000000000000000000000000000000' as Address;
 const kindsAbi = parseAbi(['function attestationsOf(address account) view returns (uint8 tier, uint256 kinds, uint8 count)']);

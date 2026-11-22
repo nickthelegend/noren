@@ -81,7 +81,7 @@ export function createAttestationHandler({ target, storeFile }: { target: Attest
     if (!url.pathname.startsWith('/reputation/')) return false;
     try {
       if (req.method === 'OPTIONS') return send(req, res, 204, null), true;
-      if (!target) return send(req, res, 503, { error: 'Setup required: NorenReputation is not on this stack (pnpm dev:all with packages/robinhood)' }), true;
+      if (!target) return send(req, res, 503, { error: 'Setup required: NorenReputation is not on this stack (pnpm dev:all with packages/stocks)' }), true;
       if (req.method === 'GET' && url.pathname === '/reputation/attestations') {
         const a = url.searchParams.get('address');
         if (!isAddress(a)) return send(req, res, 400, { error: 'address must be a 0x address' }), true;

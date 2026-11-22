@@ -21,7 +21,7 @@ const rpcUrl = process.env.NOREN_RH_RPC ?? 'http://127.0.0.1:8646';
 let onchain: { rpcUrl: string; reputation: `0x${string}` } | undefined;
 try {
   const ok = await fetch(rpcUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}' }).then((r) => r.ok);
-  const dep = resolve('packages/robinhood/.fork/deployment.json');
+  const dep = resolve('packages/stocks/.fork/deployment.json');
   if (ok && existsSync(dep)) onchain = { rpcUrl, reputation: JSON.parse(readFileSync(dep, 'utf8')).reputation };
 } catch { /* no fork running: the proof is still verified and stored */ }
 

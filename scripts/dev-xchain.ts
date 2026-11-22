@@ -72,7 +72,7 @@ async function installOfficialCode(arcRpc: string) {
 }
 
 export async function deployXChain(opts: { arcRpc: string; robinhoodRpc: string }): Promise<XChainDev> {
-  if (!existsSync(resolve('packages/robinhood/.fork/robinhood-snapshot.json'))) throw new Error('Setup required: warmed Robinhood snapshot is missing');
+  if (!existsSync(resolve('packages/stocks/.fork/robinhood-snapshot.json'))) throw new Error('Setup required: warmed Robinhood snapshot is missing');
   const arc = createPublicClient({ transport: http(opts.arcRpc), cacheTime: 0 });
   const rh = createPublicClient({ transport: http(opts.robinhoodRpc), cacheTime: 0 });
   const srcChainId = await rh.getChainId();

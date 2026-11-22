@@ -38,7 +38,7 @@ export const reputationAttestationAbi = parseAbi([
   'error KindAlreadyRecorded(address borrower, uint8 kind)',
   'error CommitmentUsed(bytes32 commitment)',
 ]);
-/** Anvil's published dev key #9, the fork's NorenCredit.underwriter() (packages/robinhood deploy-fork.sh). Fork only. */
+/** Anvil's published dev key #9, the fork's NorenCredit.underwriter() (packages/stocks deploy-fork.sh). Fork only. */
 const FORK_UNDERWRITER_KEY = '0x2a871d0798f97d79848a013d4936a73bf4cc922c825d33c1cf7073dff6d409c6' as Hex;
 
 export type OnchainRecord = { status: 'recorded'; tx: Hex; kind: number; commitment: Hex; boostBps: number } | { status: 'unavailable'; reason: string };
@@ -54,7 +54,7 @@ const loopback = (url: string) => { try { return ['127.0.0.1', 'localhost'].incl
 
 /** Record one kind for `borrower`. Simulates first; a revert comes back as { status: 'unavailable', reason }. */
 export async function recordKind(target: OnchainTarget | undefined, borrower: Address, kindName: KindName, proofId: string, salt: Hex): Promise<OnchainRecord> {
-  if (!target) return { status: 'unavailable', reason: 'Setup required: no NorenReputation on this stack (pnpm dev:all with packages/robinhood)' };
+  if (!target) return { status: 'unavailable', reason: 'Setup required: no NorenReputation on this stack (pnpm dev:all with packages/stocks)' };
   const key = target.attesterKey ?? (process.env.NOREN_RH_UNDERWRITER_KEY as Hex | undefined) ?? (loopback(target.rpcUrl) ? FORK_UNDERWRITER_KEY : undefined);
   if (!key) return { status: 'unavailable', reason: 'Setup required: NOREN_RH_UNDERWRITER_KEY (the attester)' };
   const kind = KIND[kindName], boostBps = FIXED_BOOST_BPS;

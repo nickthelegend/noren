@@ -2,7 +2,7 @@
 
 Internal review of every Noren-authored Solidity contract, on branch `audit` (from `main` 1965bbf), Nov 6 2026. It is **not a third-party audit**. Vendored code (OpenZeppelin, 1inch Aqua / SwapVM, 0xbow / Kohaku privacy pools, Chainlink interfaces) was not reviewed beyond how Noren calls it.
 
-**Scope.** `packages/contracts/src` (NorenCheckout, NorenRateOracle, NorenQuoter, ForkUSDC), `packages/arc-credit/src` (NorenCreditLine, test harness), `packages/cctp/src` (NorenArcHook), `packages/ccip/src` (NorenCcipBase, Gateway, Hub, Inbox, NorenArcActionRouter, NorenShieldSink, libraries) and its scripts, `packages/xchain-aqua/contracts/src` (NorenCrossChainSettler, NorenCrossChainEscrow, NorenEscrowReceipt, NorenRelayedFeed, NorenRateOracleFeed, XChain*), `packages/bridge-settlement/src` (NorenSettlementDesk), `packages/robinhood/contracts/src` (NorenCredit, NorenShareLines, NorenCreditLens, NorenBorrow, NorenDutchAuction, NorenAssetOracle, NorenReputation, NorenLiquidity, NorenDepositVault, NorenVault, NorenGateway), and `packages/aqua/swapvm-ext/src` (NorenOraclePeg, NorenDutchDecay, NorenAquaSwapVMRouter).
+**Scope.** `packages/contracts/src` (NorenCheckout, NorenRateOracle, NorenQuoter, ForkUSDC), `packages/arc-credit/src` (NorenCreditLine, test harness), `packages/cctp/src` (NorenArcHook), `packages/ccip/src` (NorenCcipBase, Gateway, Hub, Inbox, NorenArcActionRouter, NorenShieldSink, libraries) and its scripts, `packages/xchain-aqua/contracts/src` (NorenCrossChainSettler, NorenCrossChainEscrow, NorenEscrowReceipt, NorenRelayedFeed, NorenRateOracleFeed, XChain*), `packages/bridge-settlement/src` (NorenSettlementDesk), `packages/stocks/contracts/src` (NorenCredit, NorenShareLines, NorenCreditLens, NorenBorrow, NorenDutchAuction, NorenAssetOracle, NorenReputation, NorenLiquidity, NorenDepositVault, NorenVault, NorenGateway), and `packages/aqua/swapvm-ext/src` (NorenOraclePeg, NorenDutchDecay, NorenAquaSwapVMRouter).
 
 **Checklist applied to each contract.**
 - Access control and owner/pause powers.
@@ -107,7 +107,7 @@ Run per Foundry package: `slither . --filter-paths "lib|node_modules|test|script
 
 | Suite | Command | Result |
 |---|---|---|
-| Robinhood contracts, fresh mainnet fork | `sh packages/robinhood/scripts/test-fork.sh` | **185 passed**, 14 suites (incl. 15 new share-line and private-reputation tests, 15 audit tests) |
+| Robinhood contracts, fresh mainnet fork | `sh packages/stocks/scripts/test-fork.sh` | **185 passed**, 14 suites (incl. 15 new share-line and private-reputation tests, 15 audit tests) |
 | NorenArcHook unit + Circle-contract forks | `cd packages/cctp && forge test` | **27 passed** (was 24) |
 | NorenSettlementDesk (Robinhood fork) | `cd packages/bridge-settlement && forge test` | **22 passed** (was 19) |
 | NorenRateOracle | `cd packages/contracts && forge test --no-match-contract NorenCheckout` | **22 passed** |

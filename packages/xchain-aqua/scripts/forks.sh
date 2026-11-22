@@ -10,7 +10,7 @@
 #                              Arc's native USDC is replaced by the fork-only ForkUSDC shim (as in
 #                              scripts/dev-stack.ts and packages/cre-bridge), because stock Anvil can't
 #                              execute it.
-#   Robinhood  127.0.0.1:8811  the warmed Robinhood Chain mainnet snapshot (packages/robinhood
+#   Robinhood  127.0.0.1:8811  the warmed Robinhood Chain mainnet snapshot (packages/stocks
 #                              fork-snapshot.sh; real Stock Tokens and Chainlink feeds), chain id 4663.
 #                              The robinhood-testnet MockKeystoneForwarder is copied in from Robinhood Testnet.
 #   Base       127.0.0.1:8812  Anvil fork of Base Sepolia (84532): real WETH, real Chainlink ETH/USD,
@@ -83,10 +83,10 @@ start_arc() {
 }
 
 rh_snapshot_path() {
-  for f in "${NOREN_RH_SNAPSHOT:-}" "$XC_ROOT/../robinhood/.fork/robinhood-snapshot.json"; do
+  for f in "${NOREN_RH_SNAPSHOT:-}" "$XC_ROOT/../stocks/.fork/robinhood-snapshot.json"; do
     [ -n "$f" ] && [ -s "$f" ] && { echo "$f"; return; }
   done
-  echo "Setup required: the warmed Robinhood snapshot. Run 'sh packages/robinhood/scripts/fork-snapshot.sh' or set NOREN_RH_SNAPSHOT" >&2
+  echo "Setup required: the warmed Robinhood snapshot. Run 'sh packages/stocks/scripts/fork-snapshot.sh' or set NOREN_RH_SNAPSHOT" >&2
   exit 1
 }
 

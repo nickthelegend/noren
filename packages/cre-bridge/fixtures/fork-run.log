@@ -1,4 +1,4 @@
-== Robinhood credit contract: NorenCredit from packages/robinhood on origin/tsuke-credit at 4d16701
+== Robinhood credit contract: NorenCredit from packages/stocks on origin/tsuke-credit at 4d16701
 == Arc Testnet fork http://127.0.0.1:8730 (fork block 70977741)
 == Robinhood Chain mainnet fork http://127.0.0.1:8731 (fork block 107326963 of chain 4663, served as chain id 4663)
 == Installed the real robinhood-testnet MockKeystoneForwarder bytecode at 0x0b93082D9b3C7C97fAcd250082899BAcf3af3885 on the Robinhood fork
