@@ -1,6 +1,6 @@
 // Noren liquidity on 1inch Aqua + SwapVM: constants and pure helpers shared by the SDK methods.
 import type { Address, Hex } from 'viem'
-import { STOCKS, USDG, WETH } from './addresses.js'
+import { STOCKS, USDC, WETH } from './addresses.js'
 
 /** Official 1inch deployments on Robinhood Chain (github.com/1inch/aqua deployments.md). */
 export const AQUA = '0x1111113CCf1426A8E30e2bfF5E005d929bF6a90a' as Address
@@ -30,11 +30,11 @@ export const defaultPegTerms = (asset: Address, overrides: Partial<PegTerms> = {
   ...overrides,
 })
 
-/** Ticker for a Robinhood asset address ("ETH" for WETH, "USDG" for USDG). */
+/** Ticker for a Robinhood asset address ("ETH" for WETH, "USDC" for USDC). */
 export function symbolOf(asset: Address): string {
   const a = asset.toLowerCase()
   if (a === WETH.toLowerCase()) return 'ETH'
-  if (a === USDG.toLowerCase()) return 'USDG'
+  if (a === USDC.toLowerCase()) return 'USDC'
   for (const [sym, addr] of Object.entries(STOCKS)) if (addr.toLowerCase() === a) return sym
   return asset
 }
@@ -106,7 +106,7 @@ export type StrategyRecord = {
   askSpreadBps: number
   registeredAt: bigint
   fills: number
-  volumeUsdg: bigint
-  feesUsdg: bigint
+  volumeUsdc: bigint
+  feesUsdc: bigint
   data: Hex
 }

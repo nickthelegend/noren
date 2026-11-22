@@ -40,7 +40,7 @@ export * from './dutch.js'
 export type Attestation = {
   borrower: Address
   tier: number
-  limitUsdg: bigint
+  limitUsdc: bigint
   collateralRatioBps: number
   nonce: bigint
   expiry: bigint
@@ -161,7 +161,7 @@ export function createNorenRobinhood({
       read(asset, erc20PermitAbi, 'nonces', [account()]),
       pc.getChainId(),
     ])) as [string, Hex, bigint, number]
-    // USDG and Robinhood Stock Tokens both use version "1" (probed); verify against the chain.
+    // USDC and Robinhood Stock Tokens both use version "1" (probed); verify against the chain.
     const version = ['1', '2'].find(
       (v) =>
         hashDomain({ domain: { name, version: v, chainId: BigInt(chainId), verifyingContract: asset }, types: { EIP712Domain: EIP712_DOMAIN } }).toLowerCase() ===
@@ -182,7 +182,7 @@ export function createNorenRobinhood({
 
   // ---------------------------------------------------------------- checkout
 
-  /** Amount of `asset` that pays the invoice now and the route: an Aqua maker strategy, the vault, or plain USDG. */
+  /** Amount of `asset` that pays the invoice now and the route: an Aqua maker strategy, the vault, or plain USDC. */
   const quote = async ({ merchant, invoiceId, asset }: { merchant: Address; invoiceId: Hex; asset: Address }) => {
     const [assetIn, priceUsd8, marketClosed, strategyHash] = (await read(addresses.gateway, norenGatewayAbi, 'quoteRoute', [
       merchant,
@@ -190,14 +190,14 @@ export function createNorenRobinhood({
       asset,
     ])) as [bigint, bigint, boolean, Hex]
     const viaMaker = BigInt(strategyHash) !== 0n
-    const route = asset.toLowerCase() === addresses.usdg.toLowerCase() ? 'usdg' : viaMaker ? 'aqua-maker' : 'vault'
-    return { assetIn, priceUsd8, marketClosed, route: route as 'usdg' | 'aqua-maker' | 'vault', strategyHash: viaMaker ? strategyHash : null }
+    const route = asset.toLowerCase() === addresses.usdc.toLowerCase() ? 'usdc' : viaMaker ? 'aqua-maker' : 'vault'
+    return { assetIn, priceUsd8, marketClosed, route: route as 'usdc' | 'aqua-maker' | 'vault', strategyHash: viaMaker ? strategyHash : null }
   }
 
-  const createInvoice = async ({ invoiceId, amountUsdg, expiry }: { invoiceId: Hex; amountUsdg: bigint; expiry: bigint | number }) =>
-    confirm(await write(addresses.gateway, norenGatewayAbi, 'createInvoice', [invoiceId, amountUsdg, BigInt(expiry)]))
+  const createInvoice = async ({ invoiceId, amountUsdc, expiry }: { invoiceId: Hex; amountUsdc: bigint; expiry: bigint | number }) =>
+    confirm(await write(addresses.gateway, norenGatewayAbi, 'createInvoice', [invoiceId, amountUsdc, BigInt(expiry)]))
 
-  /** Pay an invoice with USDG, a Stock Token (EIP-2612 permit, approve fallback) or native ETH. */
+  /** Pay an invoice with USDC, a Stock Token (EIP-2612 permit, approve fallback) or native ETH. */
   const pay = async ({ merchant, invoiceId, asset, slippageBps = 50 }: { merchant: Address; invoiceId: Hex; asset: Address; slippageBps?: number }) => {
     const q = await quote({ merchant, invoiceId, asset })
     const max = (q.assetIn * BigInt(10_000 + slippageBps) + 9_999n) / 10_000n
@@ -219,11 +219,11 @@ export function createNorenRobinhood({
     }
     const receipt = await confirm(hash)
     const invoicePaid = eventArgs(receipt, norenGatewayAbi, 'InvoicePaid')
-    let makerFill: { strategyHash: Hex; maker: Address; assetIn: bigint; usdgOut: bigint; feeUsdg: bigint } | null = null
+    let makerFill: { strategyHash: Hex; maker: Address; assetIn: bigint; usdcOut: bigint; feeUsdc: bigint } | null = null
     try {
       makerFill = eventArgs(receipt, norenLiquidityAbi, 'MakerFill')
     } catch {
-      // vault or USDG route
+      // vault or USDC route
     }
     return { hash, paymentMethod, quote: q, invoicePaid, makerFill }
   }
@@ -234,13 +234,13 @@ export function createNorenRobinhood({
     confirm(await write(addresses.credit, norenCreditAbi, 'applyAttestation', [attestation, signature]))
 
   const creditTerms = async (borrower: Address) => {
-    const [tier, limitUsdg, ratioBps, availableUsdg] = (await read(addresses.credit, norenCreditAbi, 'creditTerms', [borrower])) as [
+    const [tier, limitUsdc, ratioBps, availableUsdc] = (await read(addresses.credit, norenCreditAbi, 'creditTerms', [borrower])) as [
       number,
       bigint,
       number,
       bigint,
     ]
-    return { tier: Number(tier), limitUsdg, ratioBps: Number(ratioBps), availableUsdg }
+    return { tier: Number(tier), limitUsdc, ratioBps: Number(ratioBps), availableUsdc }
   }
 
   /** Pay in 3. collateral = NATIVE_ETH locks ETH (sent as value, held as WETH). */
@@ -249,7 +249,7 @@ export function createNorenRobinhood({
     if (!native) await approve(collateral, addresses.credit, collateralAmount)
     const hash = await write(addresses.credit, norenCreditAbi, 'openPlan', [invoiceId, merchant, collateral, collateralAmount], native ? collateralAmount : undefined)
     const args = eventArgs(await confirm(hash), norenCreditAbi, 'PlanOpened')
-    return { hash, planId: args.planId as bigint, principalUsdg: args.principalUsdg as bigint }
+    return { hash, planId: args.planId as bigint, principalUsdc: args.principalUsdc as bigint }
   }
 
   const repay = async ({ planId, count }: { planId: bigint; count: number }) => {
@@ -258,16 +258,16 @@ export function createNorenRobinhood({
     for (let n = Number(plan.paid) + 1; n <= Number(plan.paid) + count; n++) {
       amount += (await read(addresses.credit, norenCreditAbi, 'installmentAmount', [planId, n])) as bigint
     }
-    const p = await signPermit(addresses.usdg, addresses.credit, amount)
+    const p = await signPermit(addresses.usdc, addresses.credit, amount)
     let hash: Hex
     if (p) {
       hash = await write(addresses.credit, norenCreditAbi, 'repayWithPermit', [planId, count, amount, p.deadline, p.v, p.r, p.s])
     } else {
-      await approve(addresses.usdg, addresses.credit, amount)
+      await approve(addresses.usdc, addresses.credit, amount)
       hash = await write(addresses.credit, norenCreditAbi, 'repay', [planId, count])
     }
     await confirm(hash)
-    return { hash, amountUsdg: amount, paymentMethod: (p ? 'permit' : 'approve') as PaymentMethod }
+    return { hash, amountUsdc: amount, paymentMethod: (p ? 'permit' : 'approve') as PaymentMethod }
   }
 
   /** Lock collateral for a USDC line on Arc; the CRE bridge carries CreditLineOpened to Arc. */
@@ -321,20 +321,20 @@ export function createNorenRobinhood({
   const harvestLineToRepay = async (lineId: Hex) => {
     const receipt = await confirm(await write(addresses.credit, norenCreditAbi, 'harvestLineToRepay', [lineId]))
     const a = eventArgs(receipt, norenCreditAbi, 'LineYieldRepaid')
-    return { hash: receipt.transactionHash, paidUsdg: a.paidUsdg as bigint, creditUsdc6: a.creditUsdc6 as bigint, shares: a.shares as bigint, outstandingUsdc6: a.outstandingUsdc6 as bigint }
+    return { hash: receipt.transactionHash, paidUsdc: a.paidUsdc as bigint, creditUsdc6: a.creditUsdc6 as bigint, shares: a.shares as bigint, outstandingUsdc6: a.outstandingUsdc6 as bigint }
   }
 
   /** Borrower, nothing owed: take the share-backed line's yield. */
   const claimLineYield = async (lineId: Hex) => {
     const receipt = await confirm(await write(addresses.credit, norenCreditAbi, 'claimLineYield', [lineId]))
     const a = eventArgs(receipt, norenCreditAbi, 'LineYieldClaimed')
-    return { hash: receipt.transactionHash, yieldUsdg: a.yieldUsdg as bigint, shares: a.shares as bigint }
+    return { hash: receipt.transactionHash, yieldUsdc: a.yieldUsdc as bigint, shares: a.shares as bigint }
   }
 
-  /** A share-backed line's yield now: unharvested USDG, and what yield already repaid (Arc USDC, USDG). */
+  /** A share-backed line's yield now: unharvested USDC, and what yield already repaid (Arc USDC, USDC). */
   const lineYield = async (lineId: Hex) => {
-    const [pendingUsdg, paidUsdc6, paidUsdg] = (await read(needs(addresses.creditLens, 'creditLens'), norenCreditLensAbi, 'lineYield', [lineId])) as [bigint, bigint, bigint]
-    return { pendingUsdg, paidUsdc6, paidUsdg }
+    const [pendingUsdc, paidUsdc6, paidUsdc] = (await read(needs(addresses.creditLens, 'creditLens'), norenCreditLensAbi, 'lineYield', [lineId])) as [bigint, bigint, bigint]
+    return { pendingUsdc, paidUsdc6, paidUsdc }
   }
 
   /** Private on-chain reputation: tier, LTV, points and which attestation kinds exist (never their data). */
@@ -352,14 +352,14 @@ export function createNorenRobinhood({
 
   const liquidatePlan = async (planId: bigint) => {
     const plan = (await read(addresses.credit, norenCreditAbi, 'plan', [planId])) as Plan
-    await approve(addresses.usdg, addresses.credit, plan.principal - plan.repaid)
+    await approve(addresses.usdc, addresses.credit, plan.principal - plan.repaid)
     return confirm(await write(addresses.credit, norenCreditAbi, 'liquidatePlan', [planId]))
   }
 
   const liquidateLine = async (lineId: Hex) => {
     const outstanding = (await read(addresses.credit, norenCreditAbi, 'lineOutstanding', [lineId])) as bigint
-    const usdg = (await read(addresses.oracle, norenAssetOracleAbi, 'usd8ToUsdg', [outstanding * 100n, ROUND_UP])) as bigint
-    await approve(addresses.usdg, addresses.credit, usdg)
+    const usdc = (await read(addresses.oracle, norenAssetOracleAbi, 'usd8ToUsdc', [outstanding * 100n, ROUND_UP])) as bigint
+    await approve(addresses.usdc, addresses.credit, usdc)
     return confirm(await write(addresses.credit, norenCreditAbi, 'liquidateLine', [lineId]))
   }
 
@@ -431,7 +431,7 @@ export function createNorenRobinhood({
   /**
    * Pay-in-3 schedule and liquidation terms in the app's words: "Your 10 NVDA liquidates if
    * NVDA < $X or if you miss two payments". X uses the outstanding debt, the live Stock Token
-   * uiMultiplier, the USDG/USD feed and NorenCredit's liquidation threshold, the same inputs as
+   * uiMultiplier, the USDC/USD feed and NorenCredit's liquidation threshold, the same inputs as
    * NorenCredit.planLiquidatable.
    */
   const liquidationInfo = async (planId: bigint) => {
@@ -442,7 +442,7 @@ export function createNorenRobinhood({
       read(addresses.credit, norenCreditAbi, 'planLiquidatable', [planId]),
     ])) as [Plan, Awaited<ReturnType<typeof creditParams>>, number, [boolean, boolean]]
     const outstanding = plan.principal - plan.repaid
-    const debtUsd8 = (await read(addresses.oracle, norenAssetOracleAbi, 'usdgToUsd8', [outstanding, ROUND_UP])) as bigint
+    const debtUsd8 = (await read(addresses.oracle, norenAssetOracleAbi, 'usdcToUsd8', [outstanding, ROUND_UP])) as bigint
     const c = await collateralFacts(plan.collateral, plan.collateralAmount)
     const liqPx = liquidationPriceUsd8({
       debtUsd8,
@@ -454,11 +454,11 @@ export function createNorenRobinhood({
     const schedule = await Promise.all(
       Array.from({ length: INSTALLMENTS }, async (_, i) => {
         const n = i + 1
-        const [dueAt, amountUsdg] = (await Promise.all([
+        const [dueAt, amountUsdc] = (await Promise.all([
           read(addresses.credit, norenCreditAbi, 'dueAt', [planId, n]),
           read(addresses.credit, norenCreditAbi, 'installmentAmount', [planId, n]),
         ])) as [bigint, bigint]
-        return { installment: n, dueAt, amountUsdg, paid: n <= Number(plan.paid), defaultsAfter: dueAt + BigInt(prm.gracePeriod) }
+        return { installment: n, dueAt, amountUsdc, paid: n <= Number(plan.paid), defaultsAfter: dueAt + BigInt(prm.gracePeriod) }
       }),
     )
     const remaining = Number(plan.status) === 1 ? INSTALLMENTS - Number(plan.paid) : 0
@@ -470,7 +470,7 @@ export function createNorenRobinhood({
       symbol,
       shares: c.shares,
       sharesText,
-      outstandingUsdg: outstanding,
+      outstandingUsdc: outstanding,
       priceUsd8: c.priceUsd8,
       liquidationPriceUsd8: liqPx,
       bufferBps: c.priceUsd8 === 0n ? 0 : Number(((c.priceUsd8 - liqPx) * 10_000n) / c.priceUsd8),
@@ -539,18 +539,18 @@ export function createNorenRobinhood({
   }
 
   /**
-   * Maker flow: approve Aqua once (USDG, and the asset so inventory can be resold), ship the strategy
-   * with `usdgAmount` of virtual USDG (tokens stay in the maker's wallet) and register it with Noren.
+   * Maker flow: approve Aqua once (USDC, and the asset so inventory can be resold), ship the strategy
+   * with `usdcAmount` of virtual USDC (tokens stay in the maker's wallet) and register it with Noren.
    */
-  const shipMakerStrategy = async ({ asset, usdgAmount, assetAmount = 0n, terms }: { asset: Address; usdgAmount: bigint; assetAmount?: bigint; terms?: Partial<PegTerms> }) => {
+  const shipMakerStrategy = async ({ asset, usdcAmount, assetAmount = 0n, terms }: { asset: Address; usdcAmount: bigint; assetAmount?: bigint; terms?: Partial<PegTerms> }) => {
     const liquidity = needLiquidity()
     const aqua = addresses.aqua ?? AQUA
     const { order, strategyHash, terms: t } = await buildMakerStrategy({ maker: account(), asset, terms })
     const max = 2n ** 256n - 1n
-    await approve(addresses.usdg, aqua, max)
+    await approve(addresses.usdc, aqua, max)
     await approve(asset, aqua, max)
     const strategy = encodeAbiParameters([{ type: 'tuple', components: [{ name: 'maker', type: 'address' }, { name: 'traits', type: 'uint256' }, { name: 'data', type: 'bytes' }] }], [order])
-    const shipHash = await write(aqua, aquaAbi, 'ship', [addresses.swapRouter, strategy, [addresses.usdg, asset], [usdgAmount, assetAmount]])
+    const shipHash = await write(aqua, aquaAbi, 'ship', [addresses.swapRouter, strategy, [addresses.usdc, asset], [usdcAmount, assetAmount]])
     await confirm(shipHash)
     const registerHash = await write(liquidity, norenLiquidityAbi, 'register', [asset, t])
     await confirm(registerHash)
@@ -561,7 +561,7 @@ export function createNorenRobinhood({
   const dockMakerStrategy = async (strategyHash: Hex) => {
     const liquidity = needLiquidity()
     const s = (await read(liquidity, norenLiquidityAbi, 'strategy', [strategyHash])) as StrategyRecord
-    const dockHash = await write(addresses.aqua ?? AQUA, aquaAbi, 'dock', [addresses.swapRouter, strategyHash, [addresses.usdg, s.asset]])
+    const dockHash = await write(addresses.aqua ?? AQUA, aquaAbi, 'dock', [addresses.swapRouter, strategyHash, [addresses.usdc, s.asset]])
     await confirm(dockHash)
     const removeHash = await write(liquidity, norenLiquidityAbi, 'remove', [strategyHash])
     await confirm(removeHash)
@@ -575,11 +575,11 @@ export function createNorenRobinhood({
   const makerPositions = async (maker: Address) => {
     const liquidity = needLiquidity()
     const hashes = (await read(liquidity, norenLiquidityAbi, 'strategiesOf', [maker])) as Hex[]
-    const feesUsdg = (await read(liquidity, norenLiquidityAbi, 'makerFeesUsdg', [maker])) as bigint
-    const walletUsdg = (await read(addresses.usdg, erc20PermitAbi, 'balanceOf', [maker])) as bigint
+    const feesUsdc = (await read(liquidity, norenLiquidityAbi, 'makerFeesUsdc', [maker])) as bigint
+    const walletUsdc = (await read(addresses.usdc, erc20PermitAbi, 'balanceOf', [maker])) as bigint
     const strategies = await Promise.all(
       hashes.map(async (strategyHash) => {
-        const [s, [usdgBalance, assetBalance]] = (await Promise.all([
+        const [s, [usdcBalance, assetBalance]] = (await Promise.all([
           read(liquidity, norenLiquidityAbi, 'strategy', [strategyHash]),
           read(liquidity, norenLiquidityAbi, 'balances', [strategyHash]),
         ])) as [StrategyRecord, [bigint, bigint]]
@@ -598,16 +598,16 @@ export function createNorenRobinhood({
           bidSpreadBps: Number(s.bidSpreadBps),
           askSpreadBps: Number(s.askSpreadBps),
           fills: Number(s.fills),
-          volumeUsdg: s.volumeUsdg,
-          feesUsdg: s.feesUsdg,
-          aquaUsdg: usdgBalance,
+          volumeUsdc: s.volumeUsdc,
+          feesUsdc: s.feesUsdc,
+          aquaUsdc: usdcBalance,
           aquaAsset: assetBalance,
           walletAsset,
           inventoryUsd8,
         }
       }),
     )
-    return { maker, walletUsdg, feesUsdg, strategies }
+    return { maker, walletUsdc, feesUsdc, strategies }
   }
 
   /**
@@ -617,48 +617,48 @@ export function createNorenRobinhood({
    */
   const bestExecution = async ({ asset, amountIn }: { asset: Address; amountIn: bigint }) => {
     const liquidity = needLiquidity()
-    const [[strategyHash, makerUsdg], valueUsd8] = (await Promise.all([
+    const [[strategyHash, makerUsdc], valueUsd8] = (await Promise.all([
       read(liquidity, norenLiquidityAbi, 'bestQuoteForAsset', [asset, amountIn]),
       read(addresses.oracle, norenAssetOracleAbi, 'valueUsd8', [asset, amountIn]),
     ])) as [[Hex, bigint], bigint]
-    const chainlinkUsdg = (await read(addresses.oracle, norenAssetOracleAbi, 'usd8ToUsdg', [valueUsd8, 0])) as bigint
-    let uniswapV4Usdg: bigint | null = null
+    const chainlinkUsdc = (await read(addresses.oracle, norenAssetOracleAbi, 'usd8ToUsdc', [valueUsd8, 0])) as bigint
+    let uniswapV4Usdc: bigint | null = null
     let uniswapV4Error: string | null = null
     try {
-      const [c0, c1] = BigInt(addresses.usdg) < BigInt(asset) ? [addresses.usdg, asset] : [asset, addresses.usdg]
+      const [c0, c1] = BigInt(addresses.usdc) < BigInt(asset) ? [addresses.usdc, asset] : [asset, addresses.usdc]
       const { result } = await pc.simulateContract({
         address: V4_QUOTER,
         abi: v4QuoterAbi,
         functionName: 'quoteExactInputSingle',
         args: [{ poolKey: { currency0: c0, currency1: c1, fee: 3000, tickSpacing: 60, hooks: zeroAddress }, zeroForOne: c0 === asset, exactAmount: amountIn, hookData: '0x' }],
       })
-      uniswapV4Usdg = (result as [bigint, bigint])[0]
+      uniswapV4Usdc = (result as [bigint, bigint])[0]
     } catch (e) {
       uniswapV4Error = (e as Error).message.split('\n')[0]
     }
-    const maker = BigInt(strategyHash) === 0n ? null : { strategyHash, usdgOut: makerUsdg }
-    const winner = maker && (uniswapV4Usdg === null || makerUsdg >= uniswapV4Usdg) ? 'aqua-maker' : uniswapV4Usdg !== null ? 'uniswap-v4' : 'none'
-    const bps = (x: bigint | null) => (x === null || chainlinkUsdg === 0n ? null : Number(((chainlinkUsdg - x) * 10_000n) / chainlinkUsdg))
-    return { asset, amountIn, chainlinkUsdg, maker, makerDiscountBps: bps(maker ? makerUsdg : null), uniswapV4Usdg, uniswapV4DiscountBps: bps(uniswapV4Usdg), uniswapV4Error, winner }
+    const maker = BigInt(strategyHash) === 0n ? null : { strategyHash, usdcOut: makerUsdc }
+    const winner = maker && (uniswapV4Usdc === null || makerUsdc >= uniswapV4Usdc) ? 'aqua-maker' : uniswapV4Usdc !== null ? 'uniswap-v4' : 'none'
+    const bps = (x: bigint | null) => (x === null || chainlinkUsdc === 0n ? null : Number(((chainlinkUsdc - x) * 10_000n) / chainlinkUsdc))
+    return { asset, amountIn, chainlinkUsdc, maker, makerDiscountBps: bps(maker ? makerUsdc : null), uniswapV4Usdc, uniswapV4DiscountBps: bps(uniswapV4Usdc), uniswapV4Error, winner }
   }
 
   // ---------------------------------------------------------------- vault
 
   const vaultDeposit = async (assets: bigint) => {
-    await approve(addresses.usdg, addresses.vault, assets)
+    await approve(addresses.usdc, addresses.vault, assets)
     return confirm(await write(addresses.vault, norenVaultAbi, 'deposit', [assets, account()]))
   }
 
   const vaultRedeem = async (shares: bigint) => confirm(await write(addresses.vault, norenVaultAbi, 'redeem', [shares, account(), account()]))
 
   const vaultStats = async () => {
-    const names = ['totalAssets', 'idleUsdg', 'receivablesUsdg', 'inventoryUsdg', 'totalSupply'] as const
-    const [totalAssets, idleUsdg, receivablesUsdg, inventoryUsdg, totalSupply] = (await Promise.all(
+    const names = ['totalAssets', 'idleUsdc', 'receivablesUsdc', 'inventoryUsdc', 'totalSupply'] as const
+    const [totalAssets, idleUsdc, receivablesUsdc, inventoryUsdc, totalSupply] = (await Promise.all(
       names.map((n) => read(addresses.vault, norenVaultAbi, n)),
     )) as bigint[]
-    // shares have 12 decimals (USDG 6 + 6 virtual-share offset); price in USDG (6 decimals) per 1e12 shares
-    const sharePriceUsdg = totalSupply === 0n ? 1_000_000n : (totalAssets * 10n ** 12n) / totalSupply
-    return { totalAssets, idleUsdg, receivablesUsdg, inventoryUsdg, totalSupply, sharePriceUsdg }
+    // shares have 12 decimals (USDC 6 + 6 virtual-share offset); price in USDC (6 decimals) per 1e12 shares
+    const sharePriceUsdc = totalSupply === 0n ? 1_000_000n : (totalAssets * 10n ** 12n) / totalSupply
+    return { totalAssets, idleUsdc, receivablesUsdc, inventoryUsdc, totalSupply, sharePriceUsdc }
   }
 
   return {

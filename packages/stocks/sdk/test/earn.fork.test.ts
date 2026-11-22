@@ -1,7 +1,7 @@
 import { beforeAll, afterAll, describe, it, expect } from 'vitest'
 import { createPublicClient, createWalletClient, http, keccak256, toHex, type Hex } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
-import { createNorenEarn, recordVerifiedHuman, signVerifiedHuman, NATIVE_ETH, STOCKS, USDG, WETH } from '../src/index.js'
+import { createNorenEarn, recordVerifiedHuman, signVerifiedHuman, NATIVE_ETH, STOCKS, USDC, WETH } from '../src/index.js'
 import { erc20PermitAbi } from '../src/abi.js'
 import { loadForkDeployment, loadWorldAttesterKey } from '../src/node.js'
 
@@ -10,7 +10,7 @@ const setup = 'Setup required: sh scripts/fork-snapshot.sh && sh scripts/serve-s
 const rpc = process.env.NOREN_RH_RPC ?? 'http://127.0.0.1:8720'
 const customer = privateKeyToAccount('0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d')
 const merchant = privateKeyToAccount('0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a')
-const trader = privateKeyToAccount('0x7c852118294e51e653712a81e05800f419141751be58f605c371e15141b007a6') // #3, holds real USDG
+const trader = privateKeyToAccount('0x7c852118294e51e653712a81e05800f419141751be58f605c371e15141b007a6') // #3, holds real USDC
 const publicClient = createPublicClient({ transport: http(rpc) })
 const wallet = (account: typeof customer) => createWalletClient({ account, transport: http(rpc) })
 let deployment: ReturnType<typeof loadForkDeployment> & { borrow?: Hex; reputation?: Hex; depositVaults?: { asset: Hex; vault: Hex }[] }
@@ -50,18 +50,18 @@ describe('Noren SDK: deposit and earn, borrow, reputation, World ID', () => {
     expect(l0.ltvBps).toBe(6600)
     expect(l0.starterUsdc6).toBe(0n)
 
-    // a real ask-side fill from the nETH vault's Aqua strategy (a trader with USDG buys 0.2 ETH)
+    // a real ask-side fill from the nETH vault's Aqua strategy (a trader with USDC buys 0.2 ETH)
     const m = createNorenEarn({ publicClient, walletClient: wallet(trader), addresses: deployment })
     const bought = await m.buyAsset({ asset: WETH, amountOut: 2n * 10n ** 17n })
     expect(bought.sale.maker.toLowerCase()).toBe(dep.vault.toLowerCase())
-    expect(bought.sale.feeUsdg).toBeGreaterThan(0n)
-    console.log('fork tx buyFromMakers 0.2 ETH', bought.receipt.transactionHash, 'fee', fmt(bought.sale.feeUsdg), 'USDG')
+    expect(bought.sale.feeUsdc).toBeGreaterThan(0n)
+    console.log('fork tx buyFromMakers 0.2 ETH', bought.receipt.transactionHash, 'fee', fmt(bought.sale.feeUsdc), 'USDC')
 
     await publicClient.request({ method: 'evm_increaseTime', params: [3600] } as any)
     await publicClient.request({ method: 'evm_mine', params: [] } as any)
     const stats = await c.vaultStats(NATIVE_ETH)
     expect(stats.fills).toBe(1n)
-    expect(stats.feesUsdg).toBe(bought.sale.feeUsdg)
+    expect(stats.feesUsdc).toBe(bought.sale.feeUsdc)
     expect(stats.realisedApyBps).not.toBeNull()
     expect(stats.apyLabel).toMatch(/^Realised: .* Not a forecast\.$/)
     expect(stats.assetsPerShare).toBeGreaterThan(10n ** 18n) // ETH per 1 nETH rose above 1 from the fee
@@ -87,26 +87,26 @@ describe('Noren SDK: deposit and earn, borrow, reputation, World ID', () => {
     await c.lock({ asset: NATIVE_ETH })
     const h0 = await c.health(customer.address)
     expect(h0.ltvBps).toBe(7000)
-    const amount = h0.borrowLimitUsdg / 2n
-    const usdgBefore = await bal(USDG, customer.address)
-    const b = await c.borrow({ amountUsdg: amount })
-    expect((await bal(USDG, customer.address)) - usdgBefore).toBe(amount)
-    await expect(c.borrow({ amountUsdg: h0.borrowLimitUsdg })).rejects.toThrow(/^Over the borrow limit/)
+    const amount = h0.borrowLimitUsdc / 2n
+    const usdcBefore = await bal(USDC, customer.address)
+    const b = await c.borrow({ amountUsdc: amount })
+    expect((await bal(USDC, customer.address)) - usdcBefore).toBe(amount)
+    await expect(c.borrow({ amountUsdc: h0.borrowLimitUsdc })).rejects.toThrow(/^Over the borrow limit/)
     const h1 = await c.health(customer.address)
     expect(h1.healthFactor).toBeGreaterThan(1.9)
     const lp = await c.liquidationPrice(customer.address, NATIVE_ETH)
     expect(lp.liquidationPriceUsd8).toBeLessThan(lp.priceUsd8)
     expect(lp.message).toMatch(/^Your 0\.8 ETH deposit is liquidated if ETH < \$[\d,]+\.\d{2} \(now \$[\d,]+\.\d{2}\)$/)
-    console.log('fork tx borrow', b.receipt.transactionHash, fmt(amount), 'USDG |', lp.message)
+    console.log('fork tx borrow', b.receipt.transactionHash, fmt(amount), 'USDC |', lp.message)
 
-    const r = await c.repay({ amountUsdg: 'all' })
-    expect(r.repaid.debtUsdg).toBe(0n)
-    expect((await c.health(customer.address)).debtUsdg).toBe(0n)
+    const r = await c.repay({ amountUsdc: 'all' })
+    expect(r.repaid.debtUsdc).toBe(0n)
+    expect((await c.health(customer.address)).debtUsdc).toBe(0n)
     await c.unlock({ asset: NATIVE_ETH })
     const out = await c.withdraw({ asset: NATIVE_ETH, inKind: true })
     expect(out.assets).toBeGreaterThan(0n)
-    expect(out.usdg).toBeGreaterThan(0n)
-    console.log('fork tx repay', r.receipt.transactionHash, '| redeemInKind', out.receipt.transactionHash, fmt(out.assets, 18), 'ETH +', fmt(out.usdg), 'USDG')
+    expect(out.usdc).toBeGreaterThan(0n)
+    console.log('fork tx repay', r.receipt.transactionHash, '| redeemInKind', out.receipt.transactionHash, fmt(out.assets, 18), 'ETH +', fmt(out.usdc), 'USDC')
     const rep = await c.reputation(customer.address)
     expect(rep.verifiedHuman).toBe(true)
     expect(rep.nextTier?.tier).toBe(2)

@@ -11,7 +11,7 @@ import {
   erc20PermitAbi,
   norenCreditAbi,
   STOCKS,
-  USDG,
+  USDC,
   formatUnitsTrim,
   formatDiscount,
   formatHealth,
@@ -44,7 +44,7 @@ const NVDA = STOCKS.NVDA as Address
 const MULTIPLIER_ADMIN = '0x92905e8d0e2301BA143215B8D86D63fFD4188143' as Address // real Stock Token role holder, impersonated on the fork only
 const bal = (t: Address, w: Address) => pc.readContract({ address: t, abi: erc20PermitAbi, functionName: 'balanceOf', args: [w] }) as Promise<bigint>
 const nv = (v: bigint) => `${formatUnitsTrim(v, 18, 6)} NVDA`
-const usdg = (v: bigint) => `${formatUnitsTrim(v, 6, 2)} USDG`
+const usdc = (v: bigint) => `${formatUnitsTrim(v, 6, 2)} USDC`
 let step = 0
 const title = (s: string) => console.log(`\n=== ${++step}. ${s}`)
 const tx = (label: string, h: Hex) => console.log(`  fork tx  ${h}  ${label}`)
@@ -64,14 +64,14 @@ const people: [string, Address][] = [
 ]
 async function balances() {
   const out: Record<string, [bigint, bigint]> = {}
-  for (const [n, w] of people) out[n] = [await bal(USDG, w), await bal(NVDA, w)]
+  for (const [n, w] of people) out[n] = [await bal(USDC, w), await bal(NVDA, w)]
   return out
 }
 function deltas(a: Record<string, [bigint, bigint]>, b: Record<string, [bigint, bigint]>) {
   for (const [n] of people) {
     const du = b[n][0] - a[n][0]
     const dn = b[n][1] - a[n][1]
-    if (du !== 0n) line(`${n.padEnd(19)} ${du > 0n ? '+' : ''}${usdg(du)}`)
+    if (du !== 0n) line(`${n.padEnd(19)} ${du > 0n ? '+' : ''}${usdc(du)}`)
     if (dn !== 0n) line(`${n.padEnd(19)} ${dn > 0n ? '+' : ''}${nv(dn)}`)
   }
 }
@@ -98,22 +98,22 @@ line(`discount ${schedule.start / 100}% at open -> ${schedule.cap / 100}% cap ov
 const setHash = await wallet('owner').writeContract({ address: d.credit, abi: norenCreditAbi, functionName: 'setDutchAuction', args: [d.dutchAuction], chain: null })
 await pc.waitForTransactionReceipt({ hash: setHash })
 tx('owner NorenCredit.setDutchAuction', setHash)
-const shipped = await dutch('maker').shipDutchStrategy({ asset: NVDA, usdgAmount: 10_000_000_000n })
-tx(`maker Aqua.ship Salt | NorenDutchDecay | NorenOraclePeg(bid 0, buy-only), 10,000 USDG virtual, strategy ${shipped.strategyHash}`, shipped.shipHash)
+const shipped = await dutch('maker').shipDutchStrategy({ asset: NVDA, usdcAmount: 10_000_000_000n })
+tx(`maker Aqua.ship Salt | NorenDutchDecay | NorenOraclePeg(bid 0, buy-only), 10,000 USDC virtual, strategy ${shipped.strategyHash}`, shipped.shipHash)
 tx('maker NorenDutchAuction.register', shipped.registerHash)
 
-title("Borrower opens a Pay-in-3 plan: 300 USDG against 2.2 NVDA")
-const signed = await signAttestation({ borrower: acct.customer.address, terms: { tier: 3, limitUsdg: 2_500_000_000n, collateralRatioBps: 13_000 }, credit: d.credit, chainId: 4663, publicClient: pc as any })
+title("Borrower opens a Pay-in-3 plan: 300 USDC against 2.2 NVDA")
+const signed = await signAttestation({ borrower: acct.customer.address, terms: { tier: 3, limitUsdc: 2_500_000_000n, collateralRatioBps: 13_000 }, credit: d.credit, chainId: 4663, publicClient: pc as any })
 if (signed.declined) throw new Error(signed.reason)
 tx(`applyAttestation (EIP-712, tier 3)`, (await sdk('customer').applyAttestation(signed)).transactionHash)
 const inv = toHex(crypto.getRandomValues(new Uint8Array(32)))
 const expiry = BigInt(Math.floor(Date.now() / 1000) + 86_400)
-tx('merchant createInvoice 300 USDG', (await sdk('merchant').createInvoice({ invoiceId: inv, amountUsdg: 300_000_000n, expiry })).transactionHash)
+tx('merchant createInvoice 300 USDC', (await sdk('merchant').createInvoice({ invoiceId: inv, amountUsdc: 300_000_000n, expiry })).transactionHash)
 const plan = await sdk('customer').openPlan({ invoiceId: inv, merchant: acct.merchant.address, collateral: NVDA, collateralAmount: 22n * 10n ** 17n })
 tx(`openPlan #${plan.planId}`, plan.hash)
 const planId = plan.planId
 let st = await dutch('keeper').auctionStatus(planId)
-line(`NVDA ${usd(st.priceUsd8)} | collateral ${nv(st.collateralAmount)} | debt ${usdg(st.outstandingUsdg)} | health ${formatHealth(st.healthWad)}`)
+line(`NVDA ${usd(st.priceUsd8)} | collateral ${nv(st.collateralAmount)} | debt ${usdc(st.outstandingUsdc)} | health ${formatHealth(st.healthWad)}`)
 
 title("NVDA's value falls and the position goes unhealthy")
 const multiplierAbi = parseAbi(['function uiMultiplier() view returns (uint256)', 'function updateMultiplier(uint256)'])
@@ -126,7 +126,7 @@ await pc.waitForTransactionReceipt({ hash: dropHash })
 await rpcCall('anvil_stopImpersonatingAccount', [MULTIPLIER_ADMIN])
 tx(`NVDA.updateMultiplier ${formatUnitsTrim(m, 18, 6)} -> ${formatUnitsTrim(newM, 18, 6)} (real Stock Token admin path, impersonated on the fork: stands in for a ${formatUnitsTrim(((m - newM) * 100n * 10n ** 18n) / m, 18, 1)}% price fall)`, dropHash)
 st = await dutch('keeper').auctionStatus(planId)
-line(`collateral now worth ${usd((st.collateralAmount * st.priceUsd8 * newM) / 10n ** 36n)} vs debt ${usdg(st.outstandingUsdg)} | health ${formatHealth(st.healthWad)} | ${st.message}`)
+line(`collateral now worth ${usd((st.collateralAmount * st.priceUsd8 * newM) / 10n ** 36n)} vs debt ${usdc(st.outstandingUsdc)} | health ${formatHealth(st.healthWad)} | ${st.message}`)
 
 title('For comparison: the old full liquidation (run, measured, then reverted with evm_revert)')
 const snap = await rpcCall('evm_snapshot')
@@ -150,7 +150,7 @@ for (const minutes of [0, 10, 20]) {
   const p = await dutch('keeper').previewPartialLiquidation({ planId })
   line(
     `t+${String(minutes).padStart(2)} min  discount ${formatDiscount(st.discountWad).padEnd(6)} (maker ${formatDiscount(st.makerDiscountWad)}, keeper ${formatDiscount(st.keeperDiscountWad)})  ` +
-      `fill: repay ${usdg(p.repayUsdg)} by selling ${nv(p.collateralSold)} + keeper ${nv(p.keeperBonus)} -> health ${formatHealth(p.healthAfterWad)}`,
+      `fill: repay ${usdc(p.repayUsdc)} by selling ${nv(p.collateralSold)} + keeper ${nv(p.keeperBonus)} -> health ${formatHealth(p.healthAfterWad)}`,
   )
 }
 
@@ -160,13 +160,13 @@ const filled = await dutch('keeper').fillPartialLiquidation({ planId })
 tx('NorenDutchAuction.fill -> NorenCredit.auctionSeize -> SwapVM.swap (NorenDutchDecay + NorenOraclePeg) -> Aqua.pull/push', filled.receipt.transactionHash)
 deltas(before, await balances())
 const f = filled.filled
-line(`discount ${formatDiscount(f.discountWad)}: maker paid ${usdg(f.repaidUsdg)} for ${nv(f.collateralSold)} (to the lender pool); keeper bonus ${nv(f.keeperBonus)}; keeper paid nothing`)
+line(`discount ${formatDiscount(f.discountWad)}: maker paid ${usdc(f.repaidUsdc)} for ${nv(f.collateralSold)} (to the lender pool); keeper bonus ${nv(f.keeperBonus)}; keeper paid nothing`)
 
 title('Health restored; the auction closed; the rest stays with the borrower')
 st = await dutch('keeper').auctionStatus(planId)
 const pl = await planOf(planId)
 line(`health ${formatHealth(st.healthWad)} (target ${formatHealth(st.targetHealthWad)}) | auction open: ${st.open} | plan status ${['None', 'Active', 'Repaid', 'Liquidated'][pl.status]}`)
-line(`plan: ${nv(pl.collateralAmount)} still locked for the borrower, ${usdg(pl.principal - pl.repaid)} left to repay, installments paid ${pl.paid}/3`)
+line(`plan: ${nv(pl.collateralAmount)} still locked for the borrower, ${usdc(pl.principal - pl.repaid)} left to repay, installments paid ${pl.paid}/3`)
 const valueLeft = (pl.collateralAmount * st.priceUsd8 * newM) / 10n ** 36n // USD 8 decimals
 const equityDutch = valueLeft - (pl.principal - pl.repaid) * 100n
 const equityFull = (fullReturned * st.priceUsd8 * newM) / 10n ** 36n

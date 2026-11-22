@@ -11,14 +11,14 @@ export const attestationTypes = {
   CreditAttestation: [
     { name: 'borrower', type: 'address' },
     { name: 'tier', type: 'uint8' },
-    { name: 'limitUsdg', type: 'uint256' },
+    { name: 'limitUsdc', type: 'uint256' },
     { name: 'collateralRatioBps', type: 'uint16' },
     { name: 'nonce', type: 'uint256' },
     { name: 'expiry', type: 'uint64' },
   ],
 } as const
 
-export type AttestationTermsInput = { tier: number; limitUsdg: bigint; collateralRatioBps: number }
+export type AttestationTermsInput = { tier: number; limitUsdc: bigint; collateralRatioBps: number }
 
 export type SignedAttestation = { declined: false; attestation: Attestation; signature: Hex; signer: string; contract: Address; chainId: number }
 
@@ -63,7 +63,7 @@ export async function signAttestation({
   const attestation: Attestation = {
     borrower,
     tier: terms.tier,
-    limitUsdg: terms.limitUsdg,
+    limitUsdc: terms.limitUsdc,
     collateralRatioBps: terms.collateralRatioBps,
     nonce,
     expiry: BigInt(Math.floor(Date.now() / 1000) + 30 * 86400),
@@ -126,19 +126,19 @@ export async function reputationMultiplierBps(publicClient: PublicClient, reputa
  * Fully secured lines (Stock Tokens or deposit-vault shares locked on NorenCredit): the on-chain reputation tier sets the
  * LTV, not the history score. NorenCredit already caps a line at the reputation tier's LTV; this lets the signed terms
  * reach it. The collateral ratio becomes the better of the decided one and the reputation tier's (1 / LTV, never under
- * 125%), and the limit at least what the wallet's Earn deposits back at that LTV (NorenBorrow.securedCapacityUsdg).
+ * 125%), and the limit at least what the wallet's Earn deposits back at that LTV (NorenBorrow.securedCapacityUsdc).
  * Read-only; returns null when NorenReputation or NorenBorrow isn't deployed.
  */
 export async function securedTerms(client: PublicClient, reputation: Address | undefined, borrow: Address | undefined, borrower: Address) {
   if (!reputation) return null
   const ltvBps = Number(await client.readContract({ address: reputation, abi: parseAbi(['function ltvOf(address) view returns (uint16)']), functionName: 'ltvOf', args: [borrower] }))
   const ratioBps = Math.max(12_500, Math.ceil(100_000_000 / ltvBps))
-  const capacityUsdg = borrow ? ((await client.readContract({ address: borrow, abi: parseAbi(['function securedCapacityUsdg(address who, uint16 ltvBps) view returns (uint256)']), functionName: 'securedCapacityUsdg', args: [borrower, ltvBps] })) as bigint) : 0n
-  return { ltvBps, ratioBps, capacityUsdg }
+  const capacityUsdc = borrow ? ((await client.readContract({ address: borrow, abi: parseAbi(['function securedCapacityUsdc(address who, uint16 ltvBps) view returns (uint256)']), functionName: 'securedCapacityUsdc', args: [borrower, ltvBps] })) as bigint) : 0n
+  return { ltvBps, ratioBps, capacityUsdc }
 }
 
-export function withSecured<T extends { tier: number; limitUsdg: bigint; collateralRatioBps: number }>(t: T, s: Awaited<ReturnType<typeof securedTerms>>): T {
+export function withSecured<T extends { tier: number; limitUsdc: bigint; collateralRatioBps: number }>(t: T, s: Awaited<ReturnType<typeof securedTerms>>): T {
   if (!s) return t
-  const capacity = (s.capacityUsdg / 1_000_000n) * 1_000_000n
-  return { ...t, collateralRatioBps: Math.min(t.collateralRatioBps, s.ratioBps), limitUsdg: capacity > t.limitUsdg ? capacity : t.limitUsdg }
+  const capacity = (s.capacityUsdc / 1_000_000n) * 1_000_000n
+  return { ...t, collateralRatioBps: Math.min(t.collateralRatioBps, s.ratioBps), limitUsdc: capacity > t.limitUsdc ? capacity : t.limitUsdc }
 }

@@ -44,13 +44,13 @@ contract Deploy is Script {
     uint32 grace = uint32(vm.envOr('NOREN_RH_GRACE', uint256(3 days)));
 
     vm.startBroadcast();
-    NorenAssetOracle oracle = new NorenAssetOracle{salt: SALT}(owner, RH.USDG);
-    NorenVault vault = new NorenVault{salt: SALT}(owner, IERC20(RH.USDG), oracle);
+    NorenAssetOracle oracle = new NorenAssetOracle{salt: SALT}(owner, RH.USDC);
+    NorenVault vault = new NorenVault{salt: SALT}(owner, IERC20(RH.USDC), oracle);
     NorenGateway gateway =
-      new NorenGateway{salt: SALT}(owner, IERC20(RH.USDG), IWETH(RH.WETH), oracle, INorenVault(address(vault)));
+      new NorenGateway{salt: SALT}(owner, IERC20(RH.USDC), IWETH(RH.WETH), oracle, INorenVault(address(vault)));
     NorenCredit credit = new NorenCredit{salt: SALT}(
       owner,
-      IERC20(RH.USDG),
+      IERC20(RH.USDC),
       IWETH(RH.WETH),
       oracle,
       INorenVault(address(vault)),
@@ -115,7 +115,7 @@ contract Deploy is Script {
     if (worldSigner == FORK_WORLD_ID_SIGNER) console2.log('NOREN_RH_WORLD_ID_SIGNER fork default (Anvil #7)', worldSigner);
     reputation = new NorenReputation{salt: SALT}(owner, INorenCreditHistory(address(credit)), worldSigner);
     borrow = new NorenBorrow{salt: SALT}(
-      owner, IERC20(RH.USDG), oracle, INorenVault(address(vault)), INorenReceivables(address(credit)), reputation, liquidity
+      owner, IERC20(RH.USDC), oracle, INorenVault(address(vault)), INorenReceivables(address(credit)), reputation, liquidity
     );
     reputation.setBorrow(borrow);
     vault.setModule(address(borrow), true);

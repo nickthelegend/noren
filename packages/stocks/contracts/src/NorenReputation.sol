@@ -17,7 +17,7 @@ interface INorenCreditHistory {
 /// @notice What NorenReputation reads from NorenBorrow.
 interface INorenBorrowRecord {
   function record(address account) external view returns (uint32 repaidLoans, uint32 liquidations);
-  function securedCapacityUsdg(address account, uint16 ltvBps) external view returns (uint256);
+  function securedCapacityUsdc(address account, uint16 ltvBps) external view returns (uint256);
 }
 
 /// @title NorenReputation
@@ -344,15 +344,15 @@ contract NorenReputation is Ownable2Step, EIP712 {
     return breakdownOf(account).limitMultiplierBps;
   }
 
-  /// @notice Total credit = sum over deposits of Chainlink value x tier LTV (USDG, borrowable from the
+  /// @notice Total credit = sum over deposits of Chainlink value x tier LTV (USDC, borrowable from the
   /// lender pool) + the unsecured World ID starter line (USDC on Arc, valued at $1, opened by the
   /// World ID server through the CRE bridge; this contract does not open it).
-  function creditLimitOf(address account) external view returns (uint256 totalUsd6, uint256 securedUsdg, uint256 starterUsdc) {
+  function creditLimitOf(address account) external view returns (uint256 totalUsd6, uint256 securedUsdc, uint256 starterUsdc) {
     Breakdown memory b = breakdownOf(account);
     INorenBorrowRecord br = borrow;
-    if (address(br) != address(0)) securedUsdg = br.securedCapacityUsdg(account, b.ltvBps);
+    if (address(br) != address(0)) securedUsdc = br.securedCapacityUsdc(account, b.ltvBps);
     starterUsdc = b.verifiedHuman ? starterUsdc6 : 0;
-    totalUsd6 = securedUsdg + starterUsdc;
+    totalUsd6 = securedUsdc + starterUsdc;
   }
 
   function _requireSigner(bytes32 digest, bytes calldata signature, address expected) internal pure {

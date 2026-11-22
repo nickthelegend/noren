@@ -1,7 +1,7 @@
 import { beforeAll, afterAll, describe, it, expect } from 'vitest'
 import { createPublicClient, createWalletClient, http, zeroAddress, toHex, type Hex } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
-import { createNorenRobinhood, STOCKS, USDG } from '../src/index.js'
+import { createNorenRobinhood, STOCKS, USDC } from '../src/index.js'
 import { erc20PermitAbi } from '../src/abi.js'
 import { loadForkDeployment } from '../src/node.js'
 import { signAttestation } from '../../underwriter/src/attest.js'
@@ -20,22 +20,22 @@ afterAll(async () => { if (snapshot) await publicClient.request({ method: 'evm_r
 const invoiceId = () => toHex(crypto.getRandomValues(new Uint8Array(32)))
 const expiry = () => BigInt(Math.floor(Date.now() / 1000) + 86400)
 describe('Noren SDK on fork', () => {
-  it('creates invoices; pays USDG, NVDA, and ETH; opens and uses credit', async () => {
+  it('creates invoices; pays USDC, NVDA, and ETH; opens and uses credit', async () => {
     const m = createNorenRobinhood({ publicClient, walletClient: wallet(merchant), addresses: deployment })
     const c = createNorenRobinhood({ publicClient, walletClient: wallet(customer), addresses: deployment })
     const a = invoiceId(), b = invoiceId(), d = invoiceId(), planInvoice = invoiceId()
-    for (const id of [a,b,d,planInvoice]) await m.createInvoice({ invoiceId: id, amountUsdg: 10_000_000n, expiry: expiry() })
-    const usdNonce = await publicClient.readContract({ address: USDG, abi: erc20PermitAbi, functionName: 'nonces', args: [customer.address] })
-    const usd = await c.pay({ merchant: merchant.address, invoiceId: a, asset: USDG })
+    for (const id of [a,b,d,planInvoice]) await m.createInvoice({ invoiceId: id, amountUsdc: 10_000_000n, expiry: expiry() })
+    const usdNonce = await publicClient.readContract({ address: USDC, abi: erc20PermitAbi, functionName: 'nonces', args: [customer.address] })
+    const usd = await c.pay({ merchant: merchant.address, invoiceId: a, asset: USDC })
     expect(usd.paymentMethod).toBe('permit')
     expect(usd.invoicePaid.payer.toLowerCase()).toBe(customer.address.toLowerCase())
-    expect(await publicClient.readContract({ address: USDG, abi: erc20PermitAbi, functionName: 'nonces', args: [customer.address] })).toBe(usdNonce + 1n)
+    expect(await publicClient.readContract({ address: USDC, abi: erc20PermitAbi, functionName: 'nonces', args: [customer.address] })).toBe(usdNonce + 1n)
     const nvda = await c.pay({ merchant: merchant.address, invoiceId: b, asset: STOCKS.NVDA })
     expect(nvda.paymentMethod).toBe('permit')
     expect(nvda.invoicePaid.asset.toLowerCase()).toBe(STOCKS.NVDA.toLowerCase())
     const eth = await c.pay({ merchant: merchant.address, invoiceId: d, asset: zeroAddress })
     expect(eth.invoicePaid.asset.toLowerCase()).toBe(deployment.weth.toLowerCase())
-    const score = { tier: 3, limitUsdg: 2_500_000_000n, collateralRatioBps: 13000 }
+    const score = { tier: 3, limitUsdc: 2_500_000_000n, collateralRatioBps: 13000 }
     const signed = await signAttestation({ borrower: customer.address, terms: score, credit: deployment.credit, chainId: 4663, publicClient })
     expect(signed.declined).toBe(false)
     if (signed.declined) throw new Error(signed.reason)

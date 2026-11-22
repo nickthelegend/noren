@@ -43,9 +43,9 @@ library NorenOraclePegArgsBuilder {
 
     struct Args {
         address base; // asset the maker trades against the quote token (Stock Token or WETH)
-        address quote; // USDG
+        address quote; // USDC
         address baseFeed; // Chainlink <BASE>/USD
-        address quoteFeed; // Chainlink USDG/USD; address(0) values the quote token at exactly $1
+        address quoteFeed; // Chainlink USDC/USD; address(0) values the quote token at exactly $1
         uint32 baseMaxAgeOpen; // max feed age, seconds
         uint32 baseMaxAgeClosed; // max feed age inside the closed window (FLAG_MARKET_HOURS)
         uint32 quoteMaxAge;
@@ -94,7 +94,7 @@ library NorenOraclePegArgsBuilder {
 
 /// @title NorenOraclePeg
 /// @notice SwapVM instruction that prices a swap at a Chainlink-pegged rate plus a maker spread.
-/// The maker buys `base` (a Robinhood Stock Token or WETH) for `quote` (USDG) at
+/// The maker buys `base` (a Robinhood Stock Token or WETH) for `quote` (USDC) at
 /// oracle * (1 - bid) and, unless the strategy is one-sided, sells it at oracle * (1 + ask).
 /// The spread is the maker's trading fee.
 ///
@@ -105,7 +105,7 @@ library NorenOraclePegArgsBuilder {
 ///   (Saturday, Sunday, Monday before 06:00 UTC) and the strategy's closedExtraBps on top of its
 ///   spread. Holidays are not in the calendar, so on a weekday holiday the open-market age applies
 ///   and the strategy stops quoting once the feed is older (fail-closed),
-/// - the quote feed (USDG/USD) must be fresh and within quoteMaxDepegBps of $1,
+/// - the quote feed (USDC/USD) must be fresh and within quoteMaxDepegBps of $1,
 /// - optional maker circuit breaker: no quote outside [minPriceUsd8, maxPriceUsd8].
 ///
 /// Stock Token amounts are converted with the token's live uiMultiplier(). Amounts round in the

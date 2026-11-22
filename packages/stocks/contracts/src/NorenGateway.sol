@@ -13,10 +13,10 @@ import {INorenLiquidity} from './interfaces/IAquaSwapVM.sol';
 import {IWETH} from './interfaces/IWETH.sol';
 
 /// @title NorenGateway
-/// @notice Merchants post USDG invoices; customers pay them with USDG, ETH or a Stock Token.
-/// Non-USDG payments are converted through 1inch Aqua + SwapVM: NorenLiquidity sells the asset to
+/// @notice Merchants post USDC invoices; customers pay them with USDC, ETH or a Stock Token.
+/// Non-USDC payments are converted through 1inch Aqua + SwapVM: NorenLiquidity sells the asset to
 /// the best maker strategy pegged to the Chainlink price and the maker pays the merchant the full
-/// invoice in USDG straight from its wallet. If no maker can fill, the payment falls back to the
+/// invoice in USDC straight from its wallet. If no maker can fill, the payment falls back to the
 /// vault (asset kept as inventory at the Chainlink price plus a spread) when `vaultFallback` is on,
 /// and otherwise reverts with NoMakerLiquidity. NorenCredit settles invoices for Pay in 3.
 contract NorenGateway is Ownable2Step, ReentrancyGuard {
@@ -35,7 +35,7 @@ contract NorenGateway is Ownable2Step, ReentrancyGuard {
   }
 
   struct Invoice {
-    uint128 amountUsdg; // 6 decimals
+    uint128 amountUsdc; // 6 decimals
     uint64 expiry;
     Status status;
     address payer;
@@ -43,7 +43,7 @@ contract NorenGateway is Ownable2Step, ReentrancyGuard {
     uint256 assetIn;
   }
 
-  IERC20 public immutable usdg;
+  IERC20 public immutable usdc;
   IWETH public immutable weth;
   NorenAssetOracle public immutable oracle;
   INorenVault public immutable vault;
@@ -55,7 +55,7 @@ contract NorenGateway is Ownable2Step, ReentrancyGuard {
   mapping(address asset => uint16) public spreadBps;
   mapping(bytes32 key => Invoice) internal _invoices;
 
-  event InvoiceCreated(address indexed merchant, bytes32 indexed invoiceId, uint256 amountUsdg, uint64 expiry);
+  event InvoiceCreated(address indexed merchant, bytes32 indexed invoiceId, uint256 amountUsdc, uint64 expiry);
   event InvoiceCancelled(address indexed merchant, bytes32 indexed invoiceId);
   event InvoicePaid(
     address indexed merchant,
@@ -63,10 +63,10 @@ contract NorenGateway is Ownable2Step, ReentrancyGuard {
     address indexed payer,
     address asset,
     uint256 assetIn,
-    uint256 usdgOut,
+    uint256 usdcOut,
     uint256 priceUsd8
   );
-  event InvoiceSettledByCredit(address indexed merchant, bytes32 indexed invoiceId, address indexed borrower, uint256 amountUsdg);
+  event InvoiceSettledByCredit(address indexed merchant, bytes32 indexed invoiceId, address indexed borrower, uint256 amountUsdc);
   event SpreadSet(address indexed asset, uint16 bps);
   event CreditSet(address indexed credit);
   event LiquiditySet(address indexed liquidity, bool vaultFallback);
@@ -83,10 +83,10 @@ contract NorenGateway is Ownable2Step, ReentrancyGuard {
   error BadValue();
   error ReceivedShort(uint256 expected, uint256 received);
   error BadConfig();
-  error NoMakerLiquidity(address asset, uint256 amountUsdg);
+  error NoMakerLiquidity(address asset, uint256 amountUsdc);
 
-  constructor(address owner_, IERC20 usdg_, IWETH weth_, NorenAssetOracle oracle_, INorenVault vault_) Ownable(owner_) {
-    usdg = usdg_;
+  constructor(address owner_, IERC20 usdc_, IWETH weth_, NorenAssetOracle oracle_, INorenVault vault_) Ownable(owner_) {
+    usdc = usdc_;
     weth = weth_;
     oracle = oracle_;
     vault = vault_;
@@ -117,15 +117,15 @@ contract NorenGateway is Ownable2Step, ReentrancyGuard {
 
   // ---------------------------------------------------------------- merchants
 
-  function createInvoice(bytes32 invoiceId, uint128 amountUsdg, uint64 expiry) external {
-    if (amountUsdg == 0) revert ZeroAmount();
+  function createInvoice(bytes32 invoiceId, uint128 amountUsdc, uint64 expiry) external {
+    if (amountUsdc == 0) revert ZeroAmount();
     if (expiry <= block.timestamp) revert InvoiceExpired(expiry);
     Invoice storage inv = _invoices[_key(msg.sender, invoiceId)];
     if (inv.status != Status.None) revert InvoiceExists();
-    inv.amountUsdg = amountUsdg;
+    inv.amountUsdc = amountUsdc;
     inv.expiry = expiry;
     inv.status = Status.Open;
-    emit InvoiceCreated(msg.sender, invoiceId, amountUsdg, expiry);
+    emit InvoiceCreated(msg.sender, invoiceId, amountUsdc, expiry);
   }
 
   function cancelInvoice(bytes32 invoiceId) external {
@@ -148,20 +148,20 @@ contract NorenGateway is Ownable2Step, ReentrancyGuard {
     returns (uint256 assetIn, uint256 priceUsd8, bool marketClosed)
   {
     Invoice memory inv = _openInvoice(merchant, invoiceId);
-    (assetIn, priceUsd8, marketClosed,) = _quote(asset, inv.amountUsdg);
+    (assetIn, priceUsd8, marketClosed,) = _quote(asset, inv.amountUsdc);
   }
 
-  /// @notice quote() plus the route: the Aqua strategy that fills it, or 0 for the vault (or USDG).
+  /// @notice quote() plus the route: the Aqua strategy that fills it, or 0 for the vault (or USDC).
   function quoteRoute(address merchant, bytes32 invoiceId, address asset)
     external
     view
     returns (uint256 assetIn, uint256 priceUsd8, bool marketClosed, bytes32 strategyHash)
   {
     Invoice memory inv = _openInvoice(merchant, invoiceId);
-    return _quote(asset, inv.amountUsdg);
+    return _quote(asset, inv.amountUsdc);
   }
 
-  /// @notice Pay an open invoice with USDG, native ETH (asset = address(0)) or an accepted Stock Token.
+  /// @notice Pay an open invoice with USDC, native ETH (asset = address(0)) or an accepted Stock Token.
   /// For ETH, send msg.value >= the quote; the excess is refunded. `maxAssetIn` bounds slippage.
   function pay(bytes32 invoiceId, address merchant, address asset, uint256 maxAssetIn)
     external
@@ -172,7 +172,7 @@ contract NorenGateway is Ownable2Step, ReentrancyGuard {
     return _pay(invoiceId, merchant, asset, maxAssetIn);
   }
 
-  /// @notice pay() after an EIP-2612 permit (USDG and Robinhood Stock Tokens both implement permit).
+  /// @notice pay() after an EIP-2612 permit (USDC and Robinhood Stock Tokens both implement permit).
   /// A failed permit is ignored so a front-run permit cannot block the payment; the allowance decides.
   function payWithPermit(
     bytes32 invoiceId,
@@ -190,21 +190,21 @@ contract NorenGateway is Ownable2Step, ReentrancyGuard {
   }
 
   /// @notice Called by NorenCredit when a Pay-in-3 plan funds the invoice.
-  function settleByCredit(address merchant, bytes32 invoiceId, address borrower) external returns (uint256 amountUsdg) {
+  function settleByCredit(address merchant, bytes32 invoiceId, address borrower) external returns (uint256 amountUsdc) {
     if (msg.sender != credit) revert NotCredit();
     Invoice storage inv = _invoices[_key(merchant, invoiceId)];
     _requireOpen(inv);
     inv.status = Status.Paid;
     inv.payer = borrower;
-    inv.asset = address(usdg);
-    inv.assetIn = inv.amountUsdg;
-    amountUsdg = inv.amountUsdg;
-    emit InvoiceSettledByCredit(merchant, invoiceId, borrower, amountUsdg);
+    inv.asset = address(usdc);
+    inv.assetIn = inv.amountUsdc;
+    amountUsdc = inv.amountUsdc;
+    emit InvoiceSettledByCredit(merchant, invoiceId, borrower, amountUsdc);
   }
 
   /// @notice Invoice amount for an open, unexpired invoice (reverts otherwise).
   function openAmount(address merchant, bytes32 invoiceId) external view returns (uint256) {
-    return _openInvoice(merchant, invoiceId).amountUsdg;
+    return _openInvoice(merchant, invoiceId).amountUsdc;
   }
 
   // ---------------------------------------------------------------- internal
@@ -212,7 +212,7 @@ contract NorenGateway is Ownable2Step, ReentrancyGuard {
   function _pay(bytes32 invoiceId, address merchant, address asset, uint256 maxAssetIn) internal returns (uint256 assetIn) {
     Invoice storage inv = _invoices[_key(merchant, invoiceId)];
     _requireOpen(inv);
-    uint256 amount = inv.amountUsdg;
+    uint256 amount = inv.amountUsdc;
     uint256 priceUsd8;
     bytes32 strategyHash;
     (assetIn, priceUsd8,, strategyHash) = _quote(asset, amount);
@@ -226,8 +226,8 @@ contract NorenGateway is Ownable2Step, ReentrancyGuard {
     inv.assetIn = assetIn;
 
     // interactions
-    if (asset == address(usdg)) {
-      usdg.safeTransferFrom(msg.sender, merchant, amount);
+    if (asset == address(usdc)) {
+      usdc.safeTransferFrom(msg.sender, merchant, amount);
     } else if (asset == NATIVE_ETH) {
       if (msg.value < assetIn) revert Slippage(assetIn, msg.value);
       weth.deposit{value: assetIn}();
@@ -261,29 +261,29 @@ contract NorenGateway is Ownable2Step, ReentrancyGuard {
       return;
     }
     IERC20(priced).forceApprove(address(liquidity), assetIn);
-    (uint256 used, bytes32 filled) = liquidity.sellForUsdg(priced, amount, assetIn, merchant);
+    (uint256 used, bytes32 filled) = liquidity.sellForUsdc(priced, amount, assetIn, merchant);
     if (used != assetIn || filled != strategyHash) revert ReceivedShort(assetIn, used);
     emit InvoiceRoutedToMaker(merchant, invoiceId, strategyHash, assetIn);
   }
 
-  function _quote(address asset, uint256 amountUsdg)
+  function _quote(address asset, uint256 amountUsdc)
     internal
     view
     returns (uint256 assetIn, uint256 priceUsd8, bool closed, bytes32 strategyHash)
   {
-    // USDG settles 1:1 with no conversion, so it does not depend on a feed (priceUsd8 = 0).
-    if (asset == address(usdg)) return (amountUsdg, 0, false, bytes32(0));
+    // USDC settles 1:1 with no conversion, so it does not depend on a feed (priceUsd8 = 0).
+    if (asset == address(usdc)) return (amountUsdc, 0, false, bytes32(0));
     address priced = asset == NATIVE_ETH ? address(weth) : asset;
     if (!oracle.isSupported(priced)) revert AssetNotAccepted(asset);
     if (address(liquidity) != address(0)) {
-      (strategyHash, assetIn) = liquidity.bestQuoteForUsdg(priced, amountUsdg);
+      (strategyHash, assetIn) = liquidity.bestQuoteForUsdc(priced, amountUsdc);
       if (strategyHash != bytes32(0)) {
         NorenAssetOracle.Price memory mp = oracle.price(priced);
         return (assetIn, mp.usd8, mp.marketClosed, strategyHash);
       }
-      if (!vaultFallback) revert NoMakerLiquidity(asset, amountUsdg);
+      if (!vaultFallback) revert NoMakerLiquidity(asset, amountUsdc);
     }
-    uint256 usd8 = oracle.usdgToUsd8(amountUsdg, Math.Rounding.Ceil);
+    uint256 usd8 = oracle.usdcToUsd8(amountUsdc, Math.Rounding.Ceil);
     NorenAssetOracle.Price memory p;
     (assetIn, p) = oracle.assetForUsd8(priced, usd8, spreadBps[priced]);
     return (assetIn, p.usd8, p.marketClosed, bytes32(0));

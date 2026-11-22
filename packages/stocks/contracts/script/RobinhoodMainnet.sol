@@ -5,7 +5,7 @@ import {NorenAssetOracle} from '../src/NorenAssetOracle.sol';
 
 /// @notice Robinhood Chain mainnet (chain 4663) addresses, verified over RPC on 2026-11-06.
 library RobinhoodMainnet {
-  address internal constant USDG = 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168;
+  address internal constant USDC = 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168;
   address internal constant WETH = 0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73;
   address internal constant TSLA = 0x322F0929c4625eD5bAd873c95208D54E1c003b2d;
   address internal constant AAPL = 0xaF3D76f1834A1d425780943C99Ea8A608f8a93f9;
@@ -25,7 +25,7 @@ library RobinhoodMainnet {
   address internal constant FEED_AMZN = 0xD5a1508ceD74c084eBf3cBe853e2C968fB2a651C;
   address internal constant FEED_META = 0x7C38C00C30BEe9378381E7B6135d7283356D71b1;
   address internal constant FEED_ETH = 0x78F3556b67E17Df817D51Ef5a990cDaF09E8d3A9;
-  address internal constant FEED_USDG = 0x61B7e5650328764B076A108EFF5fa7282a1B9aD2;
+  address internal constant FEED_USDC = 0x61B7e5650328764B076A108EFF5fa7282a1B9aD2;
 
   /// @dev Stock Token beacon and access-controlled registry (isBlocked / blockAccounts / pause).
   address internal constant STOCK_REGISTRY = 0xe10b6f6B275de231345c20D14Ab812db62151b00;
@@ -33,7 +33,7 @@ library RobinhoodMainnet {
   address internal constant BLOCKLIST_ADMIN = 0x913cA87347391218e5De2C17c5A0AEba8B0b28fD;
   address internal constant MULTIPLIER_ADMIN = 0x92905e8d0e2301BA143215B8D86D63fFD4188143;
   address internal constant STOCK_PAUSER = 0xFCcF56B674113d9C4eb0F9B3370930ceD9E6Ab23;
-  /// @dev Uniswap v4 PoolManager: the largest real holder of USDG, WETH and Stock Tokens; fork funding source.
+  /// @dev Uniswap v4 PoolManager: the largest real holder of USDC, WETH and Stock Tokens; fork funding source.
   address internal constant POOL_MANAGER = 0x8366a39CC670B4001A1121B8F6A443A643e40951;
   /// @dev Uniswap v4 V4Quoter on Robinhood Chain (used only to compare quotes against Aqua makers).
   address internal constant V4_QUOTER = 0x8Dc178eFB8111BB0973Dd9d722ebeFF267c98F94;
@@ -55,7 +55,7 @@ library RobinhoodMainnet {
   uint32 internal constant MAX_AGE_CLOSED_STOCK = 3 days;
 
   function configureOracle(NorenAssetOracle o) internal {
-    o.setAsset(USDG, FEED_USDG, MAX_AGE_OPEN, MAX_AGE_OPEN, false, false);
+    o.setAsset(USDC, FEED_USDC, MAX_AGE_OPEN, MAX_AGE_OPEN, false, false);
     o.setAsset(WETH, FEED_ETH, MAX_AGE_OPEN, MAX_AGE_OPEN, false, false);
     o.setAsset(TSLA, FEED_TSLA, MAX_AGE_OPEN, MAX_AGE_CLOSED_STOCK, true, true);
     o.setAsset(AAPL, FEED_AAPL, MAX_AGE_OPEN, MAX_AGE_CLOSED_STOCK, true, true);

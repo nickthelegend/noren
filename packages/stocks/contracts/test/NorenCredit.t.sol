@@ -11,8 +11,8 @@ import {RobinhoodMainnet as RH} from '../script/RobinhoodMainnet.sol';
 /// @notice Underwriting and Pay in 3 on the Robinhood mainnet fork.
 contract NorenCreditTest is RobinhoodBase {
   bytes32 internal constant INV = keccak256('bnpl-1');
-  uint128 internal constant PRICE = 400e6; // 400 USDG purchase
-  uint256 internal constant FIRST = 133_333_333; // installments 1 and 2 of 400 USDG; the last is 133_333_334
+  uint128 internal constant PRICE = 400e6; // 400 USDC purchase
+  uint256 internal constant FIRST = 133_333_333; // installments 1 and 2 of 400 USDC; the last is 133_333_334
 
   function setUp() public override {
     super.setUp();
@@ -38,7 +38,7 @@ contract NorenCreditTest is RobinhoodBase {
   function test_attestationDigestMatchesEip712() public view {
     NorenCredit.Attestation memory a = _att(customer, 3, 2_500e6, 13_000);
     bytes32 structHash = keccak256(
-      abi.encode(credit.ATTESTATION_TYPEHASH(), a.borrower, a.tier, a.limitUsdg, a.collateralRatioBps, a.nonce, a.expiry)
+      abi.encode(credit.ATTESTATION_TYPEHASH(), a.borrower, a.tier, a.limitUsdc, a.collateralRatioBps, a.nonce, a.expiry)
     );
     bytes32 domain = keccak256(
       abi.encode(
@@ -63,7 +63,7 @@ contract NorenCreditTest is RobinhoodBase {
   function test_rejectsTamperedAttestation() public {
     NorenCredit.Attestation memory a = _att(customer, 1, 250e6, 15_000);
     bytes memory sig = _sign(underwriterKey, a);
-    a.limitUsdg = 250_000e6; // borrower edits the limit after signing
+    a.limitUsdc = 250_000e6; // borrower edits the limit after signing
     vm.expectRevert(NorenCredit.BadSignature.selector);
     credit.applyAttestation(a, sig);
   }
@@ -109,8 +109,8 @@ contract NorenCreditTest is RobinhoodBase {
 
   // ------------------------------------------------------------ Pay in 3
 
-  function _nvdaFor(uint256 usdg, uint16 ratio) internal view returns (uint256 amt) {
-    (amt,) = oracle.assetForUsd8(RH.NVDA, oracle.usdgToUsd8(usdg, Math.Rounding.Ceil) * ratio / 10_000, 0);
+  function _nvdaFor(uint256 usdc, uint16 ratio) internal view returns (uint256 amt) {
+    (amt,) = oracle.assetForUsd8(RH.NVDA, oracle.usdcToUsd8(usdc, Math.Rounding.Ceil) * ratio / 10_000, 0);
     amt = amt * 10_100 / 10_000; // 1% buffer for the closed-market haircut / rounding
     if (oracle.marketClosed(block.timestamp)) amt = amt * 10_600 / 10_000;
   }
@@ -130,11 +130,11 @@ contract NorenCreditTest is RobinhoodBase {
   function test_openPlanPaysMerchantUpfrontAndLocksStock() public {
     _attest(customer, 2, 1_000e6, 14_000);
     uint256 col = _nvdaFor(PRICE, 14_000);
-    uint256 idle = vault.idleUsdg();
+    uint256 idle = vault.idleUsdc();
     uint256 planId = _openPlan(col);
-    assertEq(usdg.balanceOf(merchant), PRICE * 9_700 / 10_000, 'merchant paid minus 3% fee');
-    assertEq(vault.idleUsdg(), idle - PRICE * 9_700 / 10_000);
-    assertEq(vault.receivablesUsdg(), PRICE);
+    assertEq(usdc.balanceOf(merchant), PRICE * 9_700 / 10_000, 'merchant paid minus 3% fee');
+    assertEq(vault.idleUsdc(), idle - PRICE * 9_700 / 10_000);
+    assertEq(vault.receivablesUsdc(), PRICE);
     assertEq(nvda.balanceOf(address(credit)), col);
     assertEq(uint8(gateway.invoice(merchant, INV).status), uint8(NorenGateway.Status.Paid));
     NorenCredit.Plan memory p = credit.plan(planId);
@@ -166,7 +166,7 @@ contract NorenCreditTest is RobinhoodBase {
     uint256 col = _nvdaFor(PRICE, 12_000); // below the 140% the tier requires
     _prepare(col);
     uint256 value = oracle.riskValueUsd8(RH.NVDA, col);
-    uint256 required = Math.mulDiv(oracle.usdgToUsd8(PRICE, Math.Rounding.Ceil), 14_000, 10_000, Math.Rounding.Ceil);
+    uint256 required = Math.mulDiv(oracle.usdcToUsd8(PRICE, Math.Rounding.Ceil), 14_000, 10_000, Math.Rounding.Ceil);
     vm.prank(customer);
     vm.expectRevert(abi.encodeWithSelector(NorenCredit.InsufficientCollateral.selector, value, required));
     credit.openPlan(INV, merchant, RH.NVDA, col);
@@ -176,9 +176,9 @@ contract NorenCreditTest is RobinhoodBase {
     _attest(customer, 2, 1_000e6, 14_000);
     uint256 col = _nvdaFor(PRICE, 14_000);
     uint256 planId = _openPlan(col);
-    _fund(RH.USDG, customer, PRICE);
+    _fund(RH.USDC, customer, PRICE);
     vm.startPrank(customer);
-    usdg.approve(address(credit), PRICE);
+    usdc.approve(address(credit), PRICE);
     for (uint8 i = 1; i <= 3; ++i) {
       assertEq(nvda.balanceOf(customer), 0, 'collateral locked until the last installment');
       credit.repay(planId, 1);
@@ -192,8 +192,8 @@ contract NorenCreditTest is RobinhoodBase {
     assertEq(late, 0);
     assertEq(completed, 1);
     assertEq(clean, 1);
-    assertEq(vault.receivablesUsdg(), 0);
-    assertEq(vault.idleUsdg(), 100_000e6 + PRICE * 300 / 10_000, 'vault whole plus fee');
+    assertEq(vault.receivablesUsdc(), 0);
+    assertEq(vault.idleUsdc(), 100_000e6 + PRICE * 300 / 10_000, 'vault whole plus fee');
   }
 
   function test_installmentsSumToPrincipal() public {
@@ -217,9 +217,9 @@ contract NorenCreditTest is RobinhoodBase {
     _attest(customer, 2, 1_000e6, 14_000);
     uint256 col = _nvdaFor(PRICE, 14_000);
     uint256 planId = _openPlan(col);
-    _fund(RH.USDG, customer, PRICE);
+    _fund(RH.USDC, customer, PRICE);
     vm.startPrank(customer);
-    usdg.approve(address(credit), PRICE);
+    usdc.approve(address(credit), PRICE);
     credit.repay(planId, 2);
     vm.expectRevert(NorenCredit.NothingToClaim.selector);
     credit.claim(RH.NVDA);
@@ -239,9 +239,9 @@ contract NorenCreditTest is RobinhoodBase {
     _attest(customer, 2, 1_000e6, 14_000);
     uint256 col = _nvdaFor(PRICE, 14_000);
     uint256 planId = _openPlan(col);
-    _fund(RH.USDG, customer, FIRST);
+    _fund(RH.USDC, customer, FIRST);
     vm.startPrank(customer);
-    usdg.approve(address(credit), FIRST);
+    usdc.approve(address(credit), FIRST);
     credit.repay(planId, 1);
     vm.stopPrank();
     // one missed payment (installment 2 past due + grace) is not a default
@@ -259,20 +259,20 @@ contract NorenCreditTest is RobinhoodBase {
     assertEq(credit.missedInstallments(planId), 2);
 
     uint256 outstanding = PRICE - FIRST;
-    uint256 debtUsd8 = oracle.usdgToUsd8(outstanding, Math.Rounding.Ceil);
+    uint256 debtUsd8 = oracle.usdcToUsd8(outstanding, Math.Rounding.Ceil);
     uint256 claimUsd8 = debtUsd8 * 10_500 / 10_000;
     uint256 expectedSeize = col * claimUsd8 / oracle.valueUsd8(RH.NVDA, col);
-    _fund(RH.USDG, liquidator, outstanding);
-    uint256 idle = vault.idleUsdg();
+    _fund(RH.USDC, liquidator, outstanding);
+    uint256 idle = vault.idleUsdc();
     vm.startPrank(liquidator);
-    usdg.approve(address(credit), outstanding);
+    usdc.approve(address(credit), outstanding);
     uint256 seized = credit.liquidatePlan(planId);
     vm.stopPrank();
     assertEq(seized, expectedSeize);
     assertEq(nvda.balanceOf(liquidator), seized);
     assertEq(nvda.balanceOf(customer), col - seized, 'remainder back to the borrower');
-    assertEq(vault.idleUsdg(), idle + outstanding, 'vault made whole');
-    assertEq(vault.receivablesUsdg(), 0);
+    assertEq(vault.idleUsdc(), idle + outstanding, 'vault made whole');
+    assertEq(vault.receivablesUsdc(), 0);
     assertApproxEqRel(oracle.valueUsd8(RH.NVDA, seized), claimUsd8, 1e12, 'liquidator receives debt + 5%');
     (,,,, uint32 defaults) = credit.history(customer);
     assertEq(defaults, 1);
@@ -291,17 +291,17 @@ contract NorenCreditTest is RobinhoodBase {
     _setMultiplier(RH.NVDA, m * 70 / 100);
     (, under) = credit.planLiquidatable(planId);
     assertTrue(under, '140% * 0.7 = 98% < 110% threshold');
-    _fund(RH.USDG, liquidator, PRICE);
+    _fund(RH.USDC, liquidator, PRICE);
     vm.startPrank(liquidator);
-    usdg.approve(address(credit), PRICE);
+    usdc.approve(address(credit), PRICE);
     uint256 seized = credit.liquidatePlan(planId);
     vm.stopPrank();
     // 98% collateral < 105% claim: liquidator takes everything, pays value/1.05, rest is bad debt
     assertEq(seized, col);
     uint256 value = oracle.valueUsd8(RH.NVDA, col);
-    uint256 pay = oracle.usd8ToUsdg(Math.mulDiv(value, 10_000, 10_500, Math.Rounding.Floor), Math.Rounding.Ceil);
-    assertEq(usdg.balanceOf(liquidator), PRICE - pay);
-    assertEq(credit.badDebtUsdg(), PRICE - pay);
+    uint256 pay = oracle.usd8ToUsdc(Math.mulDiv(value, 10_000, 10_500, Math.Rounding.Floor), Math.Rounding.Ceil);
+    assertEq(usdc.balanceOf(liquidator), PRICE - pay);
+    assertEq(credit.badDebtUsdc(), PRICE - pay);
   }
 
   function test_healthyPlanNotLiquidatable() public {
@@ -315,9 +315,9 @@ contract NorenCreditTest is RobinhoodBase {
     _attest(customer, 3, 2_500e6, 13_000);
     uint256 planId = _openPlan(_nvdaFor(PRICE, 13_000));
     vm.warp(credit.dueAt(planId, 1) + 1); // late but inside grace
-    _fund(RH.USDG, customer, FIRST);
+    _fund(RH.USDC, customer, FIRST);
     vm.startPrank(customer);
-    usdg.approve(address(credit), FIRST);
+    usdc.approve(address(credit), FIRST);
     credit.repay(planId, 1);
     vm.stopPrank();
     (uint8 tier, uint256 limit, uint16 ratio,) = credit.creditTerms(customer);
@@ -334,11 +334,11 @@ contract NorenCreditTest is RobinhoodBase {
       gateway.createInvoice(id, 100e6, uint64(block.timestamp + 1 days));
       uint256 col = _nvdaFor(100e6, 14_000);
       _fund(RH.NVDA, customer, col);
-      _fund(RH.USDG, customer, 100e6);
+      _fund(RH.USDC, customer, 100e6);
       vm.startPrank(customer);
       nvda.approve(address(credit), col);
       uint256 planId = credit.openPlan(id, merchant, RH.NVDA, col);
-      usdg.approve(address(credit), 100e6);
+      usdc.approve(address(credit), 100e6);
       credit.repay(planId, 3); // early payoff counts as on time
       vm.stopPrank();
     }
@@ -350,7 +350,7 @@ contract NorenCreditTest is RobinhoodBase {
 
   function test_ethCollateralPlan() public {
     _attest(customer, 2, 1_000e6, 14_000);
-    (uint256 wei_,) = oracle.assetForUsd8(RH.WETH, oracle.usdgToUsd8(PRICE, Math.Rounding.Ceil) * 14_100 / 10_000, 0);
+    (uint256 wei_,) = oracle.assetForUsd8(RH.WETH, oracle.usdcToUsd8(PRICE, Math.Rounding.Ceil) * 14_100 / 10_000, 0);
     vm.deal(customer, wei_);
     vm.prank(customer);
     uint256 planId = credit.openPlan{value: wei_}(INV, merchant, address(0), wei_);
@@ -366,20 +366,20 @@ contract NorenCreditTest is RobinhoodBase {
     credit.openPlan{value: 1 ether}(INV, merchant, address(0), 2 ether);
   }
 
-  function test_usdgNotAcceptedAsCollateral() public {
+  function test_usdcNotAcceptedAsCollateral() public {
     _attest(customer, 2, 1_000e6, 14_000);
     vm.prank(customer);
-    vm.expectRevert(abi.encodeWithSelector(NorenCredit.CollateralNotAccepted.selector, RH.USDG));
-    credit.openPlan(INV, merchant, RH.USDG, 1_000e6);
+    vm.expectRevert(abi.encodeWithSelector(NorenCredit.CollateralNotAccepted.selector, RH.USDC));
+    credit.openPlan(INV, merchant, RH.USDC, 1_000e6);
   }
 
   function test_blockedBorrowerCollateralIsCreditedNotLost() public {
     _attest(customer, 2, 1_000e6, 14_000);
     uint256 col = _nvdaFor(PRICE, 14_000);
     uint256 planId = _openPlan(col);
-    _fund(RH.USDG, customer, PRICE);
+    _fund(RH.USDC, customer, PRICE);
     vm.prank(customer);
-    usdg.approve(address(credit), PRICE);
+    usdc.approve(address(credit), PRICE);
     _block(customer); // Robinhood blocklists the borrower mid-plan
     vm.prank(customer);
     credit.repay(planId, 3); // repayment still succeeds
@@ -393,12 +393,12 @@ contract NorenCreditTest is RobinhoodBase {
     assertEq(nvda.balanceOf(customer), col);
   }
 
-  function test_repayWithUsdgPermit() public {
+  function test_repayWithUsdcPermit() public {
     _attest(customer, 2, 1_000e6, 14_000);
     uint256 planId = _openPlan(_nvdaFor(PRICE, 14_000));
-    _fund(RH.USDG, customer, FIRST);
+    _fund(RH.USDC, customer, FIRST);
     uint256 deadline = block.timestamp + 1 hours;
-    (uint8 v, bytes32 r, bytes32 s) = _permitSig(customerKey, RH.USDG, address(credit), FIRST, deadline);
+    (uint8 v, bytes32 r, bytes32 s) = _permitSig(customerKey, RH.USDC, address(credit), FIRST, deadline);
     vm.prank(customer);
     credit.repayWithPermit(planId, 1, FIRST, deadline, v, r, s);
     assertEq(credit.plan(planId).paid, 1);
@@ -408,9 +408,9 @@ contract NorenCreditTest is RobinhoodBase {
     _attest(customer, 2, 1_000e6, 14_000);
     uint256 planId = _openPlan(_nvdaFor(PRICE, 14_000));
     vm.warp(credit.dueAt(planId, 2) + GRACE + 1); // two missed payments
-    _fund(RH.USDG, liquidator, PRICE);
+    _fund(RH.USDC, liquidator, PRICE);
     vm.startPrank(liquidator);
-    usdg.approve(address(credit), PRICE);
+    usdc.approve(address(credit), PRICE);
     credit.liquidatePlan(planId);
     vm.expectRevert(NorenCredit.PlanNotActive.selector);
     credit.repay(planId, 1);
@@ -427,9 +427,9 @@ contract NorenCreditTest is RobinhoodBase {
     vm.expectRevert(NorenCredit.NotLiquidatable.selector);
     credit.liquidatePlan(planId);
     // pay the late installment and the second on time: nothing missed
-    _fund(RH.USDG, customer, 2 * FIRST);
+    _fund(RH.USDC, customer, 2 * FIRST);
     vm.startPrank(customer);
-    usdg.approve(address(credit), 2 * FIRST);
+    usdc.approve(address(credit), 2 * FIRST);
     credit.repay(planId, 2);
     vm.stopPrank();
     assertEq(credit.missedInstallments(planId), 0);
@@ -459,9 +459,9 @@ contract NorenCreditTest is RobinhoodBase {
     _setMultiplier(RH.NVDA, IRobinhoodStockToken(RH.NVDA).uiMultiplier() * 70 / 100);
     (, bool under) = credit.planLiquidatable(planId);
     assertTrue(under, 'still valued after disable');
-    _fund(RH.USDG, liquidator, PRICE);
+    _fund(RH.USDC, liquidator, PRICE);
     vm.startPrank(liquidator);
-    usdg.approve(address(credit), PRICE);
+    usdc.approve(address(credit), PRICE);
     credit.liquidatePlan(planId);
     vm.stopPrank();
     assertEq(uint8(credit.plan(planId).status), uint8(NorenCredit.PlanStatus.Liquidated));

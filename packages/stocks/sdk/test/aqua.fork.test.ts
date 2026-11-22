@@ -1,7 +1,7 @@
 import { beforeAll, afterAll, describe, it, expect } from 'vitest'
 import { createPublicClient, createWalletClient, http, toHex, type Hex } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
-import { createNorenRobinhood, STOCKS, USDG, INSTALLMENTS } from '../src/index.js'
+import { createNorenRobinhood, STOCKS, USDC, INSTALLMENTS } from '../src/index.js'
 import { erc20PermitAbi, norenCreditAbi } from '../src/abi.js'
 import { loadForkDeployment } from '../src/node.js'
 import { signAttestation } from '../../underwriter/src/attest.js'
@@ -37,17 +37,17 @@ describe('Noren SDK: Aqua makers, pay with stocks, Pay in 3, liquidation through
     const m = createNorenRobinhood({ publicClient, walletClient: wallet(merchant), addresses: deployment })
     const c = createNorenRobinhood({ publicClient, walletClient: wallet(customer), addresses: deployment })
     const id = invoiceId()
-    await m.createInvoice({ invoiceId: id, amountUsdg: 50_000_000n, expiry: expiry() })
+    await m.createInvoice({ invoiceId: id, amountUsdc: 50_000_000n, expiry: expiry() })
     const q = await c.quote({ merchant: merchant.address, invoiceId: id, asset: STOCKS.NVDA })
     expect(q.route).toBe('aqua-maker')
     const before = await c.makerPositions(maker.address)
-    const merchantBefore = await bal(USDG, merchant.address)
+    const merchantBefore = await bal(USDC, merchant.address)
     const paid = await c.pay({ merchant: merchant.address, invoiceId: id, asset: STOCKS.NVDA })
     expect(paid.makerFill?.maker.toLowerCase()).toBe(maker.address.toLowerCase())
-    expect(paid.makerFill?.usdgOut).toBe(50_000_000n)
-    expect((await bal(USDG, merchant.address)) - merchantBefore).toBe(50_000_000n)
+    expect(paid.makerFill?.usdcOut).toBe(50_000_000n)
+    expect((await bal(USDC, merchant.address)) - merchantBefore).toBe(50_000_000n)
     const after = await c.makerPositions(maker.address)
-    expect(after.feesUsdg).toBeGreaterThan(before.feesUsdg)
+    expect(after.feesUsdc).toBeGreaterThan(before.feesUsdc)
     const nvda = after.strategies.find((s) => s.symbol === 'NVDA')!
     expect(nvda.fills).toBeGreaterThan(0)
     expect(nvda.walletAsset).toBeGreaterThanOrEqual(nvda.aquaAsset)
@@ -55,26 +55,26 @@ describe('Noren SDK: Aqua makers, pay with stocks, Pay in 3, liquidation through
 
   it('a new maker ships, quotes and docks a strategy', async () => {
     const mk = createNorenRobinhood({ publicClient, walletClient: wallet(maker), addresses: deployment })
-    const shipped = await mk.shipMakerStrategy({ asset: STOCKS.TSLA, usdgAmount: 1_000_000_000n, terms: { bidSpreadBps: 40, salt: 7n } })
+    const shipped = await mk.shipMakerStrategy({ asset: STOCKS.TSLA, usdcAmount: 1_000_000_000n, terms: { bidSpreadBps: 40, salt: 7n } })
     expect(shipped.strategyHash).toMatch(/^0x[0-9a-f]{64}$/)
     const pos = await mk.makerPositions(maker.address)
     const s = pos.strategies.find((x) => x.strategyHash === shipped.strategyHash)!
-    expect(s.aquaUsdg).toBe(1_000_000_000n)
+    expect(s.aquaUsdc).toBe(1_000_000_000n)
     expect(s.bidSpreadBps).toBe(40)
     const docked = await mk.dockMakerStrategy(shipped.strategyHash)
     expect(docked.removeHash).toMatch(/^0x/)
     const after = (await mk.makerPositions(maker.address)).strategies.find((x) => x.strategyHash === shipped.strategyHash)!
     expect(after.active).toBe(false)
-    expect(after.aquaUsdg).toBe(0n)
+    expect(after.aquaUsdc).toBe(0n)
   })
 
   it('compares the maker quote with Uniswap v4 for best execution', async () => {
     const c = createNorenRobinhood({ publicClient, addresses: deployment })
     const best = await c.bestExecution({ asset: STOCKS.NVDA, amountIn: 10n ** 18n })
     expect(best.maker).not.toBeNull()
-    expect(best.chainlinkUsdg).toBeGreaterThan(best.maker!.usdgOut)
+    expect(best.chainlinkUsdc).toBeGreaterThan(best.maker!.usdcOut)
     // The snapshot only holds warmed v4 pool state; an unreadable quote is reported, never invented.
-    if (best.uniswapV4Usdg === null) expect(best.uniswapV4Error).toBeTruthy()
+    if (best.uniswapV4Usdc === null) expect(best.uniswapV4Error).toBeTruthy()
     console.log('best execution 1 NVDA', best)
   })
 
@@ -95,15 +95,15 @@ describe('Noren SDK: Aqua makers, pay with stocks, Pay in 3, liquidation through
       chain: null,
     })
     await publicClient.waitForTransactionReceipt({ hash: setParams })
-    const signed = await signAttestation({ borrower: customer.address, terms: { tier: 3, limitUsdg: 2_500_000_000n, collateralRatioBps: 13000 }, credit: deployment.credit, chainId: 4663, publicClient })
+    const signed = await signAttestation({ borrower: customer.address, terms: { tier: 3, limitUsdc: 2_500_000_000n, collateralRatioBps: 13000 }, credit: deployment.credit, chainId: 4663, publicClient })
     if (signed.declined) throw new Error(signed.reason)
     await c.applyAttestation(signed)
     const id = invoiceId()
-    await m.createInvoice({ invoiceId: id, amountUsdg: 300_000_000n, expiry: expiry() })
+    await m.createInvoice({ invoiceId: id, amountUsdc: 300_000_000n, expiry: expiry() })
     const opened = await c.openPlan({ invoiceId: id, merchant: merchant.address, collateral: STOCKS.NVDA, collateralAmount: 3n * 10n ** 18n })
     const info = await c.liquidationInfo(opened.planId)
     expect(info.schedule).toHaveLength(3)
-    expect(info.schedule.reduce((a, s) => a + s.amountUsdg, 0n)).toBe(300_000_000n)
+    expect(info.schedule.reduce((a, s) => a + s.amountUsdc, 0n)).toBe(300_000_000n)
     expect(info.liquidationPriceUsd8).toBeGreaterThan(0n)
     expect(info.liquidationPriceUsd8).toBeLessThan(info.priceUsd8)
     expect(info.message).toMatch(/^Your 3(\.\d+)? NVDA liquidates if NVDA < \$\d+(\.\d+)? or if you miss two payments$/)
@@ -118,11 +118,11 @@ describe('Noren SDK: Aqua makers, pay with stocks, Pay in 3, liquidation through
     expect(late.missedPayments).toBe(2)
     expect(late.liquidatable.overdue).toBe(true)
 
-    const vaultBefore = await bal(USDG, deployment.vault)
+    const vaultBefore = await bal(USDC, deployment.vault)
     const keeperBefore = await bal(STOCKS.NVDA, keeper.address)
     const res = await k.liquidatePlanViaAqua(opened.planId)
-    expect(res.liquidated.paidUsdg).toBe(300_000_000n)
-    expect((await bal(USDG, deployment.vault)) - vaultBefore).toBe(300_000_000n)
+    expect(res.liquidated.paidUsdc).toBe(300_000_000n)
+    expect((await bal(USDC, deployment.vault)) - vaultBefore).toBe(300_000_000n)
     expect((await bal(STOCKS.NVDA, keeper.address)) - keeperBefore).toBe(res.sale.bonus)
     expect(res.sale.returned).toBeGreaterThan(0n)
   })

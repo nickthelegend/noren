@@ -3,13 +3,13 @@ import { fileURLToPath } from 'node:url'
 import { beforeAll, afterAll, describe, it, expect } from 'vitest'
 import { createPublicClient, createWalletClient, http, parseAbi, toHex, type Address, type Hex } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
-import { createNorenDutch, createNorenRobinhood, STOCKS, USDG } from '../src/index.js'
+import { createNorenDutch, createNorenRobinhood, STOCKS, USDC } from '../src/index.js'
 import { erc20PermitAbi, norenCreditAbi } from '../src/abi.js'
 import { loadForkDeployment } from '../src/node.js'
 import { signAttestation } from '../../underwriter/src/attest.js'
 
 // Partial Dutch-auction liquidation through the SDK on the warmed Robinhood mainnet snapshot (real
-// NVDA, USDG, Chainlink feeds and the official Aqua registry; Noren deployed from this branch, so the
+// NVDA, USDC, Chainlink feeds and the official Aqua registry; Noren deployed from this branch, so the
 // router carries NorenDutchDecay at opcode 35). Anvil published dev keys, local fork only:
 // #0 owner, #1 customer, #2 merchant, #3 Aqua maker, #4 keeper. Every change is reverted afterwards.
 const setup =
@@ -74,16 +74,16 @@ afterAll(async () => {
 describe('Noren SDK: partial Dutch-auction liquidation through SwapVM', () => {
   it('maker ships a Dutch strategy; a plan with two missed installments is cured by one partial fill', async () => {
     const mk = createNorenDutch({ publicClient, walletClient: wallet(maker), addresses: deployment })
-    const shipped = await mk.shipDutchStrategy({ asset: STOCKS.NVDA, usdgAmount: 5_000_000_000n, salt: 11n })
+    const shipped = await mk.shipDutchStrategy({ asset: STOCKS.NVDA, usdcAmount: 5_000_000_000n, salt: 11n })
     expect(shipped.strategyHash).toMatch(/^0x[0-9a-f]{64}$/)
 
     const m = createNorenRobinhood({ publicClient, walletClient: wallet(merchant), addresses: deployment })
     const c = createNorenRobinhood({ publicClient, walletClient: wallet(customer), addresses: deployment })
-    const signed = await signAttestation({ borrower: customer.address, terms: { tier: 3, limitUsdg: 2_500_000_000n, collateralRatioBps: 13000 }, credit: deployment.credit, chainId: 4663, publicClient })
+    const signed = await signAttestation({ borrower: customer.address, terms: { tier: 3, limitUsdc: 2_500_000_000n, collateralRatioBps: 13000 }, credit: deployment.credit, chainId: 4663, publicClient })
     if (signed.declined) throw new Error(signed.reason)
     await c.applyAttestation(signed)
     const id = toHex(crypto.getRandomValues(new Uint8Array(32)))
-    await m.createInvoice({ invoiceId: id, amountUsdg: 300_000_000n, expiry: BigInt(Math.floor(Date.now() / 1000) + 86400) })
+    await m.createInvoice({ invoiceId: id, amountUsdc: 300_000_000n, expiry: BigInt(Math.floor(Date.now() / 1000) + 86400) })
     const plan = await c.openPlan({ invoiceId: id, merchant: merchant.address, collateral: STOCKS.NVDA, collateralAmount: 3n * 10n ** 18n })
 
     const k = createNorenDutch({ publicClient, walletClient: wallet(keeper), addresses: deployment })
@@ -109,14 +109,14 @@ describe('Noren SDK: partial Dutch-auction liquidation through SwapVM', () => {
     console.log(open.message)
 
     const preview = await k.previewPartialLiquidation({ planId: plan.planId })
-    expect(preview.repayUsdg).toBe(200_000_000n) // exactly the two missed installments
+    expect(preview.repayUsdc).toBe(200_000_000n) // exactly the two missed installments
     expect(preview.sellAll).toBe(false)
-    const vaultBefore = await bal(USDG, deployment.vault)
+    const vaultBefore = await bal(USDC, deployment.vault)
     const keeperBefore = await bal(STOCKS.NVDA, keeper.address)
     const res = await k.fillPartialLiquidation({ planId: plan.planId })
-    expect(res.filled.repaidUsdg).toBe(200_000_000n)
+    expect(res.filled.repaidUsdc).toBe(200_000_000n)
     expect(res.auctionClosed).toBe(true)
-    expect((await bal(USDG, deployment.vault)) - vaultBefore).toBe(200_000_000n)
+    expect((await bal(USDC, deployment.vault)) - vaultBefore).toBe(200_000_000n)
     expect((await bal(STOCKS.NVDA, keeper.address)) - keeperBefore).toBe(res.filled.keeperBonus)
 
     const p = (await publicClient.readContract({ address: deployment.credit, abi: norenCreditAbi, functionName: 'plan', args: [plan.planId] })) as any

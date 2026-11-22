@@ -2,7 +2,7 @@ import type { Address } from 'viem'
 
 export const CHAIN_ID = 4663
 export const ROBINHOOD_RPC = 'https://rpc.mainnet.chain.robinhood.com'
-export const USDG = '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168' as Address
+export const USDC = '0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168' as Address
 export const WETH = '0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73' as Address
 export const NATIVE_ETH = '0x0000000000000000000000000000000000000000' as Address
 export const STOCKS = {
@@ -25,14 +25,14 @@ export const FEEDS = {
   AMZN: '0xD5a1508ceD74c084eBf3cBe853e2C968fB2a651C',
   META: '0x7C38C00C30BEe9378381E7B6135d7283356D71b1',
   ETH: '0x78F3556b67E17Df817D51Ef5a990cDaF09E8d3A9',
-  USDG: '0x61B7e5650328764B076A108EFF5fa7282a1B9aD2',
+  USDC: '0x61B7e5650328764B076A108EFF5fa7282a1B9aD2',
 } as const satisfies Record<string, Address>
 export interface NorenAddresses {
   oracle: Address
   vault: Address
   gateway: Address
   credit: Address
-  usdg: Address
+  usdc: Address
   weth: Address
   /** NorenLiquidity (Aqua maker registry and SwapVM routing). */
   liquidity?: Address

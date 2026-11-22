@@ -22,19 +22,19 @@ import {IWETH} from './interfaces/IWETH.sol';
 /// - Deposits are pushed into the strategy's Aqua virtual balance. The tokens never leave the vault
 ///   until a fill: Aqua only records the allocation, and NorenOraclePeg refuses any fill the vault's
 ///   real balance cannot cover.
-/// - Ask side: a buyer takes the asset at the Chainlink price plus the ask spread; the USDG it pays
-///   lands in the vault and is pushed into the strategy's USDG virtual balance.
-/// - Bid side: with that USDG the vault buys the asset back at the Chainlink price minus the bid
+/// - Ask side: a buyer takes the asset at the Chainlink price plus the ask spread; the USDC it pays
+///   lands in the vault and is pushed into the strategy's USDC virtual balance.
+/// - Bid side: with that USDC the vault buys the asset back at the Chainlink price minus the bid
 ///   spread, for example when a Noren customer pays a merchant with ETH or a Stock Token.
 /// - Each fill adds exactly its spread to the vault's value at that moment's Chainlink price; that
-///   is the depositors' yield. NorenLiquidity books every fill it routes (`strategy(h).feesUsdg`).
+///   is the depositors' yield. NorenLiquidity books every fill it routes (`strategy(h).feesUsdc`).
 ///
-/// NAV in the asset = asset balance + USDG balance converted at the validated Chainlink price. While
-/// the vault holds USDG from a sale, that part also moves with the asset's price (inventory mark);
+/// NAV in the asset = asset balance + USDC balance converted at the validated Chainlink price. While
+/// the vault holds USDC from a sale, that part also moves with the asset's price (inventory mark);
 /// `stats()` reports it separately from realised fees.
 ///
 /// Withdrawals in the asset are limited to the asset the vault holds now (`LiquidityInUse` names the
-/// amount available). `redeemInKind` always works: it pays the shares' pro-rata asset and USDG and
+/// amount available). `redeemInKind` always works: it pays the shares' pro-rata asset and USDC and
 /// needs no price.
 contract NorenDepositVault is ERC4626, Ownable2Step, ReentrancyGuard {
   using SafeERC20 for IERC20;
@@ -42,7 +42,7 @@ contract NorenDepositVault is ERC4626, Ownable2Step, ReentrancyGuard {
 
   NorenAssetOracle public immutable oracle;
   NorenLiquidity public immutable liquidity;
-  IERC20 public immutable usdg;
+  IERC20 public immutable usdc;
   /// @notice True for the WETH vault: depositETH / redeemETH wrap and unwrap native ETH.
   bool public immutable isWeth;
 
@@ -52,49 +52,49 @@ contract NorenDepositVault is ERC4626, Ownable2Step, ReentrancyGuard {
   /// @notice Timestamp of the first deposit: the start of the observed yield window.
   uint64 public firstDepositAt;
 
-  /// @dev Fee-per-share accumulator scale: USDG (6 dp) x 1e36 / share (24 dp).
+  /// @dev Fee-per-share accumulator scale: USDC (6 dp) x 1e36 / share (24 dp).
   uint256 internal constant ACC = 1e36;
   /// @dev Realised maker fees per share up to the last mint or burn. Fills never change the share
   /// supply, so checkpointing at every mint and burn attributes each fee to exactly the shares that
   /// existed when it was booked.
   uint256 internal _feeAcc;
   uint256 internal _feesCheckpointed;
-  /// @notice The primary address allowed to call `harvestUsdg` (NorenBorrow, for loans repaid by yield).
+  /// @notice The primary address allowed to call `harvestUsdc` (NorenBorrow, for loans repaid by yield).
   address public harvester;
   /// @notice Further owner-approved harvesters (NorenCredit, for credit lines backed by these shares).
   mapping(address account => bool) public isHarvester;
 
   struct Stats {
     uint256 assetBalance; // raw asset units held
-    uint256 usdgBalance; // USDG (6 decimals) held from ask-side sales
-    uint256 totalAssets; // NAV in raw asset units (USDG at Chainlink)
+    uint256 usdcBalance; // USDC (6 decimals) held from ask-side sales
+    uint256 totalAssets; // NAV in raw asset units (USDC at Chainlink)
     uint256 totalSupply; // shares
     uint256 assetsPerShare; // raw asset units per 10**decimals() shares
     uint256 navUsd8; // NAV in USD (8 decimals) at Chainlink
-    uint256 feesUsdg; // realised spread fees booked by NorenLiquidity over every strategy this vault shipped
+    uint256 feesUsdc; // realised spread fees booked by NorenLiquidity over every strategy this vault shipped
     uint256 fills;
-    uint256 volumeUsdg;
+    uint256 volumeUsdc;
     uint64 firstDepositAt;
     bytes32 strategyHash;
     bool priced; // false when a feed is stale: NAV fields are then 0 and only redeemInKind works
   }
 
-  event StrategyShipped(bytes32 indexed strategyHash, uint256 assetVirtual, uint256 usdgVirtual);
+  event StrategyShipped(bytes32 indexed strategyHash, uint256 assetVirtual, uint256 usdcVirtual);
   event StrategyDocked(bytes32 indexed strategyHash);
-  event RedeemedInKind(address indexed caller, address indexed receiver, address indexed owner, uint256 shares, uint256 assets, uint256 usdgOut);
+  event RedeemedInKind(address indexed caller, address indexed receiver, address indexed owner, uint256 shares, uint256 assets, uint256 usdcOut);
   event HarvesterSet(address indexed harvester);
   event HarvesterAllowed(address indexed harvester, bool allowed);
-  event YieldHarvested(address indexed owner, address indexed receiver, uint256 shares, uint256 usdgOut);
+  event YieldHarvested(address indexed owner, address indexed receiver, uint256 shares, uint256 usdcOut);
 
   error NotSupported(address asset);
   error StrategyActive(bytes32 strategyHash);
   error NoStrategy();
-  error LiquidityInUse(uint256 requested, uint256 availableNow, uint256 usdgHeld);
+  error LiquidityInUse(uint256 requested, uint256 availableNow, uint256 usdcHeld);
   error NotWethVault();
   error EthTransferFailed();
   error ZeroShares();
   error NotHarvester();
-  error NotEnoughUsdg(uint256 requested, uint256 held);
+  error NotEnoughUsdc(uint256 requested, uint256 held);
 
   constructor(
     address owner_,
@@ -105,10 +105,10 @@ contract NorenDepositVault is ERC4626, Ownable2Step, ReentrancyGuard {
     string memory name_,
     string memory symbol_
   ) ERC20(name_, symbol_) ERC4626(asset_) Ownable(owner_) {
-    if (address(asset_) == oracle_.usdg() || !oracle_.isSupported(address(asset_))) revert NotSupported(address(asset_));
+    if (address(asset_) == oracle_.usdc() || !oracle_.isSupported(address(asset_))) revert NotSupported(address(asset_));
     oracle = oracle_;
     liquidity = liquidity_;
-    usdg = IERC20(oracle_.usdg());
+    usdc = IERC20(oracle_.usdc());
     isWeth = isWeth_;
   }
 
@@ -126,9 +126,9 @@ contract NorenDepositVault is ERC4626, Ownable2Step, ReentrancyGuard {
     ISwapVMRouter.Order memory o;
     (o, h) = liquidity.buildOrder(address(this), asset(), t);
     IERC20(asset()).forceApprove(address(aqua), type(uint256).max);
-    usdg.forceApprove(address(aqua), type(uint256).max);
+    usdc.forceApprove(address(aqua), type(uint256).max);
     uint256[] memory amounts = new uint256[](2);
-    amounts[0] = usdg.balanceOf(address(this));
+    amounts[0] = usdc.balanceOf(address(this));
     amounts[1] = IERC20(asset()).balanceOf(address(this));
     aqua.ship(address(liquidity.router()), abi.encode(o), _pair(), amounts);
     liquidity.register(asset(), t);
@@ -147,7 +147,7 @@ contract NorenDepositVault is ERC4626, Ownable2Step, ReentrancyGuard {
     emit StrategyDocked(h);
   }
 
-  /// @notice Set the contract allowed to take realised fees out in USDG (NorenBorrow).
+  /// @notice Set the contract allowed to take realised fees out in USDC (NorenBorrow).
   function setHarvester(address h) external onlyOwner {
     harvester = h;
     emit HarvesterSet(h);
@@ -205,46 +205,46 @@ contract NorenDepositVault is ERC4626, Ownable2Step, ReentrancyGuard {
     emit Withdraw(msg.sender, receiver, owner_, assets, shares);
   }
 
-  /// @notice Redeem `shares` for their pro-rata asset and USDG. Needs no price, so it works while
-  /// part of the deposits is held as USDG and while a feed is stale.
+  /// @notice Redeem `shares` for their pro-rata asset and USDC. Needs no price, so it works while
+  /// part of the deposits is held as USDC and while a feed is stale.
   function redeemInKind(uint256 shares, address receiver, address owner_)
     external
     nonReentrant
-    returns (uint256 assets, uint256 usdgOut)
+    returns (uint256 assets, uint256 usdcOut)
   {
     if (shares == 0) revert ZeroShares();
     uint256 supply = totalSupply();
     if (shares > balanceOf(owner_)) revert ERC4626ExceededMaxRedeem(owner_, shares, balanceOf(owner_));
     assets = IERC20(asset()).balanceOf(address(this)).mulDiv(shares, supply);
-    usdgOut = usdg.balanceOf(address(this)).mulDiv(shares, supply);
+    usdcOut = usdc.balanceOf(address(this)).mulDiv(shares, supply);
     if (msg.sender != owner_) _spendAllowance(owner_, msg.sender, shares);
     _burn(owner_, shares);
     if (assets != 0) IERC20(asset()).safeTransfer(receiver, assets);
-    if (usdgOut != 0) usdg.safeTransfer(receiver, usdgOut);
-    emit RedeemedInKind(msg.sender, receiver, owner_, shares, assets, usdgOut);
+    if (usdcOut != 0) usdc.safeTransfer(receiver, usdcOut);
+    emit RedeemedInKind(msg.sender, receiver, owner_, shares, assets, usdcOut);
   }
 
-  /// @notice Harvester only: burn `owner_`'s shares worth exactly `usdgAmount` at the validated
-  /// Chainlink price (shares rounded up, in the remaining holders' favour) and pay that USDG from the
-  /// USDG the vault already holds. Used to take a loan's realised fee yield out without a sale.
-  /// Reverts when the vault holds less USDG than requested.
-  function harvestUsdg(uint256 usdgAmount, address receiver, address owner_) external nonReentrant returns (uint256 shares) {
+  /// @notice Harvester only: burn `owner_`'s shares worth exactly `usdcAmount` at the validated
+  /// Chainlink price (shares rounded up, in the remaining holders' favour) and pay that USDC from the
+  /// USDC the vault already holds. Used to take a loan's realised fee yield out without a sale.
+  /// Reverts when the vault holds less USDC than requested.
+  function harvestUsdc(uint256 usdcAmount, address receiver, address owner_) external nonReentrant returns (uint256 shares) {
     if ((msg.sender != harvester || msg.sender == address(0)) && !isHarvester[msg.sender]) revert NotHarvester();
-    if (usdgAmount == 0) revert ZeroShares();
-    uint256 held = usdg.balanceOf(address(this));
-    if (usdgAmount > held) revert NotEnoughUsdg(usdgAmount, held);
-    shares = sharesForUsdg(usdgAmount);
+    if (usdcAmount == 0) revert ZeroShares();
+    uint256 held = usdc.balanceOf(address(this));
+    if (usdcAmount > held) revert NotEnoughUsdc(usdcAmount, held);
+    shares = sharesForUsdc(usdcAmount);
     if (owner_ != msg.sender) _spendAllowance(owner_, msg.sender, shares);
     _burn(owner_, shares);
-    usdg.safeTransfer(receiver, usdgAmount);
-    emit YieldHarvested(owner_, receiver, shares, usdgAmount);
+    usdc.safeTransfer(receiver, usdcAmount);
+    emit YieldHarvested(owner_, receiver, shares, usdcAmount);
   }
 
-  /// @notice NAV in raw asset units: the asset held plus USDG converted at the validated Chainlink price.
+  /// @notice NAV in raw asset units: the asset held plus USDC converted at the validated Chainlink price.
   function totalAssets() public view override returns (uint256) {
     uint256 a = IERC20(asset()).balanceOf(address(this));
-    uint256 u = usdg.balanceOf(address(this));
-    return u == 0 ? a : a + _usdgToAsset(u);
+    uint256 u = usdc.balanceOf(address(this));
+    return u == 0 ? a : a + _usdcToAsset(u);
   }
 
   /// @notice Asset withdrawable now: the pro-rata share, capped by the asset the vault holds.
@@ -259,12 +259,12 @@ contract NorenDepositVault is ERC4626, Ownable2Step, ReentrancyGuard {
 
   // ---------------------------------------------------------------- views
 
-  /// @notice Raw asset and USDG that `shares` redeem in kind.
-  function inKind(uint256 shares) public view returns (uint256 assets, uint256 usdgAmount) {
+  /// @notice Raw asset and USDC that `shares` redeem in kind.
+  function inKind(uint256 shares) public view returns (uint256 assets, uint256 usdcAmount) {
     uint256 supply = totalSupply();
     if (supply == 0 || shares == 0) return (0, 0);
     assets = IERC20(asset()).balanceOf(address(this)).mulDiv(shares, supply);
-    usdgAmount = usdg.balanceOf(address(this)).mulDiv(shares, supply);
+    usdcAmount = usdc.balanceOf(address(this)).mulDiv(shares, supply);
   }
 
   /// @notice Chainlink value (USD, 8 decimals) of `shares`. `risk` applies the closed-market haircut
@@ -272,21 +272,21 @@ contract NorenDepositVault is ERC4626, Ownable2Step, ReentrancyGuard {
   function sharesValueUsd8(uint256 shares, bool risk) external view returns (uint256 v) {
     (uint256 a, uint256 u) = inKind(shares);
     if (a != 0) v = risk ? oracle.riskValueUsd8(asset(), a) : oracle.valueUsd8(asset(), a);
-    if (u != 0) v += oracle.usdgToUsd8(u, Math.Rounding.Floor);
+    if (u != 0) v += oracle.usdcToUsd8(u, Math.Rounding.Floor);
   }
 
-  /// @notice Shares worth `usdgAmount` USDG at the validated Chainlink price, rounded up.
-  function sharesForUsdg(uint256 usdgAmount) public view returns (uint256) {
-    if (usdgAmount == 0) return 0;
-    uint256 usd8 = oracle.usdgToUsd8(usdgAmount, Math.Rounding.Ceil);
+  /// @notice Shares worth `usdcAmount` USDC at the validated Chainlink price, rounded up.
+  function sharesForUsdc(uint256 usdcAmount) public view returns (uint256) {
+    if (usdcAmount == 0) return 0;
+    uint256 usd8 = oracle.usdcToUsd8(usdcAmount, Math.Rounding.Ceil);
     NorenAssetOracle.Price memory p = oracle.price(asset());
     uint256 dec = IERC20Metadata(asset()).decimals();
     uint256 assetUnits = usd8.mulDiv(10 ** dec * 1e18, p.usd8 * oracle.multiplier(asset()), Math.Rounding.Ceil);
     return _convertToShares(assetUnits, Math.Rounding.Ceil);
   }
 
-  /// @notice Realised maker fees earned per share since the vault opened (USDG x 1e36 per share).
-  /// A holder's fee yield between two readings = shares x (later - earlier) / 1e36, in USDG.
+  /// @notice Realised maker fees earned per share since the vault opened (USDC x 1e36 per share).
+  /// A holder's fee yield between two readings = shares x (later - earlier) / 1e36, in USDC.
   function feesPerShare() public view returns (uint256 acc) {
     acc = _feeAcc;
     uint256 supply = totalSupply();
@@ -300,20 +300,20 @@ contract NorenDepositVault is ERC4626, Ownable2Step, ReentrancyGuard {
   }
 
   /// @notice Realised fees, fills and volume over every strategy this vault shipped (NorenLiquidity's book).
-  function feeBook() public view returns (uint256 feesUsdg, uint256 fills, uint256 volumeUsdg) {
+  function feeBook() public view returns (uint256 feesUsdc, uint256 fills, uint256 volumeUsdc) {
     for (uint256 i; i < _strategyHistory.length; ++i) {
       NorenLiquidity.Strategy memory s = liquidity.strategy(_strategyHistory[i]);
-      feesUsdg += s.feesUsdg;
+      feesUsdc += s.feesUsdc;
       fills += s.fills;
-      volumeUsdg += s.volumeUsdg;
+      volumeUsdc += s.volumeUsdc;
     }
   }
 
   function stats() external view returns (Stats memory s) {
     s.assetBalance = IERC20(asset()).balanceOf(address(this));
-    s.usdgBalance = usdg.balanceOf(address(this));
+    s.usdcBalance = usdc.balanceOf(address(this));
     s.totalSupply = totalSupply();
-    (s.feesUsdg, s.fills, s.volumeUsdg) = feeBook();
+    (s.feesUsdc, s.fills, s.volumeUsdc) = feeBook();
     s.firstDepositAt = firstDepositAt;
     s.strategyHash = strategyHash;
     try this.navUsd8() returns (uint256 nav, uint256 ta) {
@@ -327,8 +327,8 @@ contract NorenDepositVault is ERC4626, Ownable2Step, ReentrancyGuard {
   /// @notice NAV in USD (8 decimals) and in raw asset units. Reverts when a feed is stale.
   function navUsd8() external view returns (uint256 nav, uint256 assetsTotal) {
     uint256 a = IERC20(asset()).balanceOf(address(this));
-    uint256 u = usdg.balanceOf(address(this));
-    nav = (a == 0 ? 0 : oracle.valueUsd8(asset(), a)) + (u == 0 ? 0 : oracle.usdgToUsd8(u, Math.Rounding.Floor));
+    uint256 u = usdc.balanceOf(address(this));
+    nav = (a == 0 ? 0 : oracle.valueUsd8(asset(), a)) + (u == 0 ? 0 : oracle.usdcToUsd8(u, Math.Rounding.Floor));
     assetsTotal = totalAssets();
   }
 
@@ -369,12 +369,12 @@ contract NorenDepositVault is ERC4626, Ownable2Step, ReentrancyGuard {
 
   function _checkLiquidity(uint256 assets) internal view {
     uint256 held = IERC20(asset()).balanceOf(address(this));
-    if (assets > held) revert LiquidityInUse(assets, held, usdg.balanceOf(address(this)));
+    if (assets > held) revert LiquidityInUse(assets, held, usdc.balanceOf(address(this)));
   }
 
-  /// @dev USDG (6 decimals) to raw asset units at Chainlink (floor): usd8 * 10^dec * 1e18 / (price8 * mult).
-  function _usdgToAsset(uint256 u) internal view returns (uint256) {
-    uint256 usd8 = oracle.usdgToUsd8(u, Math.Rounding.Floor);
+  /// @dev USDC (6 decimals) to raw asset units at Chainlink (floor): usd8 * 10^dec * 1e18 / (price8 * mult).
+  function _usdcToAsset(uint256 u) internal view returns (uint256) {
+    uint256 usd8 = oracle.usdcToUsd8(u, Math.Rounding.Floor);
     NorenAssetOracle.Price memory p = oracle.price(asset());
     uint256 dec = IERC20Metadata(asset()).decimals();
     return usd8.mulDiv(10 ** dec * 1e18, p.usd8 * oracle.multiplier(asset()));
@@ -382,7 +382,7 @@ contract NorenDepositVault is ERC4626, Ownable2Step, ReentrancyGuard {
 
   function _pair() internal view returns (address[] memory tokens) {
     tokens = new address[](2);
-    tokens[0] = address(usdg);
+    tokens[0] = address(usdc);
     tokens[1] = asset();
   }
 

@@ -45,16 +45,16 @@ interface ISwapVMRouter {
 
 /// @notice What NorenGateway and NorenCredit need from NorenLiquidity.
 interface INorenLiquidity {
-  function bestQuoteForUsdg(address asset, uint256 usdgOut) external view returns (bytes32 strategyHash, uint256 assetIn);
-  function sellForUsdg(address asset, uint256 usdgOut, uint256 maxAssetIn, address to)
+  function bestQuoteForUsdc(address asset, uint256 usdcOut) external view returns (bytes32 strategyHash, uint256 assetIn);
+  function sellForUsdc(address asset, uint256 usdcOut, uint256 maxAssetIn, address to)
     external
     returns (uint256 assetIn, bytes32 strategyHash);
-  function liquidate(address asset, uint256 amount, uint256 debtUsdg, uint16 bonusBps, address proceedsTo, address bonusTo)
+  function liquidate(address asset, uint256 amount, uint256 debtUsdc, uint16 bonusBps, address proceedsTo, address bonusTo)
     external
-    returns (uint256 proceeds, uint256 sold, uint256 bonus, uint256 excessUsdg);
-  function sellExactAsset(address asset, uint256 assetIn, uint256 minUsdgOut, address to)
+    returns (uint256 proceeds, uint256 sold, uint256 bonus, uint256 excessUsdc);
+  function sellExactAsset(address asset, uint256 assetIn, uint256 minUsdcOut, address to)
     external
-    returns (uint256 usdgOut, bytes32 strategyHash);
+    returns (uint256 usdcOut, bytes32 strategyHash);
 }
 
 /// @notice NorenLiquidity's maker-side API (used by NorenVault to run a vault-backed strategy).

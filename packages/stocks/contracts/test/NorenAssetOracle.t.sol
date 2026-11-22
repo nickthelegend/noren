@@ -22,8 +22,8 @@ contract NorenAssetOracleTest is RobinhoodBase {
     }
   }
 
-  function test_usdgPriceWithinPegBand() public view {
-    uint256 p = oracle.usdgPrice();
+  function test_usdcPriceWithinPegBand() public view {
+    uint256 p = oracle.usdcPrice();
     assertGt(p, 0.98e8);
     assertLt(p, 1.02e8);
   }
@@ -108,13 +108,13 @@ contract NorenAssetOracleTest is RobinhoodBase {
     assertEq(oracle.riskValueUsd8(RH.WETH, 1e18), oracle.valueUsd8(RH.WETH, 1e18), 'no haircut for 24/7 assets');
   }
 
-  function test_usdgDepegGuard() public {
+  function test_usdcDepegGuard() public {
     vm.prank(owner);
-    oracle.setRiskParams(0, 500); // zero tolerance: the live 0.9999x USDG price is outside the band
-    uint256 live = oracle.price(RH.USDG).usd8;
+    oracle.setRiskParams(0, 500); // zero tolerance: the live 0.9999x USDC price is outside the band
+    uint256 live = oracle.price(RH.USDC).usd8;
     if (live != 1e8) {
-      vm.expectRevert(abi.encodeWithSelector(NorenAssetOracle.UsdgDepeg.selector, live));
-      oracle.usdgPrice();
+      vm.expectRevert(abi.encodeWithSelector(NorenAssetOracle.UsdcDepeg.selector, live));
+      oracle.usdcPrice();
     }
   }
 
@@ -144,10 +144,10 @@ contract NorenAssetOracleTest is RobinhoodBase {
     vm.expectRevert(NorenAssetOracle.SequencerDown.selector);
     oracle.price(RH.NVDA);
     vm.expectRevert(NorenAssetOracle.SequencerDown.selector);
-    oracle.usdgPrice();
+    oracle.usdcPrice();
     vm.prank(owner);
     oracle.setSequencerUptimeFeed(address(0), 0);
-    assertGt(oracle.price(RH.USDG).usd8, 0, 'unset = not checked');
+    assertGt(oracle.price(RH.USDC).usd8, 0, 'unset = not checked');
   }
 
   function test_badConfigRejected() public {
@@ -155,7 +155,7 @@ contract NorenAssetOracleTest is RobinhoodBase {
     vm.expectRevert(NorenAssetOracle.BadConfig.selector);
     oracle.setAsset(RH.TSLA, RH.FEED_TSLA, 2 days, 1 days, true, true); // closed < open
     vm.expectRevert(); // not a feed
-    oracle.setAsset(RH.TSLA, RH.USDG, 1 days, 1 days, true, true);
+    oracle.setAsset(RH.TSLA, RH.USDC, 1 days, 1 days, true, true);
     vm.stopPrank();
     vm.expectRevert();
     oracle.setAsset(RH.TSLA, RH.FEED_TSLA, 1 days, 3 days, true, true); // not owner

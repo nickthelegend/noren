@@ -1,4 +1,4 @@
-// Noren app: deposit and earn (per-asset vaults backing 1inch Aqua maker strategies), borrow USDG
+// Noren app: deposit and earn (per-asset vaults backing 1inch Aqua maker strategies), borrow USDC
 // against deposit shares at a Chainlink-priced LTV, reputation milestones, World ID and credit limits.
 // Every number comes from the contracts; APY is computed from realised fees and labelled as such.
 import {
@@ -255,9 +255,9 @@ export function createNorenEarn({
 
   /**
    * Withdraw from a deposit vault. Pass `amount` (raw asset units) or `shares` (all when neither).
-   * When the vault holds less of the asset than requested (it sold some to buyers and holds USDG
+   * When the vault holds less of the asset than requested (it sold some to buyers and holds USDC
    * until it buys back), this throws "Liquidity in use" with the amounts, unless `inKind` is set:
-   * then the shares redeem for their pro-rata asset and USDG. `asEth` unwraps nETH to native ETH.
+   * then the shares redeem for their pro-rata asset and USDC. `asEth` unwraps nETH to native ETH.
    */
   const withdraw = async ({ asset, amount, shares, inKind = false, asEth = false }: { asset: Address; amount?: bigint; shares?: bigint; inKind?: boolean; asEth?: boolean }) => {
     const vault = vaultFor(asset)
@@ -269,12 +269,12 @@ export function createNorenEarn({
     if (inKind) {
       const r = await confirm(await write(vault, norenDepositVaultAbi, 'redeemInKind', [s, me, me]))
       const ev = events(r, norenDepositVaultAbi, 'RedeemedInKind')[0]
-      return { receipt: r, vault, shares: s, assets: ev.assets as bigint, usdg: ev.usdgOut as bigint, inKind: true }
+      return { receipt: r, vault, shares: s, assets: ev.assets as bigint, usdc: ev.usdcOut as bigint, inKind: true }
     }
     const want = amount ?? ((await read(vault, norenDepositVaultAbi, 'previewRedeem', [s])) as bigint)
-    const [held, usdgHeld] = (await Promise.all([read(asset === NATIVE_ETH ? WETH : asset, erc20PermitAbi, 'balanceOf', [vault]), read(addresses.usdg, erc20PermitAbi, 'balanceOf', [vault])])) as [bigint, bigint]
+    const [held, usdcHeld] = (await Promise.all([read(asset === NATIVE_ETH ? WETH : asset, erc20PermitAbi, 'balanceOf', [vault]), read(addresses.usdc, erc20PermitAbi, 'balanceOf', [vault])])) as [bigint, bigint]
     if (want > held) {
-      throw new Error(`Liquidity in use: ${want} requested, ${held} of the asset available now; the vault holds ${usdgHeld} USDG (6 dp) from sales until it buys back. Withdraw up to ${held}, or withdraw in kind (asset + USDG).`)
+      throw new Error(`Liquidity in use: ${want} requested, ${held} of the asset available now; the vault holds ${usdcHeld} USDC (6 dp) from sales until it buys back. Withdraw up to ${held}, or withdraw in kind (asset + USDC).`)
     }
     let hash: Hex
     if (asEth) hash = await write(vault, norenDepositVaultAbi, 'redeemETH', [s, me, me])
@@ -282,7 +282,7 @@ export function createNorenEarn({
     else hash = await write(vault, norenDepositVaultAbi, 'redeem', [s, me, me])
     const r = await confirm(hash)
     const ev = events(r, norenDepositVaultAbi, 'Withdraw')[0]
-    return { receipt: r, vault, shares: ev.shares as bigint, assets: ev.assets as bigint, usdg: 0n, inKind: false }
+    return { receipt: r, vault, shares: ev.shares as bigint, assets: ev.assets as bigint, usdc: 0n, inKind: false }
   }
 
   /**
@@ -293,25 +293,25 @@ export function createNorenEarn({
     const vault = vaultFor(asset)
     const st = (await read(vault, norenDepositVaultAbi, 'stats')) as {
       assetBalance: bigint
-      usdgBalance: bigint
+      usdcBalance: bigint
       totalAssets: bigint
       totalSupply: bigint
       assetsPerShare: bigint
       navUsd8: bigint
-      feesUsdg: bigint
+      feesUsdc: bigint
       fills: bigint
-      volumeUsdg: bigint
+      volumeUsdc: bigint
       firstDepositAt: bigint
       strategyHash: Hex
       priced: boolean
     }
     const now = (await pc.getBlock()).timestamp as bigint
     const window = st.firstDepositAt === 0n ? 0n : now - st.firstDepositAt
-    let usdgPx = 0n
+    let usdcPx = 0n
     try {
-      usdgPx = (await read(addresses.oracle, norenAssetOracleAbi, 'usdgPrice')) as bigint
+      usdcPx = (await read(addresses.oracle, norenAssetOracleAbi, 'usdcPrice')) as bigint
     } catch {}
-    const feesUsd8 = usdgPx === 0n ? 0n : (st.feesUsdg * usdgPx) / 1_000_000n
+    const feesUsd8 = usdcPx === 0n ? 0n : (st.feesUsdc * usdcPx) / 1_000_000n
     // APY in bps = fees / NAV x (year / window). Simple (not compounded).
     const apyBps = st.priced && st.navUsd8 > 0n && window > 0n ? (feesUsd8 * BPS * YEAR) / (st.navUsd8 * window) : null
     const hours = Number(window) / 3600
@@ -326,7 +326,7 @@ export function createNorenEarn({
           ? st.priced
             ? 'No realised fees or deposits yet'
             : 'A price feed is stale: NAV is unavailable (in-kind withdrawals still work)'
-          : `Realised: ${Number(st.feesUsdg) / 1e6} USDG of maker fees from ${st.fills} fills over ${hours.toFixed(1)} h, annualised (simple). Not a forecast.`,
+          : `Realised: ${Number(st.feesUsdc) / 1e6} USDC of maker fees from ${st.fills} fills over ${hours.toFixed(1)} h, annualised (simple). Not a forecast.`,
     }
   }
 
@@ -365,24 +365,24 @@ export function createNorenEarn({
     return { receipt: r, vault, shares: s }
   }
 
-  /** Borrow USDG from the lender pool (optionally locking deposit shares first). */
-  const borrow = async ({ amountUsdg, lockShares }: { amountUsdg: bigint; lockShares?: { asset: Address; shares?: bigint } }) => {
+  /** Borrow USDC from the lender pool (optionally locking deposit shares first). */
+  const borrow = async ({ amountUsdc, lockShares }: { amountUsdc: bigint; lockShares?: { asset: Address; shares?: bigint } }) => {
     if (lockShares) await lock(lockShares)
-    const limit = (await read(borrowAddr(), norenBorrowAbi, 'borrowLimitUsdg', [account()])) as bigint
+    const limit = (await read(borrowAddr(), norenBorrowAbi, 'borrowLimitUsdc', [account()])) as bigint
     const debt = (await read(borrowAddr(), norenBorrowAbi, 'debtOf', [account()])) as bigint
-    if (debt + amountUsdg > limit) throw new Error(`Over the borrow limit: debt would be ${debt + amountUsdg}, limit ${limit} USDG (6 dp)`)
-    const r = await confirm(await write(borrowAddr(), norenBorrowAbi, 'borrow', [amountUsdg, account()]))
+    if (debt + amountUsdc > limit) throw new Error(`Over the borrow limit: debt would be ${debt + amountUsdc}, limit ${limit} USDC (6 dp)`)
+    const r = await confirm(await write(borrowAddr(), norenBorrowAbi, 'borrow', [amountUsdc, account()]))
     return { receipt: r, borrowed: events(r, norenBorrowAbi, 'Borrowed')[0] }
   }
 
-  /** Repay `amountUsdg`, or everything with 'all' (interest accrues per second, so the exact debt is settled in the tx). */
-  const repay = async ({ amountUsdg, onBehalfOf }: { amountUsdg: bigint | 'all'; onBehalfOf?: Address }) => {
+  /** Repay `amountUsdc`, or everything with 'all' (interest accrues per second, so the exact debt is settled in the tx). */
+  const repay = async ({ amountUsdc, onBehalfOf }: { amountUsdc: bigint | 'all'; onBehalfOf?: Address }) => {
     const who = onBehalfOf ?? account()
     const debt = (await read(borrowAddr(), norenBorrowAbi, 'debtOf', [who])) as bigint
     if (debt === 0n) throw new Error('No debt to repay')
-    const pay = amountUsdg === 'all' ? debt + debt / 10_000n + 1n : amountUsdg
-    await approve(addresses.usdg, borrowAddr(), pay)
-    const r = await confirm(await write(borrowAddr(), norenBorrowAbi, 'repay', [who, amountUsdg === 'all' ? MAX : amountUsdg]))
+    const pay = amountUsdc === 'all' ? debt + debt / 10_000n + 1n : amountUsdc
+    await approve(addresses.usdc, borrowAddr(), pay)
+    const r = await confirm(await write(borrowAddr(), norenBorrowAbi, 'repay', [who, amountUsdc === 'all' ? MAX : amountUsdc]))
     return { receipt: r, repaid: events(r, norenBorrowAbi, 'Repaid')[0], loanClosed: events(r, norenBorrowAbi, 'LoanRepaid')[0] }
   }
 
@@ -393,7 +393,7 @@ export function createNorenEarn({
       read(b, norenBorrowAbi, 'debtOf', [who]),
       read(b, norenBorrowAbi, 'collateralValueUsd8', [who, false]),
       read(b, norenBorrowAbi, 'collateralValueUsd8', [who, true]),
-      read(b, norenBorrowAbi, 'borrowLimitUsdg', [who]),
+      read(b, norenBorrowAbi, 'borrowLimitUsdc', [who]),
       read(b, norenBorrowAbi, 'ltvOf', [who]),
       read(b, norenBorrowAbi, 'healthFactor', [who]),
       read(b, norenBorrowAbi, 'liquidationLtvBps'),
@@ -403,11 +403,11 @@ export function createNorenEarn({
       (addresses.depositVaults ?? []).map(async ({ asset, vault }) => ({ asset, vault, shares: (await read(b, norenBorrowAbi, 'lockedShares', [who, vault])) as bigint })),
     )
     return {
-      debtUsdg: debt,
+      debtUsdc: debt,
       collateralUsd8: valueUsd8,
       collateralRiskUsd8: riskUsd8,
-      borrowLimitUsdg: limit,
-      availableUsdg: limit > debt ? limit - debt : 0n,
+      borrowLimitUsdc: limit,
+      availableUsdc: limit > debt ? limit - debt : 0n,
       ltvBps,
       liquidationLtvBps: liqLtv,
       borrowRateBps: rate,
@@ -446,10 +446,10 @@ export function createNorenEarn({
 
   /** Buy an asset from Noren makers (deposit vaults and independent makers) at Chainlink + ask. */
   const buyAsset = async ({ asset, amountOut, slippageBps = 50 }: { asset: Address; amountOut: bigint; slippageBps?: number }) => {
-    const [, usdgIn] = (await read(liqAddr(), norenLiquidityAbi, 'bestAskForAsset', [asset, amountOut])) as [Hex, bigint]
-    if (usdgIn === 0n) throw new Error('No maker can sell that amount right now')
-    const max = (usdgIn * (BPS + BigInt(slippageBps))) / BPS
-    await approve(addresses.usdg, liqAddr(), max)
+    const [, usdcIn] = (await read(liqAddr(), norenLiquidityAbi, 'bestAskForAsset', [asset, amountOut])) as [Hex, bigint]
+    if (usdcIn === 0n) throw new Error('No maker can sell that amount right now')
+    const max = (usdcIn * (BPS + BigInt(slippageBps))) / BPS
+    await approve(addresses.usdc, liqAddr(), max)
     const r = await confirm(await write(liqAddr(), norenLiquidityAbi, 'buyFromMakers', [asset, amountOut, max, account()]))
     return { receipt: r, sale: events(r, norenLiquidityAbi, 'MakerSale')[0] }
   }
@@ -458,8 +458,8 @@ export function createNorenEarn({
 
   /**
    * What the realised Aqua maker fees on `who`'s locked shares would repay now (NorenBorrow.yieldOf /
-   * previewYieldRepay). Yield only exists after real fills; with none, `yieldUsdg` is 0 and the
-   * message says so. `path` per vault: 'usdg' when the vault already holds the fees in USDG,
+   * previewYieldRepay). Yield only exists after real fills; with none, `yieldUsdc` is 0 and the
+   * message says so. `path` per vault: 'usdc' when the vault already holds the fees in USDC,
    * 'sell' when the asset part would be sold to the best Aqua maker (up to 3% under Chainlink).
    */
   const previewYieldRepay = async (who: Address) => {
@@ -471,68 +471,68 @@ export function createNorenEarn({
           const [[y, f], locked, held] = (await Promise.all([
             read(b, norenBorrowAbi, 'yieldOf', [who, vault]),
             read(b, norenBorrowAbi, 'lockedShares', [who, vault]),
-            read(addresses.usdg, erc20PermitAbi, 'balanceOf', [vault]),
+            read(addresses.usdc, erc20PermitAbi, 'balanceOf', [vault]),
           ])) as [[bigint, bigint], bigint, bigint]
-          return { asset, vault, lockedShares: locked, yieldUsdg: y, fills: Number(f), path: (held >= y ? 'usdg' : 'sell') as 'usdg' | 'sell' }
+          return { asset, vault, lockedShares: locked, yieldUsdc: y, fills: Number(f), path: (held >= y ? 'usdc' : 'sell') as 'usdc' | 'sell' }
         }),
       ),
-    ])) as [[bigint, bigint, bigint], { asset: Address; vault: Address; lockedShares: bigint; yieldUsdg: bigint; fills: number; path: 'usdg' | 'sell' }[]]
+    ])) as [[bigint, bigint, bigint], { asset: Address; vault: Address; lockedShares: bigint; yieldUsdc: bigint; fills: number; path: 'usdc' | 'sell' }[]]
     const usd = (v: bigint) => (Number(v) / 1e6).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })
     const message =
       debt === 0n
         ? 'No loan to pay down'
         : capped === 0n
           ? 'No fills yet, so nothing earned yet'
-          : `${usd(capped)} USDG of trading fees from ${fills} Aqua fill${fills === 1n ? '' : 's'} can pay your loan down to ${usd(debt - capped)} USDG`
-    return { yieldUsdg: capped, fills: Number(fills), debtUsdg: debt, debtAfterUsdg: debt - capped, vaults: perVault.filter((v) => v.lockedShares > 0n), message }
+          : `${usd(capped)} USDC of trading fees from ${fills} Aqua fill${fills === 1n ? '' : 's'} can pay your loan down to ${usd(debt - capped)} USDC`
+    return { yieldUsdc: capped, fills: Number(fills), debtUsdc: debt, debtAfterUsdc: debt - capped, vaults: perVault.filter((v) => v.lockedShares > 0n), message }
   }
 
   /**
    * Harvest the realised fees of `who`'s locked shares (default: the wallet's own) into its loan.
-   * Anyone may send it; the USDG only goes to the lender pool against that loan. Throws a readable
+   * Anyone may send it; the USDC only goes to the lender pool against that loan. Throws a readable
    * error when there is no loan or nothing earned yet (no fills since the last harvest).
    */
   const harvestToRepay = async (who?: Address) => {
     const target = who ?? account()
     const p = await previewYieldRepay(target)
-    if (p.debtUsdg === 0n) throw new Error('No loan to pay down')
-    if (p.yieldUsdg === 0n) throw new Error('No fills yet, so nothing earned yet: harvest after a trade fills against your vault')
+    if (p.debtUsdc === 0n) throw new Error('No loan to pay down')
+    if (p.yieldUsdc === 0n) throw new Error('No fills yet, so nothing earned yet: harvest after a trade fills against your vault')
     const r = await confirm(await write(borrowAddr(), norenBorrowAbi, 'harvestToRepay', [target]))
-    const ev = events(r, norenBorrowAbi, 'YieldRepaid') as { vault: Address; usdg: bigint; debtAfter: bigint; shares: bigint; fills: bigint }[]
-    const repaidUsdg = ev.reduce((a, e) => a + e.usdg, 0n)
+    const ev = events(r, norenBorrowAbi, 'YieldRepaid') as { vault: Address; usdc: bigint; debtAfter: bigint; shares: bigint; fills: bigint }[]
+    const repaidUsdc = ev.reduce((a, e) => a + e.usdc, 0n)
     return {
       receipt: r,
       hash: r.transactionHash,
-      repaidUsdg,
+      repaidUsdc,
       fills: ev.reduce((a, e) => a + Number(e.fills), 0),
-      debtBeforeUsdg: ev.length ? ev[ev.length - 1].debtAfter + repaidUsdg : p.debtUsdg,
-      debtAfterUsdg: ev.length ? ev[ev.length - 1].debtAfter : p.debtUsdg,
-      perVault: ev.map((e) => ({ vault: e.vault, usdg: e.usdg, shares: e.shares, fills: Number(e.fills), debtAfter: e.debtAfter })),
+      debtBeforeUsdc: ev.length ? ev[ev.length - 1].debtAfter + repaidUsdc : p.debtUsdc,
+      debtAfterUsdc: ev.length ? ev[ev.length - 1].debtAfter : p.debtUsdc,
+      perVault: ev.map((e) => ({ vault: e.vault, usdc: e.usdc, shares: e.shares, fills: Number(e.fills), debtAfter: e.debtAfter })),
     }
   }
 
   /**
    * Cumulative debt paid by the collateral's trading fees, from NorenBorrow's YieldRepaid events (and
-   * the on-chain running total `yieldRepaidUsdg`, which the events must match). `fromBlock` bounds the
+   * the on-chain running total `yieldRepaidUsdc`, which the events must match). `fromBlock` bounds the
    * log scan (the deployment block on a fork).
    */
   const loanPaidByYield = async (who: Address, opts: { fromBlock?: bigint } = {}) => {
     const b = borrowAddr()
     const [logs, total, debt] = (await Promise.all([
       pc.getContractEvents({ address: b, abi: norenBorrowAbi, eventName: 'YieldRepaid', args: { account: who }, fromBlock: opts.fromBlock ?? 'earliest', toBlock: 'latest' }),
-      read(b, norenBorrowAbi, 'yieldRepaidUsdg', [who]),
+      read(b, norenBorrowAbi, 'yieldRepaidUsdc', [who]),
       read(b, norenBorrowAbi, 'debtOf', [who]),
-    ])) as [{ args: { vault: Address; keeper: Address; usdg: bigint; debtAfter: bigint; shares: bigint; fills: bigint }; transactionHash: Hex; blockNumber: bigint }[], bigint, bigint]
-    const fromEventsUsdg = logs.reduce((a, l) => a + l.args.usdg, 0n)
+    ])) as [{ args: { vault: Address; keeper: Address; usdc: bigint; debtAfter: bigint; shares: bigint; fills: bigint }; transactionHash: Hex; blockNumber: bigint }[], bigint, bigint]
+    const fromEventsUsdc = logs.reduce((a, l) => a + l.args.usdc, 0n)
     return {
-      totalUsdg: total,
-      fromEventsUsdg,
+      totalUsdc: total,
+      fromEventsUsdc,
       fills: logs.reduce((a, l) => a + Number(l.args.fills), 0),
       harvests: new Set(logs.map((l) => l.transactionHash)).size,
-      debtNowUsdg: debt,
+      debtNowUsdc: debt,
       /** Debt now plus what the fees already repaid (interest on that part not included). */
-      debtWithoutEarningsUsdg: debt + total,
-      history: logs.map((l) => ({ hash: l.transactionHash, blockNumber: l.blockNumber, vault: l.args.vault, keeper: l.args.keeper, usdg: l.args.usdg, debtAfter: l.args.debtAfter, shares: l.args.shares, fills: Number(l.args.fills) })),
+      debtWithoutEarningsUsdc: debt + total,
+      history: logs.map((l) => ({ hash: l.transactionHash, blockNumber: l.blockNumber, vault: l.args.vault, keeper: l.args.keeper, usdc: l.args.usdc, debtAfter: l.args.debtAfter, shares: l.args.shares, fills: Number(l.args.fills) })),
     }
   }
 
@@ -572,7 +572,7 @@ export function createNorenEarn({
   }
 
   /**
-   * Credit limit: deposits x tier LTV (USDG from the lender pool) + the World ID starter line (USDC on
+   * Credit limit: deposits x tier LTV (USDC from the lender pool) + the World ID starter line (USDC on
    * Arc, opened by the World ID server through the CRE bridge), plus the Pay-in-3 terms on NorenCredit
    * and the multiplier the underwriter applies to them at the next attestation.
    */
@@ -585,11 +585,11 @@ export function createNorenEarn({
     ])) as [[bigint, bigint, bigint], number, number, [number, bigint, number, bigint]]
     return {
       totalUsd6: total,
-      securedUsdg: secured,
+      securedUsdc: secured,
       starterUsdc6: starter,
       ltvBps,
       limitMultiplierBps: mult,
-      payIn3: { tier: terms[0], limitUsdg: terms[1], collateralRatioBps: terms[2], availableUsdg: terms[3] },
+      payIn3: { tier: terms[0], limitUsdc: terms[1], collateralRatioBps: terms[2], availableUsdc: terms[3] },
     }
   }
 

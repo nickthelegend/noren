@@ -23,9 +23,9 @@ import {IAqua, ISwapVMRouter} from './interfaces/IAquaSwapVM.sol';
 ///
 /// - `openAuction(planId)`: anyone, once the plan's health is below 1 (collateral below
 ///   liquidationThresholdBps of the debt) or two installments are missed (NorenCredit rules).
-/// - `fill(planId, maxRepayUsdg)`: anyone (the keeper). Sells only enough collateral to the best
+/// - `fill(planId, maxRepayUsdc)`: anyone (the keeper). Sells only enough collateral to the best
 ///   maker to bring the plan's health back to `targetHealthBps` (and to pay every missed
-///   installment), never the whole position. The USDG goes straight to the lender pool. Repeated
+///   installment), never the whole position. The USDC goes straight to the lender pool. Repeated
 ///   fills are allowed while the plan is still liquidatable; the auction closes when it is not.
 ///   If the collateral cannot restore the target, it is all sold and any shortfall is bad debt.
 /// - The remaining collateral stays locked in the borrower's plan.
@@ -68,8 +68,8 @@ contract NorenDutchAuction is Ownable2Step, ReentrancyGuard {
     uint64 salt;
     uint32 fills;
     uint256 assetBought;
-    uint256 usdgPaid;
-    uint256 discountUsdg; // Chainlink value of the collateral bought minus the USDG paid
+    uint256 usdcPaid;
+    uint256 discountUsdc; // Chainlink value of the collateral bought minus the USDC paid
     bytes data;
   }
 
@@ -88,7 +88,7 @@ contract NorenDutchAuction is Ownable2Step, ReentrancyGuard {
     uint32 fills;
     address collateral;
     uint256 collateralAmount;
-    uint256 outstandingUsdg;
+    uint256 outstandingUsdc;
     uint256 priceUsd8;
     string error; // why health/price could not be read (e.g. stale feed); empty otherwise
   }
@@ -96,24 +96,24 @@ contract NorenDutchAuction is Ownable2Step, ReentrancyGuard {
   struct Fill {
     bytes32 strategyHash;
     bool sellAll; // the health target is out of reach: all collateral is sold (exact-in)
-    uint256 usdgOut; // USDG the maker pays
-    uint256 repayUsdg; // part of usdgOut applied to the debt (to the lender pool)
-    uint256 excessUsdg; // usdgOut above the debt (sell-all path only), back to the borrower
+    uint256 usdcOut; // USDC the maker pays
+    uint256 repayUsdc; // part of usdcOut applied to the debt (to the lender pool)
+    uint256 excessUsdc; // usdcOut above the debt (sell-all path only), back to the borrower
     uint256 collateralSold; // to the maker
     uint256 keeperBonus; // to the keeper, collateral: collateralSold x keeper's share of the discount
     uint256 discountWad;
     bool closesPlan; // nothing left outstanding, or no collateral left
-    uint256 badDebtUsdg;
+    uint256 badDebtUsdc;
     uint256 healthAfterWad;
     uint256 collateralLeft;
-    uint256 outstandingAfterUsdg;
+    uint256 outstandingAfterUsdc;
   }
 
   NorenCredit public immutable credit;
   IAqua public immutable aqua;
   ISwapVMRouter public immutable router;
   NorenAssetOracle public immutable oracle;
-  IERC20 public immutable usdg;
+  IERC20 public immutable usdc;
   address public immutable vault;
   uint8 public immutable decayOpcode;
   uint8 public immutable pegOpcode;
@@ -141,7 +141,7 @@ contract NorenDutchAuction is Ownable2Step, ReentrancyGuard {
     uint256 discountWad,
     uint256 collateralSold,
     uint256 keeperBonus,
-    uint256 repaidUsdg,
+    uint256 repaidUsdc,
     uint256 healthAfterWad
   );
   event AuctionClosed(uint256 indexed planId, uint32 round, bool planClosed);
@@ -190,7 +190,7 @@ contract NorenDutchAuction is Ownable2Step, ReentrancyGuard {
     router = router_;
     aqua = IAqua(router_.AQUA());
     oracle = credit_.oracle();
-    usdg = credit_.usdg();
+    usdc = credit_.usdc();
     vault = address(credit_.vault());
     decayOpcode = router_.NOREN_DUTCH_DECAY_OPCODE();
     pegOpcode = router_.NOREN_ORACLE_PEG_OPCODE();
@@ -204,19 +204,19 @@ contract NorenDutchAuction is Ownable2Step, ReentrancyGuard {
   // ================================================================ makers
 
   /// @notice The canonical Dutch-auction Aqua order for `maker` buying `asset`, and its strategy
-  /// hash. Ship it with aqua.ship(router, abi.encode(order), [USDG, asset], [usdgAmount, 0]).
+  /// hash. Ship it with aqua.ship(router, abi.encode(order), [USDC, asset], [usdcAmount, 0]).
   function buildOrder(address maker, address asset, uint64 salt) public view returns (ISwapVMRouter.Order memory o, bytes32 h) {
-    address usdg_ = address(usdg);
+    address usdc_ = address(usdc);
     (address feed, uint32 ageOpen, uint32 ageClosed, bool marketHours, bool ui, bool enabled) = oracle.assetConfig(asset);
-    if (!enabled || asset == usdg_) revert AssetNotSupported(asset);
-    (address usdgFeed, uint32 usdgAge,,,,) = oracle.assetConfig(usdg_);
+    if (!enabled || asset == usdc_) revert AssetNotSupported(asset);
+    (address usdcFeed, uint32 usdcAge,,,,) = oracle.assetConfig(usdc_);
     bytes memory decay = abi.encodePacked(address(this), startDiscountBps, capDiscountBps, duration, keeperShareBps);
     // Zero spread, buy-only, no weekend extra: the auction discount is the maker's only discount.
     bytes memory peg = abi.encodePacked(
-      abi.encodePacked(asset, usdg_, feed, usdgFeed),
-      abi.encodePacked(ageOpen, ageClosed, usdgAge),
+      abi.encodePacked(asset, usdc_, feed, usdcFeed),
+      abi.encodePacked(ageOpen, ageClosed, usdcAge),
       abi.encodePacked(
-        uint16(0), ONE_SIDED, uint16(0), oracle.usdgDepegBps(), uint8((ui ? FLAG_UI_MULTIPLIER : 0) | (marketHours ? FLAG_MARKET_HOURS : 0))
+        uint16(0), ONE_SIDED, uint16(0), oracle.usdcDepegBps(), uint8((ui ? FLAG_UI_MULTIPLIER : 0) | (marketHours ? FLAG_MARKET_HOURS : 0))
       ),
       abi.encodePacked(uint64(0), uint64(0))
     );
@@ -304,8 +304,8 @@ contract NorenDutchAuction is Ownable2Step, ReentrancyGuard {
     emit AuctionClosed(planId, a.round, p.status != NorenCredit.PlanStatus.Active);
   }
 
-  /// @notice What `fill(planId, maxRepayUsdg)` would do now (reverts with the same errors).
-  function previewFill(uint256 planId, uint256 maxRepayUsdg) public view returns (Fill memory f) {
+  /// @notice What `fill(planId, maxRepayUsdc)` would do now (reverts with the same errors).
+  function previewFill(uint256 planId, uint256 maxRepayUsdc) public view returns (Fill memory f) {
     if (_auctions[planId].startedAt == 0) revert AuctionNotOpen(planId);
     NorenCredit.Plan memory p = credit.plan(planId);
     if (p.status != NorenCredit.PlanStatus.Active) revert PlanNotActive(planId);
@@ -321,24 +321,24 @@ contract NorenDutchAuction is Ownable2Step, ReentrancyGuard {
 
     // Repayment R that restores health to the target after removing R x c of collateral value,
     // c = (1 + dk) / (1 - dm):  R = (target x threshold x debt - value) / (target x threshold - c).
-    uint256 r = _healthRepayUsdg(outstanding, valueUsd8, dk, dm);
+    uint256 r = _healthRepayUsdc(outstanding, valueUsd8, dk, dm);
     if (overdue) {
       uint8 missed = credit.missedInstallments(planId);
       uint256 due = credit.cumulativeDue(planId, p.paid + missed);
       if (due > p.repaid && due - p.repaid > r) r = due - p.repaid;
     }
     if (r > outstanding) r = outstanding;
-    if (r > maxRepayUsdg) r = maxRepayUsdg;
+    if (r > maxRepayUsdc) r = maxRepayUsdc;
     if (r == 0) revert NothingToFill(planId);
 
-    (f.strategyHash, f.collateralSold) = _bestQuoteForUsdg(planId, p.collateral, r);
+    (f.strategyHash, f.collateralSold) = _bestQuoteForUsdc(planId, p.collateral, r);
     if (f.strategyHash != bytes32(0)) {
       // The keeper's bonus is its share of the discount on the collateral sold (rounded down), so the
       // borrower's whole cost is discount x value sold.
       f.keeperBonus = f.collateralSold.mulDiv(dk, WAD);
       if (f.collateralSold + f.keeperBonus <= p.collateralAmount) {
-        f.usdgOut = r;
-        f.repayUsdg = r;
+        f.usdcOut = r;
+        f.repayUsdc = r;
       } else {
         f.strategyHash = bytes32(0);
       }
@@ -348,17 +348,17 @@ contract NorenDutchAuction is Ownable2Step, ReentrancyGuard {
       f.sellAll = true;
       f.keeperBonus = p.collateralAmount.mulDiv(dk, WAD + dk);
       f.collateralSold = p.collateralAmount - f.keeperBonus;
-      (f.strategyHash, f.usdgOut) = _bestQuoteForAsset(planId, p.collateral, f.collateralSold);
+      (f.strategyHash, f.usdcOut) = _bestQuoteForAsset(planId, p.collateral, f.collateralSold);
       if (f.strategyHash == bytes32(0)) revert NoMakerLiquidity(p.collateral, f.collateralSold);
-      f.repayUsdg = Math.min(f.usdgOut, outstanding);
-      f.excessUsdg = f.usdgOut - f.repayUsdg;
-      f.badDebtUsdg = outstanding - f.repayUsdg;
+      f.repayUsdc = Math.min(f.usdcOut, outstanding);
+      f.excessUsdc = f.usdcOut - f.repayUsdc;
+      f.badDebtUsdc = outstanding - f.repayUsdc;
     }
     f.collateralLeft = p.collateralAmount - f.collateralSold - f.keeperBonus;
-    f.outstandingAfterUsdg = outstanding - f.repayUsdg - f.badDebtUsdg;
-    f.closesPlan = f.outstandingAfterUsdg == 0 || f.collateralLeft == 0;
-    if (f.outstandingAfterUsdg != 0 && f.collateralLeft != 0) {
-      uint256 debtUsd8 = oracle.usdgToUsd8(f.outstandingAfterUsdg, Math.Rounding.Ceil);
+    f.outstandingAfterUsdc = outstanding - f.repayUsdc - f.badDebtUsdc;
+    f.closesPlan = f.outstandingAfterUsdc == 0 || f.collateralLeft == 0;
+    if (f.outstandingAfterUsdc != 0 && f.collateralLeft != 0) {
+      uint256 debtUsd8 = oracle.usdcToUsd8(f.outstandingAfterUsdc, Math.Rounding.Ceil);
       f.healthAfterWad = oracle.valueUsd8(p.collateral, f.collateralLeft).mulDiv(BPS * WAD, debtUsd8 * _thresholdBps());
     } else {
       f.healthAfterWad = type(uint256).max;
@@ -366,9 +366,9 @@ contract NorenDutchAuction is Ownable2Step, ReentrancyGuard {
   }
 
   /// @notice Fill the open auction for `planId` (anyone; the caller is the keeper and receives the
-  /// bonus in collateral). `maxRepayUsdg` caps this fill's repayment (type(uint256).max = as needed).
-  function fill(uint256 planId, uint256 maxRepayUsdg) external nonReentrant returns (Fill memory f) {
-    f = previewFill(planId, maxRepayUsdg);
+  /// bonus in collateral). `maxRepayUsdc` caps this fill's repayment (type(uint256).max = as needed).
+  function fill(uint256 planId, uint256 maxRepayUsdc) external nonReentrant returns (Fill memory f) {
+    f = previewFill(planId, maxRepayUsdc);
     Auction storage a = _auctions[planId];
     NorenCredit.Plan memory p = credit.plan(planId);
     bool first = !a.defaultRecorded;
@@ -376,16 +376,16 @@ contract NorenDutchAuction is Ownable2Step, ReentrancyGuard {
     a.fills += 1;
 
     // Collateral comes out of the plan and the repayment is booked in the same transaction as the sale.
-    credit.auctionSeize(planId, f.collateralSold + f.keeperBonus, f.repayUsdg, first);
-    _repaidMark[planId] = p.repaid + f.repayUsdg;
+    credit.auctionSeize(planId, f.collateralSold + f.keeperBonus, f.repayUsdc, first);
+    _repaidMark[planId] = p.repaid + f.repayUsdc;
     _sell(f, p.collateral, f.sellAll ? address(this) : vault, bytes32(planId));
     if (f.sellAll) {
-      usdg.safeTransfer(vault, f.repayUsdg);
-      if (f.excessUsdg != 0) usdg.safeTransfer(p.borrower, f.excessUsdg);
+      usdc.safeTransfer(vault, f.repayUsdc);
+      if (f.excessUsdc != 0) usdc.safeTransfer(p.borrower, f.excessUsdc);
     }
     if (f.keeperBonus != 0) IERC20(p.collateral).safeTransfer(msg.sender, f.keeperBonus);
 
-    emit AuctionFilled(planId, msg.sender, f.strategyHash, a.round, f.discountWad, f.collateralSold, f.keeperBonus, f.repayUsdg, f.healthAfterWad);
+    emit AuctionFilled(planId, msg.sender, f.strategyHash, a.round, f.discountWad, f.collateralSold, f.keeperBonus, f.repayUsdc, f.healthAfterWad);
     bool stillLiquidatable;
     if (!f.closesPlan) {
       (bool overdue, bool under) = credit.planLiquidatable(planId);
@@ -433,7 +433,7 @@ contract NorenDutchAuction is Ownable2Step, ReentrancyGuard {
     s.fills = a.fills;
     s.collateral = p.collateral;
     s.collateralAmount = p.collateralAmount;
-    s.outstandingUsdg = p.status == NorenCredit.PlanStatus.Active ? p.principal - p.repaid : 0;
+    s.outstandingUsdc = p.status == NorenCredit.PlanStatus.Active ? p.principal - p.repaid : 0;
     if (p.status != NorenCredit.PlanStatus.Active) return s;
     try this.healthOf(planId) returns (uint256 h) {
       s.healthWad = h;
@@ -471,23 +471,23 @@ contract NorenDutchAuction is Ownable2Step, ReentrancyGuard {
   function _health(NorenCredit.Plan memory p) internal view returns (uint256) {
     uint256 outstanding = p.principal - p.repaid;
     if (p.status != NorenCredit.PlanStatus.Active || outstanding == 0) return type(uint256).max;
-    uint256 debtUsd8 = oracle.usdgToUsd8(outstanding, Math.Rounding.Ceil);
+    uint256 debtUsd8 = oracle.usdcToUsd8(outstanding, Math.Rounding.Ceil);
     return oracle.valueUsd8(p.collateral, p.collateralAmount).mulDiv(BPS * WAD, debtUsd8 * _thresholdBps());
   }
 
-  /// @dev USDG to repay so that health = target after the sale (0 if already at or above it), rounded up.
-  function _healthRepayUsdg(uint256 outstanding, uint256 valueUsd8, uint256 dk, uint256 dm) internal view returns (uint256) {
+  /// @dev USDC to repay so that health = target after the sale (0 if already at or above it), rounded up.
+  function _healthRepayUsdc(uint256 outstanding, uint256 valueUsd8, uint256 dk, uint256 dm) internal view returns (uint256) {
     uint256 k = uint256(targetHealthBps) * _thresholdBps() * 1e10; // target x threshold, WAD
     uint256 c = (WAD + dk).mulDiv(WAD, WAD - dm, Math.Rounding.Ceil);
     // +2: valueUsd8 floors to 1e-8 USD, so the remaining collateral can read up to that much lower
     // than the analytic value; aiming 2e-8 USD higher keeps health at or just above the target.
-    uint256 needUsd8 = oracle.usdgToUsd8(outstanding, Math.Rounding.Ceil).mulDiv(k, WAD, Math.Rounding.Ceil) + 2;
+    uint256 needUsd8 = oracle.usdcToUsd8(outstanding, Math.Rounding.Ceil).mulDiv(k, WAD, Math.Rounding.Ceil) + 2;
     if (needUsd8 <= valueUsd8) return 0;
     uint256 rUsd8 = (needUsd8 - valueUsd8).mulDiv(WAD, k - c, Math.Rounding.Ceil);
-    return oracle.usd8ToUsdg(rUsd8, Math.Rounding.Ceil);
+    return oracle.usd8ToUsdc(rUsd8, Math.Rounding.Ceil);
   }
 
-  /// @dev Exact-out (exactly R USDG) on the normal path; exact-in (all collateral) on the sell-all path.
+  /// @dev Exact-out (exactly R USDC) on the normal path; exact-in (all collateral) on the sell-all path.
   function _sell(Fill memory f, address asset, address to, bytes32 auctionId) internal {
     Strategy storage s = _strategies[f.strategyHash];
     bool exactIn = f.sellAll;
@@ -495,32 +495,32 @@ contract NorenDutchAuction is Ownable2Step, ReentrancyGuard {
     (uint256 ain, uint256 aout,) = router.swap(
       order(f.strategyHash),
       asset,
-      address(usdg),
-      exactIn ? f.collateralSold : f.usdgOut,
-      _takerData(exactIn, exactIn ? f.usdgOut : f.collateralSold, to, auctionId)
+      address(usdc),
+      exactIn ? f.collateralSold : f.usdcOut,
+      _takerData(exactIn, exactIn ? f.usdcOut : f.collateralSold, to, auctionId)
     );
-    if (ain != f.collateralSold || aout != f.usdgOut) revert FillMismatch(ain, aout);
+    if (ain != f.collateralSold || aout != f.usdcOut) revert FillMismatch(ain, aout);
     IERC20(asset).forceApprove(address(router), 0);
     // No fill above the oracle price, none below oracle x (1 - cap).
     uint256 valueUsd8 = oracle.valueUsd8(asset, ain);
-    uint256 paidUsd8 = oracle.usdgToUsd8(aout, Math.Rounding.Floor);
+    uint256 paidUsd8 = oracle.usdcToUsd8(aout, Math.Rounding.Floor);
     if (paidUsd8 > valueUsd8) revert FillAboveOracle(paidUsd8, valueUsd8);
     uint256 floorUsd8 = valueUsd8.mulDiv(BPS - capDiscountBps, BPS);
     if (paidUsd8 < floorUsd8) revert FillBelowCap(paidUsd8, floorUsd8);
     s.fills += 1;
     s.assetBought += ain;
-    s.usdgPaid += aout;
-    s.discountUsdg += oracle.usd8ToUsdg(valueUsd8 - paidUsd8, Math.Rounding.Floor);
+    s.usdcPaid += aout;
+    s.discountUsdc += oracle.usd8ToUsdc(valueUsd8 - paidUsd8, Math.Rounding.Floor);
   }
 
-  /// @dev Lowest collateral-in among registered strategies for exactly `usdgOut`.
-  function _bestQuoteForUsdg(uint256 planId, address asset, uint256 usdgOut) internal view returns (bytes32 best, uint256 assetIn) {
+  /// @dev Lowest collateral-in among registered strategies for exactly `usdcOut`.
+  function _bestQuoteForUsdc(uint256 planId, address asset, uint256 usdcOut) internal view returns (bytes32 best, uint256 assetIn) {
     bytes32[] storage list = _byAsset[asset];
     bytes memory td = _takerData(false, type(uint256).max, address(0), bytes32(planId));
     for (uint256 i; i < list.length; ++i) {
-      if (!_makerCanPay(_strategies[list[i]].maker, usdgOut)) continue;
-      try router.quote(order(list[i]), asset, address(usdg), usdgOut, td) returns (uint256 ain, uint256 aout, bytes32) {
-        if (aout == usdgOut && ain != 0 && (best == bytes32(0) || ain < assetIn)) {
+      if (!_makerCanPay(_strategies[list[i]].maker, usdcOut)) continue;
+      try router.quote(order(list[i]), asset, address(usdc), usdcOut, td) returns (uint256 ain, uint256 aout, bytes32) {
+        if (aout == usdcOut && ain != 0 && (best == bytes32(0) || ain < assetIn)) {
           best = list[i];
           assetIn = ain;
         }
@@ -528,29 +528,29 @@ contract NorenDutchAuction is Ownable2Step, ReentrancyGuard {
     }
   }
 
-  /// @dev Highest USDG-out among registered strategies for exactly `assetIn`.
-  function _bestQuoteForAsset(uint256 planId, address asset, uint256 assetIn) internal view returns (bytes32 best, uint256 usdgOut) {
+  /// @dev Highest USDC-out among registered strategies for exactly `assetIn`.
+  function _bestQuoteForAsset(uint256 planId, address asset, uint256 assetIn) internal view returns (bytes32 best, uint256 usdcOut) {
     bytes32[] storage list = _byAsset[asset];
     bytes memory td = _takerData(true, 0, address(0), bytes32(planId));
     for (uint256 i; i < list.length; ++i) {
-      try router.quote(order(list[i]), asset, address(usdg), assetIn, td) returns (uint256 ain, uint256 aout, bytes32) {
-        if (ain == assetIn && aout > usdgOut && _makerCanPay(_strategies[list[i]].maker, aout)) {
+      try router.quote(order(list[i]), asset, address(usdc), assetIn, td) returns (uint256 ain, uint256 aout, bytes32) {
+        if (ain == assetIn && aout > usdcOut && _makerCanPay(_strategies[list[i]].maker, aout)) {
           best = list[i];
-          usdgOut = aout;
+          usdcOut = aout;
         }
       } catch {}
     }
   }
 
-  /// @dev Aqua balances are virtual: a strategy can be shipped with USDG the maker does not hold or
+  /// @dev Aqua balances are virtual: a strategy can be shipped with USDC the maker does not hold or
   /// has not approved to Aqua. Its quote would win and the fill would revert in Aqua's pull, so a
-  /// strategy is only quoted when the maker's real USDG balance and allowance cover the payment.
-  function _makerCanPay(address maker, uint256 usdgAmount) internal view returns (bool) {
-    return usdg.balanceOf(maker) >= usdgAmount && usdg.allowance(maker, address(aqua)) >= usdgAmount;
+  /// strategy is only quoted when the maker's real USDC balance and allowance cover the payment.
+  function _makerCanPay(address maker, uint256 usdcAmount) internal view returns (bool) {
+    return usdc.balanceOf(maker) >= usdcAmount && usdc.allowance(maker, address(aqua)) >= usdcAmount;
   }
 
   function _shipped(address maker, bytes32 h, address asset) internal view returns (bool) {
-    try aqua.safeBalances(maker, address(router), h, address(usdg), asset) returns (uint256, uint256) {
+    try aqua.safeBalances(maker, address(router), h, address(usdc), asset) returns (uint256, uint256) {
       return true;
     } catch {
       return false;

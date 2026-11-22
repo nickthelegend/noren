@@ -11,49 +11,49 @@ import {RobinhoodMainnet as RH} from '../script/RobinhoodMainnet.sol';
 
 contract NorenGatewayTest is RobinhoodBase {
   bytes32 internal constant INV = keccak256('inv-1');
-  uint128 internal constant AMOUNT = 250e6; // 250 USDG
+  uint128 internal constant AMOUNT = 250e6; // 250 USDC
 
   function setUp() public override {
     super.setUp();
     _invoice(INV, AMOUNT);
   }
 
-  function test_payWithUsdgGoesStraightToMerchant() public {
-    _fund(RH.USDG, customer, AMOUNT);
+  function test_payWithUsdcGoesStraightToMerchant() public {
+    _fund(RH.USDC, customer, AMOUNT);
     vm.startPrank(customer);
-    usdg.approve(address(gateway), AMOUNT);
-    uint256 paid = gateway.pay(INV, merchant, RH.USDG, AMOUNT);
+    usdc.approve(address(gateway), AMOUNT);
+    uint256 paid = gateway.pay(INV, merchant, RH.USDC, AMOUNT);
     vm.stopPrank();
     assertEq(paid, AMOUNT);
-    assertEq(usdg.balanceOf(merchant), AMOUNT);
+    assertEq(usdc.balanceOf(merchant), AMOUNT);
     assertEq(uint8(gateway.invoice(merchant, INV).status), uint8(NorenGateway.Status.Paid));
   }
 
-  function test_payWithUsdgPermit() public {
-    _fund(RH.USDG, customer, AMOUNT);
+  function test_payWithUsdcPermit() public {
+    _fund(RH.USDC, customer, AMOUNT);
     uint256 deadline = block.timestamp + 10 minutes;
-    (uint8 v, bytes32 r, bytes32 s) = _permitSig(customerKey, RH.USDG, address(gateway), AMOUNT, deadline);
+    (uint8 v, bytes32 r, bytes32 s) = _permitSig(customerKey, RH.USDC, address(gateway), AMOUNT, deadline);
     vm.prank(customer);
-    gateway.payWithPermit(INV, merchant, RH.USDG, AMOUNT, deadline, v, r, s);
-    assertEq(usdg.balanceOf(merchant), AMOUNT);
+    gateway.payWithPermit(INV, merchant, RH.USDC, AMOUNT, deadline, v, r, s);
+    assertEq(usdc.balanceOf(merchant), AMOUNT);
   }
 
   function test_payWithStockTokenVaultBuysAtOraclePlusSpread() public {
     _requireMarketOpen();
     (uint256 q, uint256 price8,) = gateway.quote(merchant, INV, RH.NVDA);
     _fund(RH.NVDA, customer, q);
-    uint256 vaultIdle = vault.idleUsdg();
+    uint256 vaultIdle = vault.idleUsdc();
     vm.startPrank(customer);
     nvda.approve(address(gateway), q);
     vm.recordLogs();
     uint256 paid = gateway.pay(INV, merchant, RH.NVDA, q);
     vm.stopPrank();
     assertEq(paid, q);
-    assertEq(usdg.balanceOf(merchant), AMOUNT, 'merchant receives full invoice in USDG');
+    assertEq(usdc.balanceOf(merchant), AMOUNT, 'merchant receives full invoice in USDC');
     assertEq(nvda.balanceOf(address(vault)), q, 'vault keeps the stock');
-    assertEq(vault.idleUsdg(), vaultIdle - AMOUNT);
+    assertEq(vault.idleUsdc(), vaultIdle - AMOUNT);
     // value received >= invoice USD * (1 + 50 bps spread)
-    uint256 invoiceUsd8 = oracle.usdgToUsd8(AMOUNT, _ceil());
+    uint256 invoiceUsd8 = oracle.usdcToUsd8(AMOUNT, _ceil());
     assertGe(oracle.valueUsd8(RH.NVDA, q), invoiceUsd8 * 10_050 / 10_000 - 1);
     assertLe(oracle.valueUsd8(RH.NVDA, q), invoiceUsd8 * 10_051 / 10_000);
     assertEq(price8, oracle.price(RH.NVDA).usd8);
@@ -82,7 +82,7 @@ contract NorenGatewayTest is RobinhoodBase {
     gateway.pay{value: q + 0.01 ether}(INV, merchant, address(0), q + 0.01 ether);
     assertEq(customer.balance, 1 ether - q, 'excess refunded');
     assertEq(weth.balanceOf(address(vault)), q);
-    assertEq(usdg.balanceOf(merchant), AMOUNT);
+    assertEq(usdc.balanceOf(merchant), AMOUNT);
   }
 
   function test_slippageGuard() public {
@@ -96,26 +96,26 @@ contract NorenGatewayTest is RobinhoodBase {
   }
 
   function test_replayPaidInvoiceReverts() public {
-    _fund(RH.USDG, customer, 2 * uint256(AMOUNT));
+    _fund(RH.USDC, customer, 2 * uint256(AMOUNT));
     vm.startPrank(customer);
-    usdg.approve(address(gateway), 2 * uint256(AMOUNT));
-    gateway.pay(INV, merchant, RH.USDG, AMOUNT);
+    usdc.approve(address(gateway), 2 * uint256(AMOUNT));
+    gateway.pay(INV, merchant, RH.USDC, AMOUNT);
     vm.expectRevert(abi.encodeWithSelector(NorenGateway.InvoiceNotOpen.selector, NorenGateway.Status.Paid));
-    gateway.pay(INV, merchant, RH.USDG, AMOUNT);
+    gateway.pay(INV, merchant, RH.USDC, AMOUNT);
     vm.stopPrank();
   }
 
   function test_expiredInvoiceReverts() public {
     vm.warp(vm.getBlockTimestamp() + 1 days + 1);
     vm.expectRevert();
-    gateway.pay(INV, merchant, RH.USDG, AMOUNT);
+    gateway.pay(INV, merchant, RH.USDC, AMOUNT);
   }
 
   function test_cancelledInvoiceReverts() public {
     vm.prank(merchant);
     gateway.cancelInvoice(INV);
     vm.expectRevert(abi.encodeWithSelector(NorenGateway.InvoiceNotOpen.selector, NorenGateway.Status.Cancelled));
-    gateway.pay(INV, merchant, RH.USDG, AMOUNT);
+    gateway.pay(INV, merchant, RH.USDC, AMOUNT);
   }
 
   function test_duplicateInvoiceIdRejected() public {
@@ -150,14 +150,14 @@ contract NorenGatewayTest is RobinhoodBase {
     gateway.quote(merchant, INV, address(0xBEEF));
   }
 
-  function test_staleUsdgPriceBlocksPayment() public {
-    (,,, uint256 updatedAt,) = IAggregatorV3(RH.FEED_USDG).latestRoundData();
+  function test_staleUsdcPriceBlocksPayment() public {
+    (,,, uint256 updatedAt,) = IAggregatorV3(RH.FEED_USDC).latestRoundData();
     vm.warp(updatedAt + RH.MAX_AGE_OPEN + 1);
     vm.prank(merchant);
     gateway.createInvoice(keccak256('late'), AMOUNT, uint64(block.timestamp + 1 hours));
     vm.deal(customer, 1 ether);
     vm.prank(customer);
-    vm.expectRevert(abi.encodeWithSelector(NorenAssetOracle.StalePrice.selector, RH.USDG, updatedAt, uint256(RH.MAX_AGE_OPEN)));
+    vm.expectRevert(abi.encodeWithSelector(NorenAssetOracle.StalePrice.selector, RH.USDC, updatedAt, uint256(RH.MAX_AGE_OPEN)));
     gateway.pay{value: 1 ether}(keccak256('late'), merchant, address(0), 1 ether);
   }
 
@@ -182,7 +182,7 @@ contract NorenGatewayTest is RobinhoodBase {
     vm.deal(customer, 1 ether);
     vm.prank(customer);
     vm.expectRevert(NorenGateway.BadValue.selector);
-    gateway.pay{value: 1}(INV, merchant, RH.USDG, AMOUNT);
+    gateway.pay{value: 1}(INV, merchant, RH.USDC, AMOUNT);
   }
 
   function _ceil() internal pure returns (Math.Rounding) {
@@ -192,17 +192,17 @@ contract NorenGatewayTest is RobinhoodBase {
 
 import {Math} from '@oz/utils/math/Math.sol';
 
-contract NorenGatewayUsdgNoFeedTest is RobinhoodBase {
-  function test_usdgPaymentDoesNotNeedAFreshFeed() public {
-    (,,, uint256 updatedAt,) = IAggregatorV3(RH.FEED_USDG).latestRoundData();
+contract NorenGatewayUsdcNoFeedTest is RobinhoodBase {
+  function test_usdcPaymentDoesNotNeedAFreshFeed() public {
+    (,,, uint256 updatedAt,) = IAggregatorV3(RH.FEED_USDC).latestRoundData();
     vm.warp(updatedAt + RH.MAX_AGE_OPEN + 1);
     vm.prank(merchant);
     gateway.createInvoice(keccak256('direct'), 10e6, uint64(vm.getBlockTimestamp() + 1 hours));
-    _fund(RH.USDG, customer, 10e6);
+    _fund(RH.USDC, customer, 10e6);
     vm.startPrank(customer);
-    usdg.approve(address(gateway), 10e6);
-    gateway.pay(keccak256('direct'), merchant, RH.USDG, 10e6);
+    usdc.approve(address(gateway), 10e6);
+    gateway.pay(keccak256('direct'), merchant, RH.USDC, 10e6);
     vm.stopPrank();
-    assertEq(usdg.balanceOf(merchant), 10e6);
+    assertEq(usdc.balanceOf(merchant), 10e6);
   }
 }

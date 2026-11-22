@@ -9,7 +9,7 @@ const make = (overrides: Partial<WalletHistory> = {}): WalletHistory => ({
   repaymentHistory: { ...available, onTime: 4, late: 0, defaults: 0, completed: 1, clean: 1, events: [] }, ...overrides,
 })
 describe('scoreWallet', () => {
-  it('awards all points at thresholds and caps credit limit', () => { const s = scoreWallet(make()); expect(s.score).toBe(100); expect(s.tier).toBe(4); expect(s.limitUsdg).toBe(6_000_000_000n); expect(s.collateralRatioBps).toBe(12500) })
+  it('awards all points at thresholds and caps credit limit', () => { const s = scoreWallet(make()); expect(s.score).toBe(100); expect(s.tier).toBe(4); expect(s.limitUsdc).toBe(6_000_000_000n); expect(s.collateralRatioBps).toBe(12500) })
   it('crosses each score tier threshold', () => {
     const base = make({ accountAge: { ...available, days: 7 }, txCount: { ...available, count: 0 }, holdings: { ...available, assets: [], stockValueUsd8: 0n, totalValueUsd8: 0n }, repaymentHistory: { ...available, onTime: 0, late: 0, defaults: 0, completed: 0, clean: 0, events: [] } })
     expect(scoreWallet(base).tier).toBe(0)
@@ -42,23 +42,23 @@ describe('collateral-only floor', () => {
     expect(s.basis).toBe('collateral-floor')
     expect(s.tier).toBe(1)
     expect(s.collateralRatioBps).toBe(15000)
-    expect(s.limitUsdg).toBe(173_000_000n) // 50% of $347, whole USDG
+    expect(s.limitUsdc).toBe(173_000_000n) // 50% of $347, whole USDC
     // fully secured: limit x 150% stays within the stock's value
-    expect((s.limitUsdg * 15000n) / 10000n).toBeLessThanOrEqual(347_000_000n)
+    expect((s.limitUsdc * 15000n) / 10000n).toBeLessThanOrEqual(347_000_000n)
   })
 
-  it('caps the floor limit at 250 USDG', () => {
+  it('caps the floor limit at 250 USDC', () => {
     const s = scoreWallet(fresh(10_000n))
     expect(s.tier).toBeGreaterThanOrEqual(1)
-    expect(s.limitUsdg).toBeGreaterThanOrEqual(250_000_000n)
-    expect(scoreWallet(fresh(1_000n)).limitUsdg).toBe(250_000_000n)
+    expect(s.limitUsdc).toBeGreaterThanOrEqual(250_000_000n)
+    expect(scoreWallet(fresh(1_000n)).limitUsdc).toBe(250_000_000n)
   })
 
   it('declines a fresh wallet without Stock Tokens and shows every factor', () => {
     const s = scoreWallet(fresh(0n))
     expect(s.tier).toBe(0)
     expect(s.basis).toBe('declined')
-    expect(s.limitUsdg).toBe(0n)
+    expect(s.limitUsdc).toBe(0n)
     expect(s.factors.map((f) => f.id)).toEqual(['accountAge', 'txCount', 'stockHoldings', 'totalHoldings', 'repayments', 'offchainProof'])
     const age = s.factors.find((f) => f.id === 'accountAge')!
     expect(age.value).toBe('unknown')
@@ -93,7 +93,7 @@ describe('Reclaim off-chain proof factor', () => {
     expect(after.factors.find((x) => x.id === 'offchainProof')).toMatchObject({ points: 10, status: 'available', value: 'Binance KYC' })
     expect(before.tier).toBe(0)
     expect(after.tier).toBe(1)
-    expect(after.limitUsdg).toBe(250_000_000n)
+    expect(after.limitUsdc).toBe(250_000_000n)
   })
   it('caps the Reclaim boost at 20 points however many proofs', () => {
     const f = scoreWallet(mid, { offchain: { provider: 'Bank Bazaar, Binance KYC, Wise, GitHub', proofId: '0x1', points: 15 + 8 + 8 + 3 } }).factors.find((x) => x.id === 'offchainProof')!

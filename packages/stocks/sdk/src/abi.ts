@@ -10,7 +10,7 @@ export const norenAssetOracleAbi = [
         "internalType": "address"
       },
       {
-        "name": "usdg_",
+        "name": "usdc_",
         "type": "address",
         "internalType": "address"
       }
@@ -493,7 +493,7 @@ export const norenAssetOracleAbi = [
   },
   {
     "type": "function",
-    "name": "usd8ToUsdg",
+    "name": "usd8ToUsdc",
     "inputs": [
       {
         "name": "usd8",
@@ -517,7 +517,7 @@ export const norenAssetOracleAbi = [
   },
   {
     "type": "function",
-    "name": "usdg",
+    "name": "usdc",
     "inputs": [],
     "outputs": [
       {
@@ -530,7 +530,7 @@ export const norenAssetOracleAbi = [
   },
   {
     "type": "function",
-    "name": "usdgDepegBps",
+    "name": "usdcDepegBps",
     "inputs": [],
     "outputs": [
       {
@@ -543,7 +543,7 @@ export const norenAssetOracleAbi = [
   },
   {
     "type": "function",
-    "name": "usdgPrice",
+    "name": "usdcPrice",
     "inputs": [],
     "outputs": [
       {
@@ -556,10 +556,10 @@ export const norenAssetOracleAbi = [
   },
   {
     "type": "function",
-    "name": "usdgToUsd8",
+    "name": "usdcToUsd8",
     "inputs": [
       {
-        "name": "amountUsdg",
+        "name": "amountUsdc",
         "type": "uint256",
         "internalType": "uint256"
       },
@@ -720,7 +720,7 @@ export const norenAssetOracleAbi = [
     "name": "RiskParamsSet",
     "inputs": [
       {
-        "name": "usdgDepegBps",
+        "name": "usdcDepegBps",
         "type": "uint16",
         "indexed": false,
         "internalType": "uint16"
@@ -915,7 +915,7 @@ export const norenAssetOracleAbi = [
   },
   {
     "type": "error",
-    "name": "UsdgDepeg",
+    "name": "UsdcDepeg",
     "inputs": [
       {
         "name": "priceUsd8",
@@ -935,7 +935,7 @@ export const norenVaultAbi = [
         "internalType": "address"
       },
       {
-        "name": "usdg_",
+        "name": "usdc_",
         "type": "address",
         "internalType": "contract IERC20"
       },
@@ -1049,14 +1049,14 @@ export const norenVaultAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "maxUsdgIn",
+        "name": "maxUsdcIn",
         "type": "uint256",
         "internalType": "uint256"
       }
     ],
     "outputs": [
       {
-        "name": "usdgIn",
+        "name": "usdcIn",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -1205,7 +1205,7 @@ export const norenVaultAbi = [
         "internalType": "address"
       },
       {
-        "name": "amountUsdg",
+        "name": "amountUsdc",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -1238,7 +1238,7 @@ export const norenVaultAbi = [
   },
   {
     "type": "function",
-    "name": "idleUsdg",
+    "name": "idleUsdc",
     "inputs": [],
     "outputs": [
       {
@@ -1264,7 +1264,7 @@ export const norenVaultAbi = [
   },
   {
     "type": "function",
-    "name": "inventoryUsdg",
+    "name": "inventoryUsdc",
     "inputs": [],
     "outputs": [
       {
@@ -1524,7 +1524,7 @@ export const norenVaultAbi = [
   },
   {
     "type": "function",
-    "name": "receivablesUsdg",
+    "name": "receivablesUsdc",
     "inputs": [],
     "outputs": [
       {
@@ -1667,7 +1667,7 @@ export const norenVaultAbi = [
         ]
       },
       {
-        "name": "usdgVirtual",
+        "name": "usdcVirtual",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -1876,7 +1876,7 @@ export const norenVaultAbi = [
         "internalType": "address"
       },
       {
-        "name": "usdgVirtual",
+        "name": "usdcVirtual",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -1945,7 +1945,7 @@ export const norenVaultAbi = [
         "internalType": "address"
       },
       {
-        "name": "amountUsdg",
+        "name": "amountUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -1976,7 +1976,7 @@ export const norenVaultAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "usdgIn",
+        "name": "usdcIn",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -2411,7 +2411,7 @@ export const norenGatewayAbi = [
         "internalType": "address"
       },
       {
-        "name": "usdg_",
+        "name": "usdc_",
         "type": "address",
         "internalType": "contract IERC20"
       },
@@ -2480,7 +2480,7 @@ export const norenGatewayAbi = [
         "internalType": "bytes32"
       },
       {
-        "name": "amountUsdg",
+        "name": "amountUsdc",
         "type": "uint128",
         "internalType": "uint128"
       },
@@ -2528,7 +2528,7 @@ export const norenGatewayAbi = [
         "internalType": "struct NorenGateway.Invoice",
         "components": [
           {
-            "name": "amountUsdg",
+            "name": "amountUsdc",
             "type": "uint128",
             "internalType": "uint128"
           },
@@ -2887,7 +2887,7 @@ export const norenGatewayAbi = [
     ],
     "outputs": [
       {
-        "name": "amountUsdg",
+        "name": "amountUsdc",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -2928,7 +2928,7 @@ export const norenGatewayAbi = [
   },
   {
     "type": "function",
-    "name": "usdg",
+    "name": "usdc",
     "inputs": [],
     "outputs": [
       {
@@ -3027,7 +3027,7 @@ export const norenGatewayAbi = [
         "internalType": "bytes32"
       },
       {
-        "name": "amountUsdg",
+        "name": "amountUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -3076,7 +3076,7 @@ export const norenGatewayAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "usdgOut",
+        "name": "usdcOut",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -3169,7 +3169,7 @@ export const norenGatewayAbi = [
         "internalType": "address"
       },
       {
-        "name": "amountUsdg",
+        "name": "amountUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -3311,7 +3311,7 @@ export const norenGatewayAbi = [
         "internalType": "address"
       },
       {
-        "name": "amountUsdg",
+        "name": "amountUsdc",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -3408,7 +3408,7 @@ export const norenCreditAbi = [
         "internalType": "address"
       },
       {
-        "name": "usdg_",
+        "name": "usdc_",
         "type": "address",
         "internalType": "contract IERC20"
       },
@@ -3566,7 +3566,7 @@ export const norenCreditAbi = [
             "internalType": "uint8"
           },
           {
-            "name": "limitUsdg",
+            "name": "limitUsdc",
             "type": "uint256",
             "internalType": "uint256"
           },
@@ -3630,7 +3630,7 @@ export const norenCreditAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "repayUsdg",
+        "name": "repayUsdc",
         "type": "uint256",
         "internalType": "uint256"
       },
@@ -3656,7 +3656,7 @@ export const norenCreditAbi = [
   },
   {
     "type": "function",
-    "name": "badDebtUsdg",
+    "name": "badDebtUsdc",
     "inputs": [],
     "outputs": [
       {
@@ -3753,7 +3753,7 @@ export const norenCreditAbi = [
         "internalType": "uint8"
       },
       {
-        "name": "limitUsdg",
+        "name": "limitUsdc",
         "type": "uint256",
         "internalType": "uint256"
       },
@@ -3763,7 +3763,7 @@ export const norenCreditAbi = [
         "internalType": "uint16"
       },
       {
-        "name": "availableUsdg",
+        "name": "availableUsdc",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -3997,7 +3997,7 @@ export const norenCreditAbi = [
             "internalType": "uint8"
           },
           {
-            "name": "limitUsdg",
+            "name": "limitUsdc",
             "type": "uint256",
             "internalType": "uint256"
           },
@@ -4245,7 +4245,7 @@ export const norenCreditAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "paidUsdg",
+        "name": "paidUsdc",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -4757,7 +4757,7 @@ export const norenCreditAbi = [
         "internalType": "uint32"
       },
       {
-        "name": "limitUsdg",
+        "name": "limitUsdc",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -4766,7 +4766,7 @@ export const norenCreditAbi = [
   },
   {
     "type": "function",
-    "name": "receivablesUsdg",
+    "name": "receivablesUsdc",
     "inputs": [],
     "outputs": [
       {
@@ -4801,7 +4801,7 @@ export const norenCreditAbi = [
     ],
     "outputs": [
       {
-        "name": "paidUsdg",
+        "name": "paidUsdc",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -5087,7 +5087,7 @@ export const norenCreditAbi = [
   },
   {
     "type": "function",
-    "name": "usdg",
+    "name": "usdc",
     "inputs": [],
     "outputs": [
       {
@@ -5201,7 +5201,7 @@ export const norenCreditAbi = [
         "internalType": "uint8"
       },
       {
-        "name": "limitUsdg",
+        "name": "limitUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -5287,7 +5287,7 @@ export const norenCreditAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "proceedsUsdg",
+        "name": "proceedsUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -5331,7 +5331,7 @@ export const norenCreditAbi = [
         "internalType": "address"
       },
       {
-        "name": "paidUsdg",
+        "name": "paidUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -5343,7 +5343,7 @@ export const norenCreditAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "badDebtUsdg",
+        "name": "badDebtUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -5468,7 +5468,7 @@ export const norenCreditAbi = [
         "internalType": "uint8"
       },
       {
-        "name": "amountUsdg",
+        "name": "amountUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -5499,7 +5499,7 @@ export const norenCreditAbi = [
         "internalType": "address"
       },
       {
-        "name": "yieldUsdg",
+        "name": "yieldUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -5530,7 +5530,7 @@ export const norenCreditAbi = [
         "internalType": "address"
       },
       {
-        "name": "usdg",
+        "name": "usdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -5555,7 +5555,7 @@ export const norenCreditAbi = [
         "internalType": "address"
       },
       {
-        "name": "paidUsdg",
+        "name": "paidUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -5705,7 +5705,7 @@ export const norenCreditAbi = [
         "internalType": "address"
       },
       {
-        "name": "paidUsdg",
+        "name": "paidUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -5717,7 +5717,7 @@ export const norenCreditAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "badDebtUsdg",
+        "name": "badDebtUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -5766,7 +5766,7 @@ export const norenCreditAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "principalUsdg",
+        "name": "principalUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -5803,7 +5803,7 @@ export const norenCreditAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "repaidUsdg",
+        "name": "repaidUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -5815,7 +5815,7 @@ export const norenCreditAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "outstandingUsdg",
+        "name": "outstandingUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -6350,7 +6350,7 @@ export const norenLiquidityAbi = [
     ],
     "outputs": [
       {
-        "name": "usdgBalance",
+        "name": "usdcBalance",
         "type": "uint256",
         "internalType": "uint256"
       },
@@ -6384,7 +6384,7 @@ export const norenLiquidityAbi = [
         "internalType": "bytes32"
       },
       {
-        "name": "usdgIn",
+        "name": "usdcIn",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -6413,7 +6413,7 @@ export const norenLiquidityAbi = [
         "internalType": "bytes32"
       },
       {
-        "name": "usdgOut",
+        "name": "usdcOut",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -6422,7 +6422,7 @@ export const norenLiquidityAbi = [
   },
   {
     "type": "function",
-    "name": "bestQuoteForUsdg",
+    "name": "bestQuoteForUsdc",
     "inputs": [
       {
         "name": "asset",
@@ -6430,7 +6430,7 @@ export const norenLiquidityAbi = [
         "internalType": "address"
       },
       {
-        "name": "usdgOut",
+        "name": "usdcOut",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -6547,7 +6547,7 @@ export const norenLiquidityAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "maxUsdgIn",
+        "name": "maxUsdcIn",
         "type": "uint256",
         "internalType": "uint256"
       },
@@ -6559,7 +6559,7 @@ export const norenLiquidityAbi = [
     ],
     "outputs": [
       {
-        "name": "usdgIn",
+        "name": "usdcIn",
         "type": "uint256",
         "internalType": "uint256"
       },
@@ -6586,7 +6586,7 @@ export const norenLiquidityAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "debtUsdg",
+        "name": "debtUsdc",
         "type": "uint256",
         "internalType": "uint256"
       },
@@ -6623,7 +6623,7 @@ export const norenLiquidityAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "excessUsdg",
+        "name": "excessUsdc",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -6645,7 +6645,7 @@ export const norenLiquidityAbi = [
   },
   {
     "type": "function",
-    "name": "makerFeesUsdg",
+    "name": "makerFeesUsdc",
     "inputs": [
       {
         "name": "maker",
@@ -6893,7 +6893,7 @@ export const norenLiquidityAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "minUsdgOut",
+        "name": "minUsdcOut",
         "type": "uint256",
         "internalType": "uint256"
       },
@@ -6905,7 +6905,7 @@ export const norenLiquidityAbi = [
     ],
     "outputs": [
       {
-        "name": "usdgOut",
+        "name": "usdcOut",
         "type": "uint256",
         "internalType": "uint256"
       },
@@ -6919,7 +6919,7 @@ export const norenLiquidityAbi = [
   },
   {
     "type": "function",
-    "name": "sellForUsdg",
+    "name": "sellForUsdc",
     "inputs": [
       {
         "name": "asset",
@@ -6927,7 +6927,7 @@ export const norenLiquidityAbi = [
         "internalType": "address"
       },
       {
-        "name": "usdgOut",
+        "name": "usdcOut",
         "type": "uint256",
         "internalType": "uint256"
       },
@@ -7100,12 +7100,12 @@ export const norenLiquidityAbi = [
             "internalType": "uint32"
           },
           {
-            "name": "volumeUsdg",
+            "name": "volumeUsdc",
             "type": "uint256",
             "internalType": "uint256"
           },
           {
-            "name": "feesUsdg",
+            "name": "feesUsdc",
             "type": "uint256",
             "internalType": "uint256"
           },
@@ -7134,7 +7134,7 @@ export const norenLiquidityAbi = [
   },
   {
     "type": "function",
-    "name": "usdg",
+    "name": "usdc",
     "inputs": [],
     "outputs": [
       {
@@ -7180,13 +7180,13 @@ export const norenLiquidityAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "proceedsUsdg",
+        "name": "proceedsUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
       },
       {
-        "name": "debtUsdg",
+        "name": "debtUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -7286,19 +7286,19 @@ export const norenLiquidityAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "usdgOut",
+        "name": "usdcOut",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
       },
       {
-        "name": "oracleValueUsdg",
+        "name": "oracleValueUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
       },
       {
-        "name": "feeUsdg",
+        "name": "feeUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -7341,19 +7341,19 @@ export const norenLiquidityAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "usdgIn",
+        "name": "usdcIn",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
       },
       {
-        "name": "oracleValueUsdg",
+        "name": "oracleValueUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
       },
       {
-        "name": "feeUsdg",
+        "name": "feeUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -7918,7 +7918,7 @@ export const norenDepositVaultAbi = [
     "inputs": [],
     "outputs": [
       {
-        "name": "feesUsdg",
+        "name": "feesUsdc",
         "type": "uint256",
         "internalType": "uint256"
       },
@@ -7928,7 +7928,7 @@ export const norenDepositVaultAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "volumeUsdg",
+        "name": "volumeUsdc",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -7963,10 +7963,10 @@ export const norenDepositVaultAbi = [
   },
   {
     "type": "function",
-    "name": "harvestUsdg",
+    "name": "harvestUsdc",
     "inputs": [
       {
-        "name": "usdgAmount",
+        "name": "usdcAmount",
         "type": "uint256",
         "internalType": "uint256"
       },
@@ -8020,7 +8020,7 @@ export const norenDepositVaultAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "usdgAmount",
+        "name": "usdcAmount",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -8403,7 +8403,7 @@ export const norenDepositVaultAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "usdgOut",
+        "name": "usdcOut",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -8450,10 +8450,10 @@ export const norenDepositVaultAbi = [
   },
   {
     "type": "function",
-    "name": "sharesForUsdg",
+    "name": "sharesForUsdc",
     "inputs": [
       {
-        "name": "usdgAmount",
+        "name": "usdcAmount",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -8558,7 +8558,7 @@ export const norenDepositVaultAbi = [
             "internalType": "uint256"
           },
           {
-            "name": "usdgBalance",
+            "name": "usdcBalance",
             "type": "uint256",
             "internalType": "uint256"
           },
@@ -8583,7 +8583,7 @@ export const norenDepositVaultAbi = [
             "internalType": "uint256"
           },
           {
-            "name": "feesUsdg",
+            "name": "feesUsdc",
             "type": "uint256",
             "internalType": "uint256"
           },
@@ -8593,7 +8593,7 @@ export const norenDepositVaultAbi = [
             "internalType": "uint256"
           },
           {
-            "name": "volumeUsdg",
+            "name": "volumeUsdc",
             "type": "uint256",
             "internalType": "uint256"
           },
@@ -8750,7 +8750,7 @@ export const norenDepositVaultAbi = [
   },
   {
     "type": "function",
-    "name": "usdg",
+    "name": "usdc",
     "inputs": [],
     "outputs": [
       {
@@ -8951,7 +8951,7 @@ export const norenDepositVaultAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "usdgOut",
+        "name": "usdcOut",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -8989,7 +8989,7 @@ export const norenDepositVaultAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "usdgVirtual",
+        "name": "usdcVirtual",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -9082,7 +9082,7 @@ export const norenDepositVaultAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "usdgOut",
+        "name": "usdcOut",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -9280,7 +9280,7 @@ export const norenDepositVaultAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "usdgHeld",
+        "name": "usdcHeld",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -9293,7 +9293,7 @@ export const norenDepositVaultAbi = [
   },
   {
     "type": "error",
-    "name": "NotEnoughUsdg",
+    "name": "NotEnoughUsdc",
     "inputs": [
       {
         "name": "requested",
@@ -10078,7 +10078,7 @@ export const norenReputationAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "securedUsdg",
+        "name": "securedUsdc",
         "type": "uint256",
         "internalType": "uint256"
       },
@@ -10980,7 +10980,7 @@ export const norenBorrowAbi = [
         "internalType": "address"
       },
       {
-        "name": "usdg_",
+        "name": "usdc_",
         "type": "address",
         "internalType": "contract IERC20"
       },
@@ -11124,7 +11124,7 @@ export const norenBorrowAbi = [
   },
   {
     "type": "function",
-    "name": "badDebtUsdg",
+    "name": "badDebtUsdc",
     "inputs": [],
     "outputs": [
       {
@@ -11140,7 +11140,7 @@ export const norenBorrowAbi = [
     "name": "borrow",
     "inputs": [
       {
-        "name": "amountUsdg",
+        "name": "amountUsdc",
         "type": "uint256",
         "internalType": "uint256"
       },
@@ -11168,7 +11168,7 @@ export const norenBorrowAbi = [
   },
   {
     "type": "function",
-    "name": "borrowLimitUsdg",
+    "name": "borrowLimitUsdc",
     "inputs": [
       {
         "name": "who",
@@ -11364,7 +11364,7 @@ export const norenBorrowAbi = [
     ],
     "outputs": [
       {
-        "name": "repaidUsdg",
+        "name": "repaidUsdc",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -11392,7 +11392,7 @@ export const norenBorrowAbi = [
   },
   {
     "type": "function",
-    "name": "interestPaidUsdg",
+    "name": "interestPaidUsdc",
     "inputs": [],
     "outputs": [
       {
@@ -11465,7 +11465,7 @@ export const norenBorrowAbi = [
     ],
     "outputs": [
       {
-        "name": "repaidUsdg",
+        "name": "repaidUsdc",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -11673,7 +11673,7 @@ export const norenBorrowAbi = [
     ],
     "outputs": [
       {
-        "name": "usdgAmount",
+        "name": "usdcAmount",
         "type": "uint256",
         "internalType": "uint256"
       },
@@ -11683,7 +11683,7 @@ export const norenBorrowAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "debtUsdg",
+        "name": "debtUsdc",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -11692,7 +11692,7 @@ export const norenBorrowAbi = [
   },
   {
     "type": "function",
-    "name": "receivablesUsdg",
+    "name": "receivablesUsdc",
     "inputs": [],
     "outputs": [
       {
@@ -11744,7 +11744,7 @@ export const norenBorrowAbi = [
         "internalType": "address"
       },
       {
-        "name": "amountUsdg",
+        "name": "amountUsdc",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -11773,7 +11773,7 @@ export const norenBorrowAbi = [
   },
   {
     "type": "function",
-    "name": "securedCapacityUsdg",
+    "name": "securedCapacityUsdc",
     "inputs": [
       {
         "name": "who",
@@ -11856,7 +11856,7 @@ export const norenBorrowAbi = [
   },
   {
     "type": "function",
-    "name": "totalDebtUsdg",
+    "name": "totalDebtUsdc",
     "inputs": [],
     "outputs": [
       {
@@ -11895,7 +11895,7 @@ export const norenBorrowAbi = [
   },
   {
     "type": "function",
-    "name": "totalYieldRepaidUsdg",
+    "name": "totalYieldRepaidUsdc",
     "inputs": [],
     "outputs": [
       {
@@ -11944,7 +11944,7 @@ export const norenBorrowAbi = [
   },
   {
     "type": "function",
-    "name": "usdg",
+    "name": "usdc",
     "inputs": [],
     "outputs": [
       {
@@ -11985,7 +11985,7 @@ export const norenBorrowAbi = [
     ],
     "outputs": [
       {
-        "name": "usdgAmount",
+        "name": "usdcAmount",
         "type": "uint256",
         "internalType": "uint256"
       },
@@ -11999,7 +11999,7 @@ export const norenBorrowAbi = [
   },
   {
     "type": "function",
-    "name": "yieldRepaidUsdg",
+    "name": "yieldRepaidUsdc",
     "inputs": [
       {
         "name": "account",
@@ -12027,7 +12027,7 @@ export const norenBorrowAbi = [
         "internalType": "address"
       },
       {
-        "name": "amountUsdg",
+        "name": "amountUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -12039,13 +12039,13 @@ export const norenBorrowAbi = [
         "internalType": "address"
       },
       {
-        "name": "debtUsdg",
+        "name": "debtUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
       },
       {
-        "name": "limitUsdg",
+        "name": "limitUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -12120,7 +12120,7 @@ export const norenBorrowAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "repaidUsdg",
+        "name": "repaidUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -12138,7 +12138,7 @@ export const norenBorrowAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "badDebtUsdg",
+        "name": "badDebtUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -12157,7 +12157,7 @@ export const norenBorrowAbi = [
         "internalType": "address"
       },
       {
-        "name": "peakPrincipalUsdg",
+        "name": "peakPrincipalUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -12288,19 +12288,19 @@ export const norenBorrowAbi = [
         "internalType": "address"
       },
       {
-        "name": "amountUsdg",
+        "name": "amountUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
       },
       {
-        "name": "interestUsdg",
+        "name": "interestUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
       },
       {
-        "name": "debtUsdg",
+        "name": "debtUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -12381,7 +12381,7 @@ export const norenBorrowAbi = [
         "internalType": "address"
       },
       {
-        "name": "usdg",
+        "name": "usdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -12417,12 +12417,12 @@ export const norenBorrowAbi = [
     "name": "ExceedsLimit",
     "inputs": [
       {
-        "name": "debtUsdg",
+        "name": "debtUsdc",
         "type": "uint256",
         "internalType": "uint256"
       },
       {
-        "name": "limitUsdg",
+        "name": "limitUsdc",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -12785,7 +12785,7 @@ export const norenDutchAuctionAbi = [
             "internalType": "uint256"
           },
           {
-            "name": "outstandingUsdg",
+            "name": "outstandingUsdc",
             "type": "uint256",
             "internalType": "uint256"
           },
@@ -12968,7 +12968,7 @@ export const norenDutchAuctionAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "maxRepayUsdg",
+        "name": "maxRepayUsdc",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -12990,17 +12990,17 @@ export const norenDutchAuctionAbi = [
             "internalType": "bool"
           },
           {
-            "name": "usdgOut",
+            "name": "usdcOut",
             "type": "uint256",
             "internalType": "uint256"
           },
           {
-            "name": "repayUsdg",
+            "name": "repayUsdc",
             "type": "uint256",
             "internalType": "uint256"
           },
           {
-            "name": "excessUsdg",
+            "name": "excessUsdc",
             "type": "uint256",
             "internalType": "uint256"
           },
@@ -13025,7 +13025,7 @@ export const norenDutchAuctionAbi = [
             "internalType": "bool"
           },
           {
-            "name": "badDebtUsdg",
+            "name": "badDebtUsdc",
             "type": "uint256",
             "internalType": "uint256"
           },
@@ -13040,7 +13040,7 @@ export const norenDutchAuctionAbi = [
             "internalType": "uint256"
           },
           {
-            "name": "outstandingAfterUsdg",
+            "name": "outstandingAfterUsdc",
             "type": "uint256",
             "internalType": "uint256"
           }
@@ -13192,7 +13192,7 @@ export const norenDutchAuctionAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "maxRepayUsdg",
+        "name": "maxRepayUsdc",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -13214,17 +13214,17 @@ export const norenDutchAuctionAbi = [
             "internalType": "bool"
           },
           {
-            "name": "usdgOut",
+            "name": "usdcOut",
             "type": "uint256",
             "internalType": "uint256"
           },
           {
-            "name": "repayUsdg",
+            "name": "repayUsdc",
             "type": "uint256",
             "internalType": "uint256"
           },
           {
-            "name": "excessUsdg",
+            "name": "excessUsdc",
             "type": "uint256",
             "internalType": "uint256"
           },
@@ -13249,7 +13249,7 @@ export const norenDutchAuctionAbi = [
             "internalType": "bool"
           },
           {
-            "name": "badDebtUsdg",
+            "name": "badDebtUsdc",
             "type": "uint256",
             "internalType": "uint256"
           },
@@ -13264,7 +13264,7 @@ export const norenDutchAuctionAbi = [
             "internalType": "uint256"
           },
           {
-            "name": "outstandingAfterUsdg",
+            "name": "outstandingAfterUsdc",
             "type": "uint256",
             "internalType": "uint256"
           }
@@ -13409,12 +13409,12 @@ export const norenDutchAuctionAbi = [
             "internalType": "uint256"
           },
           {
-            "name": "usdgPaid",
+            "name": "usdcPaid",
             "type": "uint256",
             "internalType": "uint256"
           },
           {
-            "name": "discountUsdg",
+            "name": "discountUsdc",
             "type": "uint256",
             "internalType": "uint256"
           },
@@ -13456,7 +13456,7 @@ export const norenDutchAuctionAbi = [
   },
   {
     "type": "function",
-    "name": "usdg",
+    "name": "usdc",
     "inputs": [],
     "outputs": [
       {
@@ -13552,7 +13552,7 @@ export const norenDutchAuctionAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "repaidUsdg",
+        "name": "repaidUsdc",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -13979,7 +13979,7 @@ export const norenCreditLensAbi = [
     ],
     "outputs": [
       {
-        "name": "pendingUsdg",
+        "name": "pendingUsdc",
         "type": "uint256",
         "internalType": "uint256"
       },
@@ -13989,7 +13989,7 @@ export const norenCreditLensAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "paidUsdg",
+        "name": "paidUsdc",
         "type": "uint256",
         "internalType": "uint256"
       }

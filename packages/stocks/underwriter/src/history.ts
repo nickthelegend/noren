@@ -1,12 +1,12 @@
 // Wallet history for the Noren underwriter. Every factor says where it came from:
 // - account age and transaction count: Robinhood Chain MAINNET (the wallet's real history)
-// - Stock Token / ETH / USDG holdings and Noren repayments: the chain NorenCredit lives on (the
+// - Stock Token / ETH / USDC holdings and Noren repayments: the chain NorenCredit lives on (the
 //   configured contract RPC: the local fork in dev, mainnet in production), because that is where
 //   the collateral will be locked.
 // Nothing is invented: a source that fails is reported as unavailable with the reason.
 import { createPublicClient, http, padHex, parseAbiItem, toHex, type Address, type PublicClient } from 'viem'
 import { aggregatorV3Abi, erc20PermitAbi, norenCreditAbi, stockTokenAbi } from '../../sdk/src/abi.js'
-import { FEEDS, ROBINHOOD_RPC, STOCKS, USDG, WETH } from '../../sdk/src/addresses.js'
+import { FEEDS, ROBINHOOD_RPC, STOCKS, USDC, WETH } from '../../sdk/src/addresses.js'
 import { loadForkDeployment } from '../../sdk/src/node.js'
 
 export type FactorData = { status: 'available' | 'unavailable'; source: string; note: string }
@@ -52,7 +52,7 @@ async function blockscoutFirstBlock(address: Address): Promise<bigint | undefine
 /**
  * First activity on mainnet. Historical state is pruned on the public RPC (only ~10 minutes is
  * kept), so a nonce/balance binary search over old blocks is impossible; instead the earliest
- * inbound USDG/WETH/Stock Token Transfer log of the address is found with eth_getLogs (a lower bound
+ * inbound USDC/WETH/Stock Token Transfer log of the address is found with eth_getLogs (a lower bound
  * on age). A wallet with nonce 0 and no token balance has no activity to date.
  */
 async function accountAge(address: Address, mainnet: PublicClient, nonce: number | null, hasBalances: boolean): Promise<WalletHistory['accountAge']> {
@@ -72,7 +72,7 @@ async function accountAge(address: Address, mainnet: PublicClient, nonce: number
       const latest = await mainnet.getBlockNumber()
       const deadline = Date.now() + AGE_SCAN_BUDGET_MS
       const topic = padHex(address, { size: 32 })
-      const tokens = [USDG, WETH, ...Object.values(STOCKS)]
+      const tokens = [USDC, WETH, ...Object.values(STOCKS)]
       for (let from = 0n; from <= latest && first === undefined; from += LOG_WINDOW) {
         const to = from + LOG_WINDOW - 1n < latest ? from + LOG_WINDOW - 1n : latest
         // An address must receive a token before it can send one (mints are Transfers to it too),
@@ -85,7 +85,7 @@ async function accountAge(address: Address, mainnet: PublicClient, nonce: number
       }
     }
     if (first === undefined) {
-      result = { status: 'unavailable', source, note: 'No USDG, WETH or Stock Token transfer found on mainnet: age unknown', days: 0 }
+      result = { status: 'unavailable', source, note: 'No USDC, WETH or Stock Token transfer found on mainnet: age unknown', days: 0 }
     } else {
       const [a, b] = await Promise.all([mainnet.getBlock({ blockNumber: first }), mainnet.getBlock()])
       const note = source === 'blockscout-pro' ? `first activity at block ${first}` : `earliest token transfer at block ${first} (lower bound)`
@@ -130,7 +130,7 @@ async function holdings(address: Address, client: PublicClient, label: string): 
   const list: { symbol: string; token?: Address; feed: Address; stock: boolean }[] = [
     ...Object.entries(STOCKS).map(([symbol, token]) => ({ symbol, token, feed: FEEDS[symbol as keyof typeof STOCKS], stock: true })),
     { symbol: 'WETH', token: WETH, feed: FEEDS.ETH, stock: false },
-    { symbol: 'USDG', token: USDG, feed: FEEDS.USDG, stock: false },
+    { symbol: 'USDC', token: USDC, feed: FEEDS.USDC, stock: false },
     { symbol: 'ETH', feed: FEEDS.ETH, stock: false },
   ]
   for (const { symbol, token, feed, stock } of list) {
@@ -168,10 +168,10 @@ async function readRepayments(address: Address, client: PublicClient, label: str
   try {
     const events: WalletHistory['repaymentHistory']['events'] = []
     const definitions = [
-      'event InstallmentPaid(uint256 indexed planId,address indexed borrower,uint8 installment,uint256 amountUsdg,bool late)',
+      'event InstallmentPaid(uint256 indexed planId,address indexed borrower,uint8 installment,uint256 amountUsdc,bool late)',
       'event PlanRepaid(uint256 indexed planId,address indexed borrower,bool clean)',
-      'event PlanLiquidated(uint256 indexed planId,address indexed borrower,address indexed liquidator,uint256 paidUsdg,uint256 seized,uint256 badDebtUsdg)',
-      'event CreditLineLiquidated(bytes32 indexed lineId,address indexed borrower,address indexed liquidator,uint256 paidUsdg,uint256 seized,uint256 badDebtUsdg)',
+      'event PlanLiquidated(uint256 indexed planId,address indexed borrower,address indexed liquidator,uint256 paidUsdc,uint256 seized,uint256 badDebtUsdc)',
+      'event CreditLineLiquidated(bytes32 indexed lineId,address indexed borrower,address indexed liquidator,uint256 paidUsdc,uint256 seized,uint256 badDebtUsdc)',
     ]
     for (const definition of definitions) {
       const ev = parseAbiItem(definition) as any

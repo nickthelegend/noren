@@ -14,7 +14,7 @@ import {INorenVault, INorenReceivables} from './interfaces/INorenVault.sol';
 import {INorenLiquidity} from './interfaces/IAquaSwapVM.sol';
 
 /// @title NorenBorrow
-/// @notice Borrow USDG from the Noren lender pool (NorenVault) against Noren deposit shares (nETH,
+/// @notice Borrow USDC from the Noren lender pool (NorenVault) against Noren deposit shares (nETH,
 /// nNVDA, ...). Locked shares stay in their vault's Aqua strategy and keep earning its spread fees.
 ///
 /// - Borrow limit = sum of locked shares' Chainlink value (closed-market haircut on stocks) x the
@@ -22,13 +22,13 @@ import {INorenLiquidity} from './interfaces/IAquaSwapVM.sol';
 /// - Health factor = Chainlink value (no haircut) x liquidationLtvBps / debt; below 1 the position
 ///   is liquidatable. Repay at any time; unlock shares while the position stays within its limit.
 /// - Debt accrues simple-per-interaction interest at `borrowRateBps` a year for the lender pool.
-/// - Liquidation (`liquidateViaAqua`) redeems the seized shares in kind, applies their USDG to the
+/// - Liquidation (`liquidateViaAqua`) redeems the seized shares in kind, applies their USDC to the
 ///   debt and sells the asset to Aqua makers through NorenLiquidity.liquidate, the same path as
 ///   NorenCredit.liquidatePlanViaAqua: proceeds to the lender pool, a 5% bonus in collateral to the
 ///   keeper, the rest back to the borrower. Debt left with no collateral is written off as bad debt.
 /// - Loans that pay themselves down (`harvestToRepay`): the realised Aqua maker fees a position's
 ///   locked shares earned since it locked them (or since the last harvest) are taken out of the
-///   vault in USDG and repay the debt. Anyone may call it as a keeper; the USDG goes only to the
+///   vault in USDC and repay the debt. Anyone may call it as a keeper; the USDC goes only to the
 ///   lender pool against this account's debt, the principal shares stay locked, and the health
 ///   factor can only improve.
 /// This contract is the lender pool's receivables source: NorenCredit's plus outstanding loans.
@@ -48,16 +48,16 @@ contract NorenBorrow is Ownable2Step, ReentrancyGuard, INorenReceivables, INoren
 
   struct Account {
     uint256 scaledDebt; // debt / borrowIndex (RAY)
-    uint256 principal; // USDG borrowed and not yet repaid (interest excluded)
+    uint256 principal; // USDC borrowed and not yet repaid (interest excluded)
     uint256 peakPrincipal; // largest principal of the current loan (milestone check)
     uint64 openedAt; // when the current loan started (debt went from 0 to > 0)
     uint32 repaidLoans;
     uint32 liquidations;
   }
 
-  IERC20 public immutable usdg;
+  IERC20 public immutable usdc;
   NorenAssetOracle public immutable oracle;
-  /// @notice The lender pool (NorenVault, nvUSDG). This contract is one of its modules.
+  /// @notice The lender pool (NorenVault, nvUSDC). This contract is one of its modules.
   INorenVault public immutable lender;
   /// @notice NorenCredit: its Pay-in-3 receivables are added to ours for the lender pool's NAV.
   INorenReceivables public immutable credit;
@@ -82,45 +82,45 @@ contract NorenBorrow is Ownable2Step, ReentrancyGuard, INorenReceivables, INoren
   uint64 public immutable startedAt;
   uint256 public totalScaledDebt;
   uint256 public totalPrincipal;
-  uint256 public interestPaidUsdg;
-  uint256 public badDebtUsdg;
+  uint256 public interestPaidUsdc;
+  uint256 public badDebtUsdc;
 
   /// @notice Vault fees-per-share at the position's last settlement (lock, unlock, harvest).
   mapping(address account => mapping(address vault => uint256)) public feeIndexOf;
-  /// @notice Realised fee yield (USDG) settled on the locked shares and not yet harvested.
+  /// @notice Realised fee yield (USDC) settled on the locked shares and not yet harvested.
   mapping(address account => mapping(address vault => uint256)) internal _pendingYield;
   /// @notice The vault's fill count when this position started earning or was last harvested.
   mapping(address account => mapping(address vault => uint256)) public fillMarkOf;
-  /// @notice USDG of debt repaid by harvested yield, per account and in total.
-  mapping(address account => uint256) public yieldRepaidUsdg;
-  uint256 public totalYieldRepaidUsdg;
+  /// @notice USDC of debt repaid by harvested yield, per account and in total.
+  mapping(address account => uint256) public yieldRepaidUsdc;
+  uint256 public totalYieldRepaidUsdc;
 
   event VaultAdded(address indexed vault, address indexed asset);
   event ParamsSet(uint16 liquidationLtvBps, uint16 liquidationBonusBps, uint16 borrowRateBps, uint256 minMilestonePrincipal, uint32 minMilestoneAge);
   event LiquiditySet(address indexed liquidity);
   event Locked(address indexed account, address indexed vault, uint256 shares);
   event Unlocked(address indexed account, address indexed vault, uint256 shares, address to);
-  event Borrowed(address indexed account, uint256 amountUsdg, address to, uint256 debtUsdg, uint256 limitUsdg);
-  event Repaid(address indexed account, address indexed payer, uint256 amountUsdg, uint256 interestUsdg, uint256 debtUsdg);
-  event LoanRepaid(address indexed account, uint256 peakPrincipalUsdg, bool countsForMilestone);
+  event Borrowed(address indexed account, uint256 amountUsdc, address to, uint256 debtUsdc, uint256 limitUsdc);
+  event Repaid(address indexed account, address indexed payer, uint256 amountUsdc, uint256 interestUsdc, uint256 debtUsdc);
+  event LoanRepaid(address indexed account, uint256 peakPrincipalUsdc, bool countsForMilestone);
   event LoanLiquidated(
     address indexed account,
     address indexed vault,
     address indexed keeper,
     uint256 shares,
-    uint256 repaidUsdg,
+    uint256 repaidUsdc,
     uint256 assetSold,
     uint256 bonus,
-    uint256 badDebtUsdg
+    uint256 badDebtUsdc
   );
   event CollateralCredited(address indexed account, address indexed asset, uint256 amount);
-  /// @notice `usdg` of `account`'s debt repaid from the realised fees of its locked `vault` shares
+  /// @notice `usdc` of `account`'s debt repaid from the realised fees of its locked `vault` shares
   /// (`shares` redeemed, `fills` = vault fills since the position's previous harvest or lock).
   event YieldRepaid(
     address indexed account,
     address indexed vault,
     address indexed keeper,
-    uint256 usdg,
+    uint256 usdc,
     uint256 debtAfter,
     uint256 shares,
     uint256 fills
@@ -129,7 +129,7 @@ contract NorenBorrow is Ownable2Step, ReentrancyGuard, INorenReceivables, INoren
   error NotVault(address vault);
   error TooManyVaults();
   error ZeroAmount();
-  error ExceedsLimit(uint256 debtUsdg, uint256 limitUsdg);
+  error ExceedsLimit(uint256 debtUsdc, uint256 limitUsdc);
   error InsufficientLocked(uint256 requested, uint256 locked);
   error Healthy(uint256 healthFactor);
   error NoDebt();
@@ -141,15 +141,15 @@ contract NorenBorrow is Ownable2Step, ReentrancyGuard, INorenReceivables, INoren
 
   constructor(
     address owner_,
-    IERC20 usdg_,
+    IERC20 usdc_,
     NorenAssetOracle oracle_,
     INorenVault lender_,
     INorenReceivables credit_,
     NorenReputation reputation_,
     INorenLiquidity liquidity_
   ) Ownable(owner_) {
-    if (oracle_.usdg() != address(usdg_)) revert BadConfig();
-    usdg = usdg_;
+    if (oracle_.usdc() != address(usdc_)) revert BadConfig();
+    usdc = usdc_;
     oracle = oracle_;
     lender = lender_;
     credit = credit_;
@@ -211,44 +211,44 @@ contract NorenBorrow is Ownable2Step, ReentrancyGuard, INorenReceivables, INoren
     lockedShares[msg.sender][address(v)] = locked - shares;
     uint256 debt = debtOf(msg.sender);
     if (debt != 0) {
-      uint256 limit = borrowLimitUsdg(msg.sender);
+      uint256 limit = borrowLimitUsdc(msg.sender);
       if (debt > limit) revert ExceedsLimit(debt, limit);
     }
     IERC20(address(v)).safeTransfer(to == address(0) ? msg.sender : to, shares);
     emit Unlocked(msg.sender, address(v), shares, to == address(0) ? msg.sender : to);
   }
 
-  /// @notice Borrow USDG from the lender pool, up to the borrow limit.
-  function borrow(uint256 amountUsdg, address to) external nonReentrant {
-    if (amountUsdg == 0) revert ZeroAmount();
+  /// @notice Borrow USDC from the lender pool, up to the borrow limit.
+  function borrow(uint256 amountUsdc, address to) external nonReentrant {
+    if (amountUsdc == 0) revert ZeroAmount();
     _accrue();
     Account storage a = _accounts[msg.sender];
     uint256 debt = debtOf(msg.sender);
-    uint256 limit = borrowLimitUsdg(msg.sender);
-    if (debt + amountUsdg > limit) revert ExceedsLimit(debt + amountUsdg, limit);
+    uint256 limit = borrowLimitUsdc(msg.sender);
+    if (debt + amountUsdc > limit) revert ExceedsLimit(debt + amountUsdc, limit);
     if (debt == 0) {
       a.openedAt = uint64(block.timestamp);
       a.peakPrincipal = 0;
     }
-    uint256 scaled = amountUsdg.mulDiv(RAY, borrowIndex, Math.Rounding.Ceil);
+    uint256 scaled = amountUsdc.mulDiv(RAY, borrowIndex, Math.Rounding.Ceil);
     a.scaledDebt += scaled;
     totalScaledDebt += scaled;
-    a.principal += amountUsdg;
-    totalPrincipal += amountUsdg;
+    a.principal += amountUsdc;
+    totalPrincipal += amountUsdc;
     if (a.principal > a.peakPrincipal) a.peakPrincipal = a.principal;
     address recipient = to == address(0) ? msg.sender : to;
-    lender.disburse(recipient, amountUsdg);
-    emit Borrowed(msg.sender, amountUsdg, recipient, debt + amountUsdg, limit);
+    lender.disburse(recipient, amountUsdc);
+    emit Borrowed(msg.sender, amountUsdc, recipient, debt + amountUsdc, limit);
   }
 
-  /// @notice Repay up to `amountUsdg` of `account`'s debt (anyone may repay). type(uint256).max repays all.
-  function repay(address account, uint256 amountUsdg) external nonReentrant returns (uint256 paid) {
+  /// @notice Repay up to `amountUsdc` of `account`'s debt (anyone may repay). type(uint256).max repays all.
+  function repay(address account, uint256 amountUsdc) external nonReentrant returns (uint256 paid) {
     _accrue();
     uint256 debt = debtOf(account);
     if (debt == 0) revert NoDebt();
-    paid = Math.min(amountUsdg, debt);
+    paid = Math.min(amountUsdc, debt);
     if (paid == 0) revert ZeroAmount();
-    usdg.safeTransferFrom(msg.sender, address(lender), paid);
+    usdc.safeTransferFrom(msg.sender, address(lender), paid);
     uint256 interest = _reduceDebt(account, paid, debt);
     emit Repaid(account, msg.sender, paid, interest, debt - paid);
     if (paid == debt) _closeLoan(account);
@@ -256,7 +256,7 @@ contract NorenBorrow is Ownable2Step, ReentrancyGuard, INorenReceivables, INoren
 
   /// @notice Liquidate `account`'s collateral in vault `v` through Aqua makers. The caller pays
   /// nothing and receives the bonus in the vault's asset.
-  function liquidateViaAqua(address account, NorenDepositVault v) external nonReentrant returns (uint256 repaidUsdg) {
+  function liquidateViaAqua(address account, NorenDepositVault v) external nonReentrant returns (uint256 repaidUsdc) {
     _requireVault(v);
     _accrue();
     uint256 hf = healthFactor(account);
@@ -271,11 +271,11 @@ contract NorenBorrow is Ownable2Step, ReentrancyGuard, INorenReceivables, INoren
     (uint256 amt, uint256 u) = v.redeemInKind(shares, address(this), address(this));
     address asset = v.asset();
 
-    // USDG the vault held for these shares repays first.
-    uint256 fromUsdg = Math.min(u, debt);
-    if (fromUsdg != 0) usdg.safeTransfer(address(lender), fromUsdg);
-    if (u > fromUsdg) _sendOrCredit(address(usdg), account, u - fromUsdg);
-    uint256 left = debt - fromUsdg;
+    // USDC the vault held for these shares repays first.
+    uint256 fromUsdc = Math.min(u, debt);
+    if (fromUsdc != 0) usdc.safeTransfer(address(lender), fromUsdc);
+    if (u > fromUsdc) _sendOrCredit(address(usdc), account, u - fromUsdc);
+    uint256 left = debt - fromUsdc;
 
     uint256 proceeds;
     uint256 sold;
@@ -287,12 +287,12 @@ contract NorenBorrow is Ownable2Step, ReentrancyGuard, INorenReceivables, INoren
       uint256 excess;
       (proceeds, sold, bonus, excess) = l.liquidate(asset, amt, left, liquidationBonusBps, address(lender), msg.sender);
       IERC20(asset).forceApprove(address(l), 0);
-      if (excess != 0) _sendOrCredit(address(usdg), account, excess);
+      if (excess != 0) _sendOrCredit(address(usdc), account, excess);
     }
     if (amt > sold + bonus) _sendOrCredit(asset, account, amt - sold - bonus);
 
-    repaidUsdg = fromUsdg + proceeds;
-    if (repaidUsdg != 0) _reduceDebt(account, repaidUsdg, debt);
+    repaidUsdc = fromUsdc + proceeds;
+    if (repaidUsdc != 0) _reduceDebt(account, repaidUsdc, debt);
     Account storage a = _accounts[account];
     a.liquidations += 1;
     uint256 bad;
@@ -303,50 +303,50 @@ contract NorenBorrow is Ownable2Step, ReentrancyGuard, INorenReceivables, INoren
       a.peakPrincipal = 0;
       a.openedAt = 0;
     }
-    emit LoanLiquidated(account, address(v), msg.sender, shares, repaidUsdg, sold, bonus, bad);
+    emit LoanLiquidated(account, address(v), msg.sender, shares, repaidUsdc, sold, bonus, bad);
   }
 
   /// @notice Repay `account`'s debt with the realised Aqua maker fees its locked shares earned since
   /// they were locked or last harvested. Anyone may call it (a keeper); the caller receives nothing.
-  /// Per vault: the yield is taken in USDG straight from the vault when it holds enough USDG
-  /// (`harvestUsdg`, shares worth exactly the yield at Chainlink, rounded up); otherwise shares worth
+  /// Per vault: the yield is taken in USDC straight from the vault when it holds enough USDC
+  /// (`harvestUsdc`, shares worth exactly the yield at Chainlink, rounded up); otherwise shares worth
   /// the yield are redeemed in kind and their asset part is sold to the best Aqua maker
   /// (NorenLiquidity.sellExactAsset, within HARVEST_MAX_SLIPPAGE_BPS of Chainlink). Only yield
   /// shares leave; reverts with NoYield when nothing was earned, NoDebt without a loan, and
   /// HealthWorse if the health factor would drop. Yield above the debt stays pending.
-  function harvestToRepay(address account) external nonReentrant returns (uint256 repaidUsdg) {
+  function harvestToRepay(address account) external nonReentrant returns (uint256 repaidUsdc) {
     _accrue();
     uint256 debt = debtOf(account);
     if (debt == 0) revert NoDebt();
     uint256 hf0 = healthFactor(account);
-    for (uint256 i; i < _vaults.length && repaidUsdg < debt; ++i) {
+    for (uint256 i; i < _vaults.length && repaidUsdc < debt; ++i) {
       NorenDepositVault v = _vaults[i];
       if (lockedShares[account][address(v)] == 0 && _pendingYield[account][address(v)] == 0) continue;
       _settleYield(account, v);
       uint256 y = _pendingYield[account][address(v)];
       if (y == 0 || lockedShares[account][address(v)] == 0) continue;
-      uint256 take = Math.min(y, debt - repaidUsdg);
+      uint256 take = Math.min(y, debt - repaidUsdc);
       (uint256 got, uint256 shares) = _harvest(account, v, take);
       if (got == 0) continue;
       _pendingYield[account][address(v)] = y - take;
       (, uint256 fillsNow,) = v.feeBook();
       uint256 fills = fillsNow - fillMarkOf[account][address(v)];
       fillMarkOf[account][address(v)] = fillsNow;
-      if (got > debt - repaidUsdg) {
+      if (got > debt - repaidUsdc) {
         // a sale can only return less than the yield, but never repay more than is owed
-        _sendOrCredit(address(usdg), account, got - (debt - repaidUsdg));
-        got = debt - repaidUsdg;
+        _sendOrCredit(address(usdc), account, got - (debt - repaidUsdc));
+        got = debt - repaidUsdc;
       }
-      repaidUsdg += got;
-      emit YieldRepaid(account, address(v), msg.sender, got, debt - repaidUsdg, shares, fills);
+      repaidUsdc += got;
+      emit YieldRepaid(account, address(v), msg.sender, got, debt - repaidUsdc, shares, fills);
     }
-    if (repaidUsdg == 0) revert NoYield();
-    usdg.safeTransfer(address(lender), repaidUsdg);
-    uint256 interest = _reduceDebt(account, repaidUsdg, debt);
-    yieldRepaidUsdg[account] += repaidUsdg;
-    totalYieldRepaidUsdg += repaidUsdg;
-    emit Repaid(account, msg.sender, repaidUsdg, interest, debt - repaidUsdg);
-    if (repaidUsdg == debt) _closeLoan(account);
+    if (repaidUsdc == 0) revert NoYield();
+    usdc.safeTransfer(address(lender), repaidUsdc);
+    uint256 interest = _reduceDebt(account, repaidUsdc, debt);
+    yieldRepaidUsdc[account] += repaidUsdc;
+    totalYieldRepaidUsdc += repaidUsdc;
+    emit Repaid(account, msg.sender, repaidUsdc, interest, debt - repaidUsdc);
+    if (repaidUsdc == debt) _closeLoan(account);
     uint256 hf1 = healthFactor(account);
     if (hf1 < hf0) revert HealthWorse(hf0, hf1);
   }
@@ -361,27 +361,27 @@ contract NorenBorrow is Ownable2Step, ReentrancyGuard, INorenReceivables, INoren
 
   // ================================================================ views
 
-  /// @notice Realised fee yield (USDG) on `who`'s locked `v` shares not yet harvested, and the
+  /// @notice Realised fee yield (USDC) on `who`'s locked `v` shares not yet harvested, and the
   /// vault's fills since the position started earning or was last harvested.
-  function yieldOf(address who, NorenDepositVault v) public view returns (uint256 usdgAmount, uint256 fills) {
+  function yieldOf(address who, NorenDepositVault v) public view returns (uint256 usdcAmount, uint256 fills) {
     uint256 locked = lockedShares[who][address(v)];
-    usdgAmount = _pendingYield[who][address(v)];
-    if (locked == 0) return (usdgAmount, 0);
-    usdgAmount += locked.mulDiv(v.feesPerShare() - feeIndexOf[who][address(v)], ACC);
+    usdcAmount = _pendingYield[who][address(v)];
+    if (locked == 0) return (usdcAmount, 0);
+    usdcAmount += locked.mulDiv(v.feesPerShare() - feeIndexOf[who][address(v)], ACC);
     (, uint256 f,) = v.feeBook();
     fills = f - fillMarkOf[who][address(v)];
   }
 
   /// @notice What `harvestToRepay(who)` would repay now (before any sale spread): the unharvested
   /// yield over every locked vault, capped at the debt.
-  function previewYieldRepay(address who) external view returns (uint256 usdgAmount, uint256 fills, uint256 debtUsdg) {
+  function previewYieldRepay(address who) external view returns (uint256 usdcAmount, uint256 fills, uint256 debtUsdc) {
     for (uint256 i; i < _vaults.length; ++i) {
       (uint256 y, uint256 f) = yieldOf(who, _vaults[i]);
-      usdgAmount += y;
+      usdcAmount += y;
       fills += f;
     }
-    debtUsdg = debtOf(who);
-    if (usdgAmount > debtUsdg) usdgAmount = debtUsdg;
+    debtUsdc = debtOf(who);
+    if (usdcAmount > debtUsdc) usdcAmount = debtUsdc;
   }
 
   function vaults() external view returns (NorenDepositVault[] memory) {
@@ -409,14 +409,14 @@ contract NorenBorrow is Ownable2Step, ReentrancyGuard, INorenReceivables, INoren
     return _accounts[who].scaledDebt.mulDiv(currentIndex(), RAY, Math.Rounding.Ceil);
   }
 
-  function totalDebtUsdg() public view returns (uint256) {
+  function totalDebtUsdc() public view returns (uint256) {
     return totalScaledDebt.mulDiv(currentIndex(), RAY, Math.Rounding.Ceil);
   }
 
   /// @inheritdoc INorenReceivables
   /// @dev Pay-in-3 receivables (NorenCredit) plus outstanding loans with accrued interest.
-  function receivablesUsdg() external view returns (uint256) {
-    return credit.receivablesUsdg() + totalDebtUsdg();
+  function receivablesUsdc() external view returns (uint256) {
+    return credit.receivablesUsdc() + totalDebtUsdc();
   }
 
   /// @notice Chainlink value (USD, 8 decimals) of locked collateral; `risk` = closed-market haircut.
@@ -430,32 +430,32 @@ contract NorenBorrow is Ownable2Step, ReentrancyGuard, INorenReceivables, INoren
     }
   }
 
-  /// @notice Locked collateral's risk value x the account's reputation LTV (66-80%), in USDG.
-  function borrowLimitUsdg(address who) public view returns (uint256) {
+  /// @notice Locked collateral's risk value x the account's reputation LTV (66-80%), in USDC.
+  function borrowLimitUsdc(address who) public view returns (uint256) {
     uint256 v = collateralValueUsd8(who, true);
     if (v == 0) return 0;
-    return oracle.usd8ToUsdg(v.mulDiv(_ltv(who), BPS), Math.Rounding.Floor);
+    return oracle.usd8ToUsdc(v.mulDiv(_ltv(who), BPS), Math.Rounding.Floor);
   }
 
   /// @notice 1e18 = liquidation boundary; type(uint256).max with no debt.
   function healthFactor(address who) public view returns (uint256) {
     uint256 debt = debtOf(who);
     if (debt == 0) return type(uint256).max;
-    uint256 debtUsd8 = oracle.usdgToUsd8(debt, Math.Rounding.Ceil);
+    uint256 debtUsd8 = oracle.usdcToUsd8(debt, Math.Rounding.Ceil);
     return collateralValueUsd8(who, false).mulDiv(uint256(liquidationLtvBps) * 1e18, BPS * debtUsd8);
   }
 
   /// @notice Price of `v`'s asset (USD, 8 decimals) at which the health factor reaches 1, other
-  /// collateral and the vault's USDG part held constant. 0 when no debt or no asset in `v`.
+  /// collateral and the vault's USDC part held constant. 0 when no debt or no asset in `v`.
   function liquidationPriceUsd8(address who, NorenDepositVault v) external view returns (uint256) {
     uint256 debt = debtOf(who);
     uint256 shares = lockedShares[who][address(v)];
     if (debt == 0 || shares == 0) return 0;
     (uint256 a, uint256 u) = v.inKind(shares);
     if (a == 0) return 0;
-    uint256 needUsd8 = oracle.usdgToUsd8(debt, Math.Rounding.Ceil).mulDiv(BPS, liquidationLtvBps, Math.Rounding.Ceil);
+    uint256 needUsd8 = oracle.usdcToUsd8(debt, Math.Rounding.Ceil).mulDiv(BPS, liquidationLtvBps, Math.Rounding.Ceil);
     uint256 other = collateralValueUsd8(who, false) - v.sharesValueUsd8(shares, false);
-    other += u == 0 ? 0 : oracle.usdgToUsd8(u, Math.Rounding.Floor);
+    other += u == 0 ? 0 : oracle.usdcToUsd8(u, Math.Rounding.Floor);
     if (other >= needUsd8) return 0;
     address asset = v.asset();
     uint256 dec = IERC20Metadata(asset).decimals();
@@ -463,9 +463,9 @@ contract NorenBorrow is Ownable2Step, ReentrancyGuard, INorenReceivables, INoren
     return (needUsd8 - other).mulDiv(10 ** dec * 1e18, a * oracle.multiplier(asset), Math.Rounding.Ceil);
   }
 
-  /// @notice Deposit value (wallet + locked shares, Chainlink, haircut) x `ltvBps`, in USDG. Used by
+  /// @notice Deposit value (wallet + locked shares, Chainlink, haircut) x `ltvBps`, in USDC. Used by
   /// NorenReputation.creditLimitOf.
-  function securedCapacityUsdg(address who, uint16 ltvBps) external view returns (uint256) {
+  function securedCapacityUsdc(address who, uint16 ltvBps) external view returns (uint256) {
     uint256 v;
     for (uint256 i; i < _vaults.length; ++i) {
       NorenDepositVault vault = _vaults[i];
@@ -473,7 +473,7 @@ contract NorenBorrow is Ownable2Step, ReentrancyGuard, INorenReceivables, INoren
       if (s != 0 && oracle.isSupported(vault.asset())) v += vault.sharesValueUsd8(s, true);
     }
     uint16 ltv = ltvBps > MAX_LTV_BPS ? MAX_LTV_BPS : ltvBps;
-    return v == 0 ? 0 : oracle.usd8ToUsdg(v.mulDiv(ltv, BPS), Math.Rounding.Floor);
+    return v == 0 ? 0 : oracle.usd8ToUsdc(v.mulDiv(ltv, BPS), Math.Rounding.Floor);
   }
 
   function ltvOf(address who) external view returns (uint16) {
@@ -506,7 +506,7 @@ contract NorenBorrow is Ownable2Step, ReentrancyGuard, INorenReceivables, INoren
     if (principalPart > a.principal) principalPart = a.principal;
     a.principal -= principalPart;
     totalPrincipal -= principalPart;
-    interestPaidUsdg += interest;
+    interestPaidUsdc += interest;
     uint256 scaled = paid == debt ? a.scaledDebt : Math.min(a.scaledDebt, paid.mulDiv(RAY, borrowIndex));
     a.scaledDebt -= scaled;
     totalScaledDebt -= scaled;
@@ -529,15 +529,15 @@ contract NorenBorrow is Ownable2Step, ReentrancyGuard, INorenReceivables, INoren
     feeIndexOf[who][address(v)] = acc;
   }
 
-  /// @dev Take `take` USDG of yield out of `who`'s locked `v` shares. Returns the USDG received and
+  /// @dev Take `take` USDC of yield out of `who`'s locked `v` shares. Returns the USDC received and
   /// the shares redeemed (never more than the position's locked shares).
   function _harvest(address who, NorenDepositVault v, uint256 take) internal returns (uint256 got, uint256 shares) {
-    shares = v.sharesForUsdg(take);
+    shares = v.sharesForUsdc(take);
     uint256 locked = lockedShares[who][address(v)];
     if (shares > locked) revert InsufficientLocked(shares, locked);
     lockedShares[who][address(v)] = locked - shares;
-    if (usdg.balanceOf(address(v)) >= take) {
-      uint256 burned = v.harvestUsdg(take, address(this), address(this));
+    if (usdc.balanceOf(address(v)) >= take) {
+      uint256 burned = v.harvestUsdc(take, address(this), address(this));
       if (burned != shares) revert BadConfig();
       return (take, shares);
     }
@@ -547,7 +547,7 @@ contract NorenBorrow is Ownable2Step, ReentrancyGuard, INorenReceivables, INoren
       INorenLiquidity l = liquidity;
       if (address(l) == address(0)) revert NoLiquidity();
       address asset = v.asset();
-      uint256 minOut = oracle.usd8ToUsdg(oracle.valueUsd8(asset, a).mulDiv(BPS - HARVEST_MAX_SLIPPAGE_BPS, BPS), Math.Rounding.Ceil);
+      uint256 minOut = oracle.usd8ToUsdc(oracle.valueUsd8(asset, a).mulDiv(BPS - HARVEST_MAX_SLIPPAGE_BPS, BPS), Math.Rounding.Ceil);
       IERC20(asset).forceApprove(address(l), a);
       (uint256 out,) = l.sellExactAsset(asset, a, minOut, address(this));
       IERC20(asset).forceApprove(address(l), 0);
@@ -572,7 +572,7 @@ contract NorenBorrow is Ownable2Step, ReentrancyGuard, INorenReceivables, INoren
     a.principal = 0;
     a.peakPrincipal = 0;
     a.openedAt = 0;
-    badDebtUsdg += amount;
+    badDebtUsdc += amount;
   }
 
   function _hasCollateral(address who) internal view returns (bool) {

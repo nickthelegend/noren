@@ -52,7 +52,7 @@ contract NorenLiquidityAuditTest is RobinhoodBase {
   }
 
   /// RH-L-2: a fill NorenAssetOracle cannot price (asset disabled, or a stale feed) booked the whole
-  /// USDG paid as maker fee in buyFromMakers, inflating feesPerShare-based yield. It now books 0.
+  /// USDC paid as maker fee in buyFromMakers, inflating feesPerShare-based yield. It now books 0.
   function test_Audit_RHL2_unpriceableAskFillBooksNoFee() public {
     (ISwapVMRouter.Order memory o, bytes32 h) = liquidity.buildOrder(maker, RH.WETH, _terms(30));
     _fund(RH.WETH, maker, 1 ether);
@@ -72,20 +72,20 @@ contract NorenLiquidityAuditTest is RobinhoodBase {
     vm.warp(block.timestamp + 2);
     vm.expectRevert();
     oracle.price(RH.WETH);
-    (bytes32 best, uint256 usdgIn) = liquidity.bestAskForAsset(RH.WETH, 0.01 ether);
+    (bytes32 best, uint256 usdcIn) = liquidity.bestAskForAsset(RH.WETH, 0.01 ether);
     assertEq(best, h);
-    _fund(RH.USDG, seller, usdgIn);
+    _fund(RH.USDC, seller, usdcIn);
     vm.startPrank(seller);
-    usdg.approve(address(liquidity), usdgIn);
-    liquidity.buyFromMakers(RH.WETH, 0.01 ether, usdgIn, seller);
+    usdc.approve(address(liquidity), usdcIn);
+    liquidity.buyFromMakers(RH.WETH, 0.01 ether, usdcIn, seller);
     vm.stopPrank();
     assertEq(IERC20(RH.WETH).balanceOf(seller), 0.01 ether);
-    assertEq(liquidity.strategy(h).feesUsdg, 0, 'no fee booked for an unpriced fill');
-    assertEq(liquidity.makerFeesUsdg(maker), 0);
-    assertEq(liquidity.strategy(h).volumeUsdg, usdgIn);
+    assertEq(liquidity.strategy(h).feesUsdc, 0, 'no fee booked for an unpriced fill');
+    assertEq(liquidity.makerFeesUsdc(maker), 0);
+    assertEq(liquidity.strategy(h).volumeUsdc, usdcIn);
   }
 
-  /// RH-L-3: sellExactAsset / sellForUsdg with to = 0 or to = NorenLiquidity left the USDG stranded in
+  /// RH-L-3: sellExactAsset / sellForUsdc with to = 0 or to = NorenLiquidity left the USDC stranded in
   /// NorenLiquidity (no sweep). The caller now receives it.
   function test_Audit_RHL3_sellToZeroOrSelfPaysTheCaller() public {
     _shipMaker(maker, RH.NVDA, 10_000e6, 50, 80, 0);
@@ -93,15 +93,15 @@ contract NorenLiquidityAuditTest is RobinhoodBase {
     vm.startPrank(seller);
     nvda.approve(address(liquidity), type(uint256).max);
     (uint256 out1,) = liquidity.sellExactAsset(RH.NVDA, 1e17, 1, address(0));
-    (uint256 in2,) = liquidity.sellForUsdg(RH.NVDA, 5e6, 1e18, address(liquidity));
+    (uint256 in2,) = liquidity.sellForUsdc(RH.NVDA, 5e6, 1e18, address(liquidity));
     vm.stopPrank();
     assertGt(out1, 0);
     assertGt(in2, 0);
-    assertEq(usdg.balanceOf(seller), out1 + 5e6, 'caller got both proceeds');
-    assertEq(usdg.balanceOf(address(liquidity)), 0, 'nothing stranded in NorenLiquidity');
+    assertEq(usdc.balanceOf(seller), out1 + 5e6, 'caller got both proceeds');
+    assertEq(usdc.balanceOf(address(liquidity)), 0, 'nothing stranded in NorenLiquidity');
   }
 
-  /// RH-V-1: buyInventory for a dust amount whose oracle value floors to 0 transferred inventory for 0 USDG.
+  /// RH-V-1: buyInventory for a dust amount whose oracle value floors to 0 transferred inventory for 0 USDC.
   function test_Audit_RHV1_dustInventoryIsNeverFree() public {
     _fund(RH.NVDA, address(vault), 1e18);
     vm.prank(seller);
@@ -118,16 +118,16 @@ contract NorenLiquidityAuditTest is RobinhoodBase {
 
   function _tokens(address asset) internal pure returns (address[] memory tokens) {
     tokens = new address[](2);
-    tokens[0] = RH.USDG;
+    tokens[0] = RH.USDC;
     tokens[1] = asset;
   }
 
-  function _ship(address who, ISwapVMRouter.Order memory o, uint256 usdgAmount) internal {
-    _fund(RH.USDG, who, usdgAmount);
+  function _ship(address who, ISwapVMRouter.Order memory o, uint256 usdcAmount) internal {
+    _fund(RH.USDC, who, usdcAmount);
     uint256[] memory amounts = new uint256[](2);
-    amounts[0] = usdgAmount;
+    amounts[0] = usdcAmount;
     vm.startPrank(who);
-    usdg.approve(RH.AQUA, type(uint256).max);
+    usdc.approve(RH.AQUA, type(uint256).max);
     aqua.ship(address(swapRouter), abi.encode(o), _tokens(RH.NVDA), amounts);
     vm.stopPrank();
   }

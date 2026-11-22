@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Partial Dutch-auction liquidation demo: forks Robinhood Chain mainnet on port 8860 (the official
-# Aqua registry at its real address, real NVDA, USDG and Chainlink feeds), deploys Noren with the
+# Aqua registry at its real address, real NVDA, USDC and Chainlink feeds), deploys Noren with the
 # modified SwapVM router (NorenOraclePeg opcode 34 + NorenDutchDecay opcode 35) and
 # NorenDutchAuction, then runs every step with real token transfers and prints the fork tx hashes
 # (scripts/dutch-demo.ts). Local fork only, Anvil dev keys, no real money. The anvil it starts is

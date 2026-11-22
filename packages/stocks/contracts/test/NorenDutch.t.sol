@@ -12,7 +12,7 @@ import {RobinhoodMainnet as RH} from '../script/RobinhoodMainnet.sol';
 
 /// @notice Partial Dutch-auction liquidations on a fresh Robinhood mainnet fork: the official Aqua
 /// registry, the modified SwapVM router with NorenDutchDecay (opcode 35) + NorenOraclePeg, real
-/// NVDA, USDG and Chainlink feeds. Price drops use the real Stock Token uiMultiplier admin path.
+/// NVDA, USDC and Chainlink feeds. Price drops use the real Stock Token uiMultiplier admin path.
 contract NorenDutchTest is RobinhoodBase {
   using Math for uint256;
 
@@ -34,7 +34,7 @@ contract NorenDutchTest is RobinhoodBase {
 
   function setUp() public override {
     super.setUp();
-    // A fork freezes the 24/7 USDG and ETH feeds at the fork block; auctions warp through hours.
+    // A fork freezes the 24/7 USDC and ETH feeds at the fork block; auctions warp through hours.
     // NVDA keeps its production limits (25 h open market, 3 days in the closed window).
     _allowFrozen247Feeds();
     auction = new NorenDutchAuction(owner, credit, swapRouter, START, CAP, DURATION, KEEPER_SHARE, TARGET);
@@ -45,23 +45,23 @@ contract NorenDutchTest is RobinhoodBase {
 
   // ------------------------------------------------------------ helpers
 
-  function _shipDutch(address who, uint256 usdgAmount, uint64 salt) internal returns (bytes32 h) {
-    _fund(RH.USDG, who, usdgAmount);
+  function _shipDutch(address who, uint256 usdcAmount, uint64 salt) internal returns (bytes32 h) {
+    _fund(RH.USDC, who, usdcAmount);
     (ISwapVMRouter.Order memory o,) = auction.buildOrder(who, RH.NVDA, salt);
     address[] memory tokens = new address[](2);
-    tokens[0] = RH.USDG;
+    tokens[0] = RH.USDC;
     tokens[1] = RH.NVDA;
     uint256[] memory amounts = new uint256[](2);
-    amounts[0] = usdgAmount;
+    amounts[0] = usdcAmount;
     vm.startPrank(who);
-    usdg.approve(RH.AQUA, type(uint256).max);
+    usdc.approve(RH.AQUA, type(uint256).max);
     aqua.ship(address(swapRouter), abi.encode(o), tokens, amounts);
     h = auction.register(RH.NVDA, salt);
     vm.stopPrank();
   }
 
-  function _nvdaFor(uint256 usdgAmt, uint16 ratio) internal view returns (uint256 amt) {
-    (amt,) = oracle.assetForUsd8(RH.NVDA, oracle.usdgToUsd8(usdgAmt, Math.Rounding.Ceil) * ratio / 10_000, 0);
+  function _nvdaFor(uint256 usdcAmt, uint16 ratio) internal view returns (uint256 amt) {
+    (amt,) = oracle.assetForUsd8(RH.NVDA, oracle.usdcToUsd8(usdcAmt, Math.Rounding.Ceil) * ratio / 10_000, 0);
     amt = amt * 10_100 / 10_000;
     if (oracle.marketClosed(block.timestamp)) amt = amt * 10_600 / 10_000;
   }
@@ -91,8 +91,8 @@ contract NorenDutchTest is RobinhoodBase {
     return auction.healthOf(planId);
   }
 
-  function _valueUsdg(uint256 nvdaAmt) internal view returns (uint256) {
-    return oracle.usd8ToUsdg(oracle.valueUsd8(RH.NVDA, nvdaAmt), Math.Rounding.Floor);
+  function _valueUsdc(uint256 nvdaAmt) internal view returns (uint256) {
+    return oracle.usd8ToUsdc(oracle.valueUsd8(RH.NVDA, nvdaAmt), Math.Rounding.Floor);
   }
 
   function _outstanding(uint256 planId) internal view returns (uint256) {
@@ -101,10 +101,10 @@ contract NorenDutchTest is RobinhoodBase {
   }
 
   /// @dev Borrower's equity in a plan: collateral value still locked minus what is still owed.
-  function _equityUsdg(uint256 planId) internal view returns (int256) {
+  function _equityUsdc(uint256 planId) internal view returns (int256) {
     NorenCredit.Plan memory p = credit.plan(planId);
     if (p.status != NorenCredit.PlanStatus.Active) return 0;
-    return int256(_valueUsdg(p.collateralAmount)) - int256(p.principal - p.repaid);
+    return int256(_valueUsdc(p.collateralAmount)) - int256(p.principal - p.repaid);
   }
 
   // ------------------------------------------------------------ setup
@@ -139,7 +139,7 @@ contract NorenDutchTest is RobinhoodBase {
     auction.openAuction(planId);
     uint256 t0 = vm.getBlockTimestamp();
     uint256[6] memory at = [uint256(0), 10 minutes, 20 minutes, 30 minutes, 1 hours, 3 hours];
-    uint256 prevPerUsdg;
+    uint256 prevPerUsdc;
     for (uint256 i; i < at.length; ++i) {
       vm.warp(t0 + at[i]);
       uint256 expected = uint256(START) * 1e14 + uint256(CAP - START) * 1e14 * Math.min(at[i], DURATION) / DURATION;
@@ -148,12 +148,12 @@ contract NorenDutchTest is RobinhoodBase {
       assertEq(s.discountWad, expected);
       assertEq(s.keeperDiscountWad + s.makerDiscountWad, expected, 'keeper share comes out of the discount');
       NorenDutchAuction.Fill memory f = auction.previewFill(planId, type(uint256).max);
-      uint256 perUsdg = (f.collateralSold + f.keeperBonus) * 1e18 / f.repayUsdg;
-      if (i != 0 && at[i] <= DURATION) assertGt(perUsdg, prevPerUsdg, 'more collateral per USDG as the discount grows');
-      if (at[i] > DURATION) assertApproxEqRel(perUsdg, prevPerUsdg, 1e6, 'flat at the cap (wei rounding)');
+      uint256 perUsdc = (f.collateralSold + f.keeperBonus) * 1e18 / f.repayUsdc;
+      if (i != 0 && at[i] <= DURATION) assertGt(perUsdc, prevPerUsdc, 'more collateral per USDC as the discount grows');
+      if (at[i] > DURATION) assertApproxEqRel(perUsdc, prevPerUsdc, 1e6, 'flat at the cap (wei rounding)');
       console2.log('minute', at[i] / 60, 'discount bps', expected / 1e14);
-      console2.log('  NVDA sold+bonus per 1 USDG repaid (1e18)', perUsdg);
-      prevPerUsdg = perUsdg;
+      console2.log('  NVDA sold+bonus per 1 USDC repaid (1e18)', perUsdc);
+      prevPerUsdc = perUsdc;
     }
   }
 
@@ -170,42 +170,42 @@ contract NorenDutchTest is RobinhoodBase {
     NorenDutchAuction.Fill memory pf = auction.previewFill(planId, type(uint256).max);
     uint256 d = auction.discountWad(planId);
     uint256 dk = d * KEEPER_SHARE / BPS;
-    uint256 idle = vault.idleUsdg();
-    uint256 makerUsdg = usdg.balanceOf(maker);
+    uint256 idle = vault.idleUsdc();
+    uint256 makerUsdc = usdc.balanceOf(maker);
     uint256 debtBefore = _outstanding(planId);
 
     vm.prank(keeper);
     NorenDutchAuction.Fill memory f = auction.fill(planId, type(uint256).max);
 
-    assertEq(f.repayUsdg, pf.repayUsdg, 'preview = fill');
+    assertEq(f.repayUsdc, pf.repayUsdc, 'preview = fill');
     assertEq(f.collateralSold, pf.collateralSold);
     assertFalse(f.sellAll);
     uint256 h = _health(planId);
     assertGe(h, uint256(TARGET) * 1e14, 'health restored to at least 1.10');
     assertLe(h, uint256(TARGET) * 1e14 + 1e10, 'and to 1.10 exactly (within 1e-8)');
     assertEq(f.healthAfterWad, h);
-    assertLt(f.repayUsdg, debtBefore, 'partial: only part of the debt');
-    assertEq(_outstanding(planId), debtBefore - f.repayUsdg);
-    assertEq(vault.idleUsdg(), idle + f.repayUsdg, 'maker USDG straight to the lender pool');
-    assertEq(makerUsdg - usdg.balanceOf(maker), f.repayUsdg);
+    assertLt(f.repayUsdc, debtBefore, 'partial: only part of the debt');
+    assertEq(_outstanding(planId), debtBefore - f.repayUsdc);
+    assertEq(vault.idleUsdc(), idle + f.repayUsdc, 'maker USDC straight to the lender pool');
+    assertEq(makerUsdc - usdc.balanceOf(maker), f.repayUsdc);
     assertEq(nvda.balanceOf(maker), f.collateralSold, 'maker bought the collateral');
     assertEq(nvda.balanceOf(keeper), f.keeperBonus, 'keeper paid in collateral');
     assertEq(f.keeperBonus, f.collateralSold.mulDiv(dk, WAD), 'keeper bonus = its share of the discount');
-    assertEq(usdg.balanceOf(keeper), 0, 'keeper paid nothing');
+    assertEq(usdc.balanceOf(keeper), 0, 'keeper paid nothing');
     NorenCredit.Plan memory p = credit.plan(planId);
     assertEq(uint8(p.status), uint8(NorenCredit.PlanStatus.Active), 'plan stays open');
     assertEq(p.collateralAmount, col - f.collateralSold - f.keeperBonus, 'the rest stays with the borrower');
     assertEq(nvda.balanceOf(address(auction)), 0);
     // Borrower's whole cost = discount x value sold (no bonus on top)
-    uint256 soldValue = _valueUsdg(f.collateralSold);
-    uint256 cost = soldValue + _valueUsdg(f.keeperBonus) - f.repayUsdg;
+    uint256 soldValue = _valueUsdc(f.collateralSold);
+    uint256 cost = soldValue + _valueUsdc(f.keeperBonus) - f.repayUsdc;
     assertApproxEqAbs(cost, soldValue.mulDiv(d, WAD), 3, 'borrower cost = discount x value sold');
     assertEq(auction.dutchAuctionStart(bytes32(planId)), 0, 'healthy again: auction closed');
     assertEq(_defaults(customer), 1);
     NorenDutchAuction.Strategy memory s = auction.strategy(dutchHash);
     assertEq(s.fills, 1);
-    assertEq(s.usdgPaid, f.repayUsdg);
-    console2.log('repaid USDG (1e6)', f.repayUsdg);
+    assertEq(s.usdcPaid, f.repayUsdc);
+    console2.log('repaid USDC (1e6)', f.repayUsdc);
     console2.log('NVDA sold / keeper bonus (1e18)', f.collateralSold, f.keeperBonus);
     console2.log('health after (1e18)', h);
   }
@@ -218,8 +218,8 @@ contract NorenDutchTest is RobinhoodBase {
     NorenDutchAuction.Fill memory need = auction.previewFill(planId, type(uint256).max);
 
     vm.prank(keeper);
-    NorenDutchAuction.Fill memory f1 = auction.fill(planId, need.repayUsdg / 3);
-    assertEq(f1.repayUsdg, need.repayUsdg / 3);
+    NorenDutchAuction.Fill memory f1 = auction.fill(planId, need.repayUsdc / 3);
+    assertEq(f1.repayUsdc, need.repayUsdc / 3);
     assertLt(_health(planId), WAD, 'still unhealthy after a capped fill');
     assertGt(auction.dutchAuctionStart(bytes32(planId)), 0, 'auction stays open');
     uint256 d1 = f1.discountWad;
@@ -251,7 +251,7 @@ contract NorenDutchTest is RobinhoodBase {
     vm.prank(keeper);
     credit.liquidatePlanViaAqua(planId);
     uint256 fullBack = nvda.balanceOf(customer);
-    uint256 fullEquity = _valueUsdg(fullBack); // debt cleared, collateral returned
+    uint256 fullEquity = _valueUsdc(fullBack); // debt cleared, collateral returned
     vm.revertToState(snap);
 
     auction.openAuction(planId);
@@ -259,13 +259,13 @@ contract NorenDutchTest is RobinhoodBase {
     vm.prank(keeper);
     NorenDutchAuction.Fill memory f = auction.fill(planId, type(uint256).max);
     NorenCredit.Plan memory p = credit.plan(planId);
-    int256 dutchEquity = _equityUsdg(planId);
+    int256 dutchEquity = _equityUsdc(planId);
     assertGt(dutchEquity, int256(fullEquity), 'borrower keeps more equity with the Dutch fill');
     assertGt(p.collateralAmount, fullBack, 'and more NVDA');
     console2.log('collateral NVDA (1e18)', col);
     console2.log('Dutch: NVDA kept in the plan, debt left (1e6)', p.collateralAmount, p.principal - p.repaid);
-    console2.log('Dutch: equity USDG (1e6), discount bps', uint256(dutchEquity), f.discountWad / 1e14);
-    console2.log('Full:  NVDA returned, equity USDG (1e6)', fullBack, fullEquity);
+    console2.log('Dutch: equity USDC (1e6), discount bps', uint256(dutchEquity), f.discountWad / 1e14);
+    console2.log('Full:  NVDA returned, equity USDC (1e6)', fullBack, fullEquity);
   }
 
   function test_overdueFillPaysOnlyTheMissedInstallments() public {
@@ -277,7 +277,7 @@ contract NorenDutchTest is RobinhoodBase {
     auction.openAuction(planId);
     vm.prank(keeper);
     NorenDutchAuction.Fill memory f = auction.fill(planId, type(uint256).max);
-    assertEq(f.repayUsdg, credit.cumulativeDue(planId, 2), 'exactly the two missed installments');
+    assertEq(f.repayUsdc, credit.cumulativeDue(planId, 2), 'exactly the two missed installments');
     NorenCredit.Plan memory p = credit.plan(planId);
     assertEq(p.paid, 2);
     assertEq(uint8(p.status), uint8(NorenCredit.PlanStatus.Active));
@@ -286,9 +286,9 @@ contract NorenDutchTest is RobinhoodBase {
     assertEq(auction.dutchAuctionStart(bytes32(planId)), 0);
     // the borrower pays the last installment normally and gets the rest of the collateral back
     uint256 last = credit.installmentAmount(planId, 3);
-    _fund(RH.USDG, customer, last);
+    _fund(RH.USDC, customer, last);
     vm.startPrank(customer);
-    usdg.approve(address(credit), last);
+    usdc.approve(address(credit), last);
     credit.repay(planId, 1);
     vm.stopPrank();
     assertEq(uint8(credit.plan(planId).status), uint8(NorenCredit.PlanStatus.Repaid));
@@ -312,8 +312,8 @@ contract NorenDutchTest is RobinhoodBase {
       vm.warp(vm.getBlockTimestamp() + waits[i]);
       vm.prank(keeper);
       NorenDutchAuction.Fill memory f = auction.fill(planId, type(uint256).max);
-      assertEq(f.badDebtUsdg, 0);
-      assertEq(credit.badDebtUsdg(), 0);
+      assertEq(f.badDebtUsdc, 0);
+      assertEq(credit.badDebtUsdc(), 0);
       assertFalse(f.sellAll);
       assertGe(_health(planId), uint256(TARGET) * 1e14);
       vm.revertToState(snap);
@@ -331,7 +331,7 @@ contract NorenDutchTest is RobinhoodBase {
     assertTrue(f.sellAll);
     assertEq(f.collateralSold + f.keeperBonus, col);
     assertEq(uint8(credit.plan(planId).status), uint8(NorenCredit.PlanStatus.Liquidated));
-    assertEq(credit.badDebtUsdg(), PRICE - f.repayUsdg);
+    assertEq(credit.badDebtUsdc(), PRICE - f.repayUsdc);
     assertEq(credit.planOutstanding(), 0);
   }
 
@@ -356,7 +356,7 @@ contract NorenDutchTest is RobinhoodBase {
     vm.startPrank(attacker);
     nvda.approve(address(swapRouter), 1e18);
     vm.expectRevert(abi.encodeWithSignature('NorenDutchDecayTakerNotHouse(address)', attacker));
-    swapRouter.swap(o, RH.NVDA, RH.USDG, 1e18, td);
+    swapRouter.swap(o, RH.NVDA, RH.USDC, 1e18, td);
     vm.stopPrank();
   }
 
@@ -377,8 +377,8 @@ contract NorenDutchTest is RobinhoodBase {
     vm.prank(attacker);
     NorenDutchAuction.Fill memory f = auction.fill(planId, type(uint256).max);
     assertEq(f.discountWad, uint256(START) * 1e14);
-    assertLe(f.repayUsdg, _valueUsdg(f.collateralSold), 'maker paid at most the oracle value');
-    assertGe(f.repayUsdg, _valueUsdg(f.collateralSold).mulDiv(BPS - START, BPS) - 1, 'and no less than 0.5% under it');
+    assertLe(f.repayUsdc, _valueUsdc(f.collateralSold), 'maker paid at most the oracle value');
+    assertGe(f.repayUsdc, _valueUsdc(f.collateralSold).mulDiv(BPS - START, BPS) - 1, 'and no less than 0.5% under it');
   }
 
   function test_fillAfterRecoveryRejected() public {
@@ -447,9 +447,9 @@ contract NorenDutchTest is RobinhoodBase {
     uint256 grown = auction.discountWad(planId);
     assertGt(grown, uint256(START) * 1e14 * 4, 'the discount has grown');
     uint256 amt = credit.installmentAmount(planId, 1);
-    _fund(RH.USDG, customer, amt);
+    _fund(RH.USDC, customer, amt);
     vm.startPrank(customer);
-    usdg.approve(address(credit), amt);
+    usdc.approve(address(credit), amt);
     credit.repay(planId, 1); // healthy again; nobody calls closeAuction
     vm.stopPrank();
     (bool overdue, bool under) = credit.planLiquidatable(planId);
@@ -466,7 +466,7 @@ contract NorenDutchTest is RobinhoodBase {
     assertEq(f.discountWad, uint256(START) * 1e14);
   }
 
-  /// @notice Audit RH-C-2: Aqua balances are virtual, so a strategy shipped with USDG its maker does
+  /// @notice Audit RH-C-2: Aqua balances are virtual, so a strategy shipped with USDC its maker does
   /// not hold would win the quote and make every fill revert in Aqua's pull. Such strategies are now
   /// skipped, and the owner can remove a squatting strategy.
   function test_Audit_RHC2_unbackedStrategySkippedAndRemovable() public {
@@ -474,10 +474,10 @@ contract NorenDutchTest is RobinhoodBase {
     auction.remove(dutchHash); // so the attacker's strategy is first in the list
     (ISwapVMRouter.Order memory o, bytes32 bad) = auction.buildOrder(attacker, RH.NVDA, 7);
     address[] memory tokens = new address[](2);
-    tokens[0] = RH.USDG;
+    tokens[0] = RH.USDC;
     tokens[1] = RH.NVDA;
     uint256[] memory amounts = new uint256[](2);
-    amounts[0] = 1_000_000e6; // virtual: the attacker holds no USDG and approved nothing
+    amounts[0] = 1_000_000e6; // virtual: the attacker holds no USDC and approved nothing
     vm.startPrank(attacker);
     aqua.ship(address(swapRouter), abi.encode(o), tokens, amounts);
     auction.register(RH.NVDA, 7);

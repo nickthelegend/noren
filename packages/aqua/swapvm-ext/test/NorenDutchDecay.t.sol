@@ -76,7 +76,7 @@ contract TestAuctionHouse is INorenDutchAuctionHouse {
 }
 
 /// @notice NorenDutchDecay composed with NorenOraclePeg on the Robinhood mainnet fork: real NVDA,
-/// USDG and Chainlink feeds, settled through the official Aqua registry.
+/// USDC and Chainlink feeds, settled through the official Aqua registry.
 contract NorenDutchDecayTest is PegBase {
     using Math for uint256;
 
@@ -108,8 +108,8 @@ contract NorenDutchDecayTest is PegBase {
         // Zero-spread, buy-only peg: the auction discount is the only discount; no weekend extra.
         NorenOraclePegArgsBuilder.Args memory a = _stockArgs(NVDA, FEED_NVDA, 0, NorenOraclePegArgsBuilder.ONE_SIDED);
         a.closedExtraBps = 0;
-        // A fork freezes every feed at the fork block, so the 24/7 USDG feed cannot reach its next
-        // heartbeat during the hours these tests warp through: this maker allows a 2-day-old USDG
+        // A fork freezes every feed at the fork block, so the 24/7 USDC feed cannot reach its next
+        // heartbeat during the hours these tests warp through: this maker allows a 2-day-old USDC
         // price. The NVDA feed keeps the production limits.
         a.quoteMaxAge = 2 days;
         bytes memory peg = NorenOraclePegArgsBuilder.build(a);
@@ -126,14 +126,14 @@ contract NorenDutchDecayTest is PegBase {
         return NorenDutchDecayArgsBuilder.Args({ house: address(house), startBps: START, capBps: CAP, duration: DURATION, keeperShareBps: KEEPER_SHARE });
     }
 
-    /// @dev Chainlink value of `nvdaIn` in raw USDG at zero spread (floor), the peg's own math.
-    function _oracleUsdg(uint256 nvdaIn) internal view returns (uint256) {
-        return nvdaIn.mulDiv(_px(FEED_NVDA) * _mult(NVDA) * 1e6, _px(FEED_USDG) * 1e18 * 1e18);
+    /// @dev Chainlink value of `nvdaIn` in raw USDC at zero spread (floor), the peg's own math.
+    function _oracleUsdc(uint256 nvdaIn) internal view returns (uint256) {
+        return nvdaIn.mulDiv(_px(FEED_NVDA) * _mult(NVDA) * 1e6, _px(FEED_USDC) * 1e18 * 1e18);
     }
 
-    /// @dev Raw NVDA the zero-spread peg asks for `usdgOut` (ceil).
-    function _oracleNvda(uint256 usdgOut) internal view returns (uint256) {
-        return usdgOut.mulDiv(_px(FEED_USDG) * 1e18 * 1e18, _px(FEED_NVDA) * _mult(NVDA) * 1e6, Math.Rounding.Ceil);
+    /// @dev Raw NVDA the zero-spread peg asks for `usdcOut` (ceil).
+    function _oracleNvda(uint256 usdcOut) internal view returns (uint256) {
+        return usdcOut.mulDiv(_px(FEED_USDC) * 1e18 * 1e18, _px(FEED_NVDA) * _mult(NVDA) * 1e6, Math.Rounding.Ceil);
     }
 
     function _startNow() internal {
@@ -160,22 +160,22 @@ contract NorenDutchDecayTest is PegBase {
     /// @notice The maker's exact-out price falls over time (vm.warp) and stops at the cap.
     function test_discountGrowsOverTimeOnTheFork() public {
         _startNow();
-        uint256 usdgOut = 1_000e6;
-        uint256 base = _oracleNvda(usdgOut);
+        uint256 usdcOut = 1_000e6;
+        uint256 base = _oracleNvda(usdcOut);
         uint256 prevIn;
         uint256[5] memory at = [uint256(0), 30 minutes, 1 hours, 2 hours, 6 hours];
         uint256 t0 = vm.getBlockTimestamp(); // not block.timestamp: via-IR may re-read it after a warp
         for (uint256 i; i < at.length; ++i) {
             vm.warp(t0 + at[i]);
-            (uint256 ain, uint256 aout) = house.quote(order, NVDA, USDG, usdgOut, false, ID);
-            assertEq(aout, usdgOut);
+            (uint256 ain, uint256 aout) = house.quote(order, NVDA, USDC, usdcOut, false, ID);
+            assertEq(aout, usdcOut);
             uint256 dm = NorenDutchDecayArgsBuilder.makerDiscountWad(_args(), at[i]);
             assertEq(ain, base.mulDiv(1e18, 1e18 - dm, Math.Rounding.Ceil), "exact-out = oracle amount / (1 - d)");
             if (i != 0) assertGe(ain, prevIn, "price only falls");
             if (i != 0 && at[i] <= DURATION) assertGt(ain, prevIn, "strictly before the cap");
             prevIn = ain;
         }
-        (uint256 capIn,) = house.quote(order, NVDA, USDG, usdgOut, false, ID);
+        (uint256 capIn,) = house.quote(order, NVDA, USDC, usdcOut, false, ID);
         assertEq(capIn, base.mulDiv(1e18, 1e18 - 0.06e18, Math.Rounding.Ceil), "flat at the cap after duration");
     }
 
@@ -185,26 +185,26 @@ contract NorenDutchDecayTest is PegBase {
         uint256 t0 = vm.getBlockTimestamp(); // not block.timestamp: via-IR may re-read it after a warp
         for (uint256 dt; dt <= 3 hours; dt += 45 minutes) {
             vm.warp(t0 + dt);
-            (, uint256 out) = house.quote(order, NVDA, USDG, 1e18, true, ID);
-            uint256 oracleOut = _oracleUsdg(1e18);
+            (, uint256 out) = house.quote(order, NVDA, USDC, 1e18, true, ID);
+            uint256 oracleOut = _oracleUsdc(1e18);
             assertLt(out, oracleOut, "maker never pays the oracle price or more");
             assertGe(out, oracleOut * (10_000 - CAP) / 10_000, "never below oracle x (1 - cap)");
             uint256 dm = NorenDutchDecayArgsBuilder.makerDiscountWad(_args(), dt);
-            assertEq(out, _oracleUsdg(1e18 - (1e18 * dm).ceilDiv(1e18)), "exact-in prices amountIn x (1 - d)");
+            assertEq(out, _oracleUsdc(1e18 - (1e18 * dm).ceilDiv(1e18)), "exact-in prices amountIn x (1 - d)");
         }
     }
 
     function test_swapSettlesThroughAquaAtTheDecayedPrice() public {
         _startNow();
         vm.warp(vm.getBlockTimestamp() + 1 hours);
-        (uint256 qin,) = house.quote(order, NVDA, USDG, 500e6, false, ID);
-        uint256 makerUsdg = IERC20(USDG).balanceOf(maker);
+        (uint256 qin,) = house.quote(order, NVDA, USDC, 500e6, false, ID);
+        uint256 makerUsdc = IERC20(USDC).balanceOf(maker);
         uint256 houseNvda = IERC20(NVDA).balanceOf(address(house));
-        (uint256 ain, uint256 aout) = house.swap(order, NVDA, USDG, 500e6, false, ID);
+        (uint256 ain, uint256 aout) = house.swap(order, NVDA, USDC, 500e6, false, ID);
         assertEq(ain, qin);
         assertEq(aout, 500e6);
-        assertEq(IERC20(USDG).balanceOf(address(house)), 500e6, "house received exactly the USDG");
-        assertEq(makerUsdg - IERC20(USDG).balanceOf(maker), 500e6, "from the maker wallet");
+        assertEq(IERC20(USDC).balanceOf(address(house)), 500e6, "house received exactly the USDC");
+        assertEq(makerUsdc - IERC20(USDC).balanceOf(maker), 500e6, "from the maker wallet");
         assertEq(houseNvda - IERC20(NVDA).balanceOf(address(house)), ain);
         (uint248 nv,) = aqua.rawBalances(maker, address(router), strategyHash, NVDA);
         assertEq(nv, ain, "Aqua push credited the maker's strategy");
@@ -213,13 +213,13 @@ contract NorenDutchDecayTest is PegBase {
     function test_roundingFavoursTheMaker() public {
         _startNow();
         vm.warp(vm.getBlockTimestamp() + 17 minutes);
-        (, uint256 y) = house.quote(order, NVDA, USDG, 3.3e18 + 7, true, ID);
-        (uint256 x2,) = house.quote(order, NVDA, USDG, y, false, ID);
+        (, uint256 y) = house.quote(order, NVDA, USDC, 3.3e18 + 7, true, ID);
+        (uint256 x2,) = house.quote(order, NVDA, USDC, y, false, ID);
         assertLe(x2, 3.3e18 + 7, "exact-out of the exact-in output never needs more than was put in");
-        assertGe(x2 + 1e13, 3.3e18 + 7, "within one USDG price step");
-        (uint256 x3,) = house.quote(order, NVDA, USDG, y + 1, false, ID);
-        assertGt(x3, 3.3e18 + 7, "one more micro-USDG needs more NVDA than the exact-in amount");
-        (, uint256 y1) = house.quote(order, NVDA, USDG, 1.65e18, true, ID);
+        assertGe(x2 + 1e13, 3.3e18 + 7, "within one USDC price step");
+        (uint256 x3,) = house.quote(order, NVDA, USDC, y + 1, false, ID);
+        assertGt(x3, 3.3e18 + 7, "one more micro-USDC needs more NVDA than the exact-in amount");
+        (, uint256 y1) = house.quote(order, NVDA, USDC, 1.65e18, true, ID);
         assertLe(2 * y1, y, "splitting never beats one fill");
     }
 
@@ -228,19 +228,19 @@ contract NorenDutchDecayTest is PegBase {
         bytes memory td = house.takerData(true, 0, ID);
         vm.prank(taker);
         vm.expectRevert(abi.encodeWithSelector(NorenDutchDecay.NorenDutchDecayTakerNotHouse.selector, taker));
-        router.swap(order, NVDA, USDG, 1e18, td);
+        router.swap(order, NVDA, USDC, 1e18, td);
     }
 
     function test_noOpenAuctionOrFutureStartReverts() public {
         vm.expectRevert(abi.encodeWithSelector(NorenDutchDecay.NorenDutchDecayNoActiveAuction.selector, ID));
-        house.quote(order, NVDA, USDG, 1e18, true, ID);
+        house.quote(order, NVDA, USDC, 1e18, true, ID);
         house.setStart(ID, block.timestamp + 1);
         vm.expectRevert(abi.encodeWithSelector(NorenDutchDecay.NorenDutchDecayNoActiveAuction.selector, ID));
-        house.quote(order, NVDA, USDG, 1e18, true, ID);
+        house.quote(order, NVDA, USDC, 1e18, true, ID);
         // an auction id the house never opened
         _startNow();
         vm.expectRevert(abi.encodeWithSelector(NorenDutchDecay.NorenDutchDecayNoActiveAuction.selector, bytes32(uint256(8))));
-        house.quote(order, NVDA, USDG, 1e18, true, bytes32(uint256(8)));
+        house.quote(order, NVDA, USDC, 1e18, true, bytes32(uint256(8)));
     }
 
     function test_stalePriceStillRefusesToQuote() public {
@@ -249,7 +249,7 @@ contract NorenDutchDecayTest is PegBase {
         vm.warp(updatedAt + MAX_AGE_CLOSED + 1);
         house.setStart(ID, block.timestamp);
         vm.expectRevert();
-        house.quote(order, NVDA, USDG, 1e18, true, ID);
+        house.quote(order, NVDA, USDC, 1e18, true, ID);
     }
 
     function test_badArgsAreRejected() public {
@@ -277,7 +277,7 @@ contract NorenDutchDecayTest is PegBase {
         _ship(maker, address(router), o, NVDA, 1_000e6, 0);
         _startNow();
         vm.expectRevert(NorenDutchDecay.NorenDutchDecayBadArgs.selector);
-        house.quote(o, NVDA, USDG, 1e18, true, ID);
+        house.quote(o, NVDA, USDC, 1e18, true, ID);
     }
 
     function buildArgs(NorenDutchDecayArgsBuilder.Args memory a) external pure returns (bytes memory) {

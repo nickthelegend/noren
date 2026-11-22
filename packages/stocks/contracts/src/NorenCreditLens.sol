@@ -44,7 +44,7 @@ contract NorenCreditLens {
       valueUsd8 = INorenShareVault(c).sharesValueUsd8(amount, true);
     } else {
       NorenAssetOracle o = credit.oracle();
-      if (c == address(credit.usdg()) || !o.isSupported(c)) revert CollateralNotAccepted(collateral);
+      if (c == address(credit.usdc()) || !o.isSupported(c)) revert CollateralNotAccepted(collateral);
       valueUsd8 = o.riskValueUsd8(c, amount);
     }
     (,, uint16 ratioBps, uint256 available) = credit.creditTerms(borrower);
@@ -56,16 +56,16 @@ contract NorenCreditLens {
     limitUsdc6 = Math.min(valueUsd8.mulDiv(BPS, uint256(ratioBps) * USDC6_TO_USD8), available);
   }
 
-  /// @notice A share-backed line's yield now: unharvested (USDG, 6 decimals), and what yield already
-  /// repaid on Robinhood (Arc USDC credited, USDG paid to the vault).
-  function lineYield(bytes32 lineId) external view returns (uint256 pendingUsdg, uint256 paidUsdc6, uint256 paidUsdg) {
+  /// @notice A share-backed line's yield now: unharvested (USDC, 6 decimals), and what yield already
+  /// repaid on Robinhood (Arc USDC credited, USDC paid to the vault).
+  function lineYield(bytes32 lineId) external view returns (uint256 pendingUsdc, uint256 paidUsdc6, uint256 paidUsdc) {
     NorenCredit.Line memory l = credit.line(lineId);
     (uint256 feeIndex, uint256 pending, uint256 paid6, uint256 paidG) = credit.lineYieldState(lineId);
-    pendingUsdg = pending;
+    pendingUsdc = pending;
     if (credit.shareVaultStatus(l.collateral) != 0 && l.collateralAmount != 0) {
       uint256 acc = INorenShareVault(l.collateral).feesPerShare();
-      if (acc > feeIndex) pendingUsdg += l.collateralAmount.mulDiv(acc - feeIndex, ACC);
+      if (acc > feeIndex) pendingUsdc += l.collateralAmount.mulDiv(acc - feeIndex, ACC);
     }
-    return (pendingUsdg, paid6, paidG);
+    return (pendingUsdc, paid6, paidG);
   }
 }

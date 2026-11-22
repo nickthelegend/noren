@@ -99,7 +99,7 @@ contract Warm is Script {
     forwarder = credit.forwarder();
     owner = credit.owner();
 
-    address[10] memory all = [RH.USDG, RH.WETH, RH.TSLA, RH.AAPL, RH.NVDA, RH.SPY, RH.AMZN, RH.MSFT, RH.GOOGL, RH.META];
+    address[10] memory all = [RH.USDC, RH.WETH, RH.TSLA, RH.AAPL, RH.NVDA, RH.SPY, RH.AMZN, RH.MSFT, RH.GOOGL, RH.META];
     address[4] memory spenders = [address(gateway), address(credit), address(vault), merchant];
     address[4] memory people = [customer, merchant, owner, forwarder];
     for (uint256 i; i < all.length; ++i) {
@@ -123,9 +123,9 @@ contract Warm is Script {
     (uint8 v, bytes32 r, bytes32 s) = vm.sign(UNDERWRITER_KEY, credit.hashAttestation(a));
     credit.applyAttestation(a, abi.encodePacked(r, s, v));
 
-    // Payments: USDG (approve and permit), Stock Tokens (approve and permit), ETH
-    _pay('warm-usdg', RH.USDG, false);
-    _pay('warm-usdg-permit', RH.USDG, true);
+    // Payments: USDC (approve and permit), Stock Tokens (approve and permit), ETH
+    _pay('warm-usdc', RH.USDC, false);
+    _pay('warm-usdc-permit', RH.USDC, true);
     _pay('warm-nvda', RH.NVDA, false);
     _pay('warm-tsla-permit', RH.TSLA, true);
     _pay('warm-aapl', RH.AAPL, false);
@@ -145,7 +145,7 @@ contract Warm is Script {
     // Pay in 3 with NVDA and with ETH, repay, liquidation views
     uint256 planId = _plan('warm-plan-nvda', RH.NVDA);
     vm.startPrank(customer);
-    IERC20(RH.USDG).approve(address(credit), type(uint256).max);
+    IERC20(RH.USDC).approve(address(credit), type(uint256).max);
     credit.repay(planId, 1);
     vm.stopPrank();
     credit.planLiquidatable(planId);
@@ -173,7 +173,7 @@ contract Warm is Script {
 
     // Vault: LP deposit/redeem by the customer, inventory purchase
     vm.startPrank(customer);
-    IERC20(RH.USDG).approve(address(vault), type(uint256).max);
+    IERC20(RH.USDC).approve(address(vault), type(uint256).max);
     vault.deposit(100e6, customer);
     vault.redeem(vault.balanceOf(customer), customer, customer);
     vault.buyInventory(RH.NVDA, 1e15, type(uint256).max);
@@ -202,7 +202,7 @@ contract Warm is Script {
       IERC20(a).balanceOf(keeper);
       IERC20(a).allowance(customer, address(vs[i]));
       liquidity.bestAskForAsset(a, 1e15);
-      liquidity.bestQuoteForUsdg(a, 10e6);
+      liquidity.bestQuoteForUsdc(a, 10e6);
     }
     vm.startPrank(customer);
     vs[0].depositETH{value: 1 ether}(customer);
@@ -210,7 +210,7 @@ contract Warm is Script {
       IERC20(vs[i].asset()).approve(address(vs[i]), 1e18);
       vs[i].deposit(1e18, customer);
     }
-    IERC20(RH.USDG).approve(address(liquidity), type(uint256).max);
+    IERC20(RH.USDC).approve(address(liquidity), type(uint256).max);
     liquidity.buyFromMakers(RH.WETH, 0.1 ether, type(uint256).max, customer);
     liquidity.buyFromMakers(vs[1].asset(), 1e17, type(uint256).max, customer);
     uint256 sh = vs[0].balanceOf(customer);
@@ -221,14 +221,14 @@ contract Warm is Script {
     borrow.borrow(100e6, customer);
     borrow.healthFactor(customer);
     borrow.liquidationPriceUsd8(customer, vs[0]);
-    IERC20(RH.USDG).approve(address(borrow), type(uint256).max);
+    IERC20(RH.USDC).approve(address(borrow), type(uint256).max);
     borrow.repay(customer, type(uint256).max);
     borrow.unlock(vs[0], sh / 4, customer);
     vs[0].redeemETH(sh / 8, payable(customer), customer);
     vs[0].redeemInKind(sh / 8, customer, customer);
     vs[2].redeem(vs[2].maxRedeem(customer), customer, customer);
     borrow.unlock(vs[0], borrow.lockedShares(customer, address(vs[0])), customer);
-    borrow.borrow(borrow.borrowLimitUsdg(customer), customer);
+    borrow.borrow(borrow.borrowLimitUsdc(customer), customer);
     // loans that pay themselves down: a fill on the locked nNVDA strategy, then a keeper harvest
     liquidity.buyFromMakers(vs[1].asset(), 1e16, type(uint256).max, customer);
     vm.stopPrank();
@@ -275,15 +275,15 @@ contract Warm is Script {
         oracle.valueUsd8(assets[i], 1e18);
       }
       liquidity.bestQuoteForAsset(assets[i], 1e18);
-      (address c0, address c1) = RH.USDG < assets[i] ? (RH.USDG, assets[i]) : (assets[i], RH.USDG);
+      (address c0, address c1) = RH.USDC < assets[i] ? (RH.USDC, assets[i]) : (assets[i], RH.USDC);
       try IV4QuoterWarm(RH.V4_QUOTER).quoteExactInputSingle(
         IV4QuoterWarm.QuoteExactSingleParams(IV4QuoterWarm.PoolKey(c0, c1, 3000, 60, address(0)), c0 == assets[i], 1e18, '')
       ) {} catch {}
     }
     if (maker == address(0)) return;
     liquidity.strategiesOf(maker);
-    liquidity.makerFeesUsdg(maker);
-    IERC20(RH.USDG).balanceOf(maker);
+    liquidity.makerFeesUsdc(maker);
+    IERC20(RH.USDC).balanceOf(maker);
     // Pay in 3 plan liquidated through makers after a real Stock Token multiplier cut (simulation only)
     uint256 planId = _plan('warm-plan-aqua-liq', RH.NVDA);
     uint256 m = oracle.multiplier(RH.NVDA);
@@ -323,7 +323,7 @@ contract Warm is Script {
     bytes32 id = keccak256(bytes(tag));
     vm.prank(merchant);
     gateway.createInvoice(id, 100e6, uint64(block.timestamp + 1 days));
-    (uint256 col,) = oracle.assetForUsd8(asset, oracle.usdgToUsd8(100e6, Math.Rounding.Ceil) * 15_000 / 10_000, 0);
+    (uint256 col,) = oracle.assetForUsd8(asset, oracle.usdcToUsd8(100e6, Math.Rounding.Ceil) * 15_000 / 10_000, 0);
     vm.startPrank(customer);
     IERC20(asset).approve(address(credit), col);
     planId = credit.openPlan(id, merchant, asset, col);
@@ -334,7 +334,7 @@ contract Warm is Script {
     bytes32 id = keccak256(bytes(tag));
     vm.prank(merchant);
     gateway.createInvoice(id, 50e6, uint64(block.timestamp + 1 days));
-    (uint256 col,) = oracle.assetForUsd8(RH.WETH, oracle.usdgToUsd8(50e6, Math.Rounding.Ceil) * 15_000 / 10_000, 0);
+    (uint256 col,) = oracle.assetForUsd8(RH.WETH, oracle.usdcToUsd8(50e6, Math.Rounding.Ceil) * 15_000 / 10_000, 0);
     vm.prank(customer);
     credit.openPlan{value: col}(id, merchant, address(0), col);
   }

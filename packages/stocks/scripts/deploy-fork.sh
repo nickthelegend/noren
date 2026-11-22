@@ -10,7 +10,7 @@ case "$RPC" in http://127.0.0.1:*) ;; *) echo "Refusing: deploy-fork only target
 [ "$(cast chain-id --rpc-url "$RPC" 2>/dev/null)" = 4663 ] || { echo "Start the fork first: sh scripts/fork.sh" >&2; exit 1; }
 
 # Anvil dev accounts (public test mnemonic): #0 owner/LP, #1 demo customer, #2 demo merchant,
-# #3 Aqua maker (a merchant with idle USDG), #4 liquidation keeper,
+# #3 Aqua maker (a merchant with idle USDC), #4 liquidation keeper,
 # #7 stand-in World ID attester when NOREN_WORLD_ATTESTER_KEY is not configured,
 # #8 stand-in CRE forwarder on the fork, #9 underwriter signer on the fork.
 OWNER=0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
@@ -37,7 +37,7 @@ fi
 INTERVAL="${NOREN_RH_INSTALLMENT_INTERVAL:-1209600}"
 GRACE="${NOREN_RH_GRACE:-259200}"
 POOL_MANAGER=0x8366a39CC670B4001A1121B8F6A443A643e40951
-USDG=0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168
+USDC=0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168
 NVDA=0xd0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC
 TSLA=0x322F0929c4625eD5bAd873c95208D54E1c003b2d
 AAPL=0xaF3D76f1834A1d425780943C99Ea8A608f8a93f9
@@ -65,8 +65,8 @@ DEPLOY_BLOCK=$(cast block-number --rpc-url "$RPC")
 cast rpc --rpc-url "$RPC" anvil_impersonateAccount "$POOL_MANAGER" >/dev/null
 cast rpc --rpc-url "$RPC" anvil_setBalance "$POOL_MANAGER" 0x56BC75E2D63100000 >/dev/null
 send_pm() { cast send --rpc-url "$RPC" --unlocked --from "$POOL_MANAGER" "$1" 'transfer(address,uint256)' "$2" "$3" --json | jq -r .transactionHash; }
-TX_LP_FUND=$(send_pm $USDG $OWNER 250000000000)
-TX_CUST_USDG=$(send_pm $USDG $CUSTOMER 5000000000)
+TX_LP_FUND=$(send_pm $USDC $OWNER 250000000000)
+TX_CUST_USDC=$(send_pm $USDC $CUSTOMER 5000000000)
 TX_CUST_NVDA=$(send_pm $NVDA $CUSTOMER 20000000000000000000)
 TX_CUST_TSLA=$(send_pm $TSLA $CUSTOMER 10000000000000000000)
 TX_CUST_AAPL=$(send_pm $AAPL $CUSTOMER 10000000000000000000)
@@ -74,12 +74,12 @@ TX_CUST_AAPL=$(send_pm $AAPL $CUSTOMER 10000000000000000000)
 for T in 0x117cc2133c37B721F49dE2A7a74833232B3B4C0C 0xe93237C50D904957Cf27E7B1133b510C669c2e74 0x12f190a9F9d7D37a250758b26824B97CE941bF54 0x2e0847E8910a9732eB3fb1bb4b70a580ADAD4FE3 0xc0D6457C16Cc70d6790Dd43521C899C87ce02f35; do
   send_pm $T $CUSTOMER 10000000000000000000 >/dev/null
 done
-TX_MAKER_USDG=$(send_pm $USDG $MAKER 100000000000)
+TX_MAKER_USDC=$(send_pm $USDC $MAKER 100000000000)
 cast rpc --rpc-url "$RPC" anvil_stopImpersonatingAccount "$POOL_MANAGER" >/dev/null
-cast send --rpc-url "$RPC" --private-key "$OWNER_KEY" $USDG 'approve(address,uint256)' "$VAULT" 250000000000 >/dev/null
+cast send --rpc-url "$RPC" --private-key "$OWNER_KEY" $USDC 'approve(address,uint256)' "$VAULT" 250000000000 >/dev/null
 TX_LP_DEPOSIT=$(cast send --rpc-url "$RPC" --private-key "$OWNER_KEY" "$VAULT" 'deposit(uint256,address)' 250000000000 "$OWNER" --json | jq -r .transactionHash)
 
-# Aqua maker: ships NorenOraclePeg strategies for NVDA, TSLA, AAPL, SPY, MSFT, AMZN, GOOGL, META and WETH (10,000 USDG each) and registers them.
+# Aqua maker: ships NorenOraclePeg strategies for NVDA, TSLA, AAPL, SPY, MSFT, AMZN, GOOGL, META and WETH (10,000 USDC each) and registers them.
 STRATEGIES="[]"
 if [ "${NOREN_AQUA_SEED_MAKERS:-1}" = 1 ]; then
   SEED="$(NOREN_RH_LIQUIDITY=$LIQUIDITY forge script script/SeedMakers.s.sol:SeedMakers --rpc-url "$RPC" --broadcast --private-key "$MAKER_KEY" 2>&1)" || { echo "$SEED" >&2; exit 1; }
@@ -110,7 +110,7 @@ cat >"$ROOT/.fork/deployment.json" <<JSON
   "demoMaker": "$MAKER",
   "demoKeeper": "$KEEPER",
   "makerStrategies": $STRATEGIES,
-  "usdg": "$USDG",
+  "usdc": "$USDC",
   "weth": "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73",
   "owner": "$OWNER",
   "underwriter": "$UNDERWRITER",
@@ -119,7 +119,7 @@ cat >"$ROOT/.fork/deployment.json" <<JSON
   "demoMerchant": "$MERCHANT",
   "installmentInterval": $INTERVAL,
   "gracePeriod": $GRACE,
-  "seedTxs": {"lpFund": "$TX_LP_FUND", "lpDeposit": "$TX_LP_DEPOSIT", "customerUsdg": "$TX_CUST_USDG", "customerNvda": "$TX_CUST_NVDA", "customerTsla": "$TX_CUST_TSLA", "customerAapl": "$TX_CUST_AAPL", "makerUsdg": "$TX_MAKER_USDG"}
+  "seedTxs": {"lpFund": "$TX_LP_FUND", "lpDeposit": "$TX_LP_DEPOSIT", "customerUsdc": "$TX_CUST_USDC", "customerNvda": "$TX_CUST_NVDA", "customerTsla": "$TX_CUST_TSLA", "customerAapl": "$TX_CUST_AAPL", "makerUsdc": "$TX_MAKER_USDC"}
 }
 JSON
 cat "$ROOT/.fork/deployment.json"

@@ -26,7 +26,7 @@ contract NorenAssetOracle is Ownable2Step {
     address feed;
     uint32 maxAgeOpen;
     uint32 maxAgeClosed;
-    bool marketHours; // true for Stock Tokens (24/5); false for 24/7 assets (ETH, USDG)
+    bool marketHours; // true for Stock Tokens (24/5); false for 24/7 assets (ETH, USDC)
     bool applyUiMultiplier; // true for Stock Tokens
     bool enabled;
   }
@@ -38,12 +38,12 @@ contract NorenAssetOracle is Ownable2Step {
     bool marketClosed;
   }
 
-  address public immutable usdg;
+  address public immutable usdc;
   mapping(address asset => AssetConfig) public assetConfig;
   address[] internal _assets;
   mapping(uint256 utcDay => bool) public holiday;
-  /// @notice USDG must trade within this band of $1 for any conversion to succeed.
-  uint16 public usdgDepegBps = 200;
+  /// @notice USDC must trade within this band of $1 for any conversion to succeed.
+  uint16 public usdcDepegBps = 200;
   /// @notice Extra haircut applied to Stock Token value for new risk taken while markets are closed.
   uint16 public closedHaircutBps = 500;
   /// @notice Chainlink L2 Sequencer Uptime feed for Robinhood Chain (an Arbitrum Orbit L2); zero =
@@ -56,7 +56,7 @@ contract NorenAssetOracle is Ownable2Step {
   event AssetConfigured(address indexed asset, address indexed feed, uint32 maxAgeOpen, uint32 maxAgeClosed, bool marketHours, bool applyUiMultiplier);
   event AssetDisabled(address indexed asset);
   event HolidaySet(uint256 indexed utcDay, bool closed);
-  event RiskParamsSet(uint16 usdgDepegBps, uint16 closedHaircutBps);
+  event RiskParamsSet(uint16 usdcDepegBps, uint16 closedHaircutBps);
   event SequencerUptimeFeedSet(address indexed feed, uint32 gracePeriod);
 
   error AssetNotSupported(address asset);
@@ -64,16 +64,16 @@ contract NorenAssetOracle is Ownable2Step {
   error IncompleteRound(address asset, uint80 roundId, uint80 answeredInRound);
   error FuturePrice(address asset, uint256 updatedAt);
   error StalePrice(address asset, uint256 updatedAt, uint256 maxAge);
-  error UsdgDepeg(uint256 priceUsd8);
+  error UsdcDepeg(uint256 priceUsd8);
   error BadConfig();
   error AssetPaused(address asset);
   error AccountBlocked(address asset, address account);
   error SequencerDown();
   error SequencerGracePeriod(uint256 upSince, uint32 gracePeriod);
 
-  constructor(address owner_, address usdg_) Ownable(owner_) {
-    if (usdg_ == address(0)) revert BadConfig();
-    usdg = usdg_;
+  constructor(address owner_, address usdc_) Ownable(owner_) {
+    if (usdc_ == address(0)) revert BadConfig();
+    usdc = usdc_;
   }
 
   // ---------------------------------------------------------------- admin
@@ -105,7 +105,7 @@ contract NorenAssetOracle is Ownable2Step {
 
   function setRiskParams(uint16 depegBps, uint16 haircutBps) external onlyOwner {
     if (depegBps > 1_000 || haircutBps > 5_000) revert BadConfig();
-    usdgDepegBps = depegBps;
+    usdcDepegBps = depegBps;
     closedHaircutBps = haircutBps;
     emit RiskParamsSet(depegBps, haircutBps);
   }
@@ -165,11 +165,11 @@ contract NorenAssetOracle is Ownable2Step {
     p.marketClosed = closed;
   }
 
-  /// @notice Validated USDG/USD price; reverts outside the depeg band.
-  function usdgPrice() public view returns (uint256 usd8) {
-    usd8 = price(usdg).usd8;
-    uint256 band = USD8 * usdgDepegBps / BPS;
-    if (usd8 < USD8 - band || usd8 > USD8 + band) revert UsdgDepeg(usd8);
+  /// @notice Validated USDC/USD price; reverts outside the depeg band.
+  function usdcPrice() public view returns (uint256 usd8) {
+    usd8 = price(usdc).usd8;
+    uint256 band = USD8 * usdcDepegBps / BPS;
+    if (usd8 < USD8 - band || usd8 > USD8 + band) revert UsdcDepeg(usd8);
   }
 
   /// @notice 1e18-scaled shares per raw token unit (1e18 for non-stock assets).
@@ -202,14 +202,14 @@ contract NorenAssetOracle is Ownable2Step {
     amount = amount.mulDiv(gross, BPS, Math.Rounding.Ceil);
   }
 
-  /// @notice USDG (6 decimals) to USD (8 decimals) at the validated USDG/USD price.
-  function usdgToUsd8(uint256 amountUsdg, Math.Rounding r) public view returns (uint256) {
-    return amountUsdg.mulDiv(usdgPrice(), 1e6, r);
+  /// @notice USDC (6 decimals) to USD (8 decimals) at the validated USDC/USD price.
+  function usdcToUsd8(uint256 amountUsdc, Math.Rounding r) public view returns (uint256) {
+    return amountUsdc.mulDiv(usdcPrice(), 1e6, r);
   }
 
-  /// @notice USD (8 decimals) to USDG (6 decimals) at the validated USDG/USD price.
-  function usd8ToUsdg(uint256 usd8, Math.Rounding r) public view returns (uint256) {
-    return usd8.mulDiv(1e6, usdgPrice(), r);
+  /// @notice USD (8 decimals) to USDC (6 decimals) at the validated USDC/USD price.
+  function usd8ToUsdc(uint256 usd8, Math.Rounding r) public view returns (uint256) {
+    return usd8.mulDiv(1e6, usdcPrice(), r);
   }
 
   /// @notice Reverts with a readable error if a Stock Token is paused or either party is

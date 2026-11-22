@@ -57,7 +57,7 @@ it('fresh wallet with Stock Tokens: tier 1 floor, fully secured line opens', asy
   await sdk.applyAttestation(signed)
   const terms = await sdk.creditTerms(fresh.address)
   expect(terms.tier).toBe(decision.terms!.tier)
-  const limit = terms.limitUsdg < 100_000_000n ? terms.limitUsdg : 100_000_000n
+  const limit = terms.limitUsdc < 100_000_000n ? terms.limitUsdc : 100_000_000n
   const line = await sdk.openCreditLine({ collateral: STOCKS.NVDA, collateralAmount: 10n ** 18n, limitUsdc6: limit, expiry: BigInt(Math.floor(Date.now() / 1000) + 7 * 86400) })
   expect(line.collateralValueUsd8 * 10000n).toBeGreaterThanOrEqual(limit * 100n * BigInt(terms.ratioBps))
 }, 180_000)

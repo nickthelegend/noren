@@ -203,7 +203,7 @@ contract NorenCreditLineTest is RobinhoodBase {
   function test_pastDueLineLiquidation() public {
     _open();
     _report(300e6, 100e6, uint64(block.timestamp));
-    _allowFrozen247Feeds(); // 30 days on a frozen fork: no new USDG heartbeat can arrive
+    _allowFrozen247Feeds(); // 30 days on a frozen fork: no new USDC heartbeat can arrive
     _stocksOpenAgainWithFrozenFeeds();
     vm.warp(uint256(expiry) + GRACE);
     (bool pastDue,) = credit.lineLiquidatable(lineId);
@@ -211,15 +211,15 @@ contract NorenCreditLineTest is RobinhoodBase {
     vm.warp(uint256(expiry) + GRACE + 1);
     (pastDue,) = credit.lineLiquidatable(lineId);
     assertTrue(pastDue);
-    uint256 owed = oracle.usd8ToUsdg(200e6 * 100, _ceil());
-    _fund(RH.USDG, liquidator, owed);
-    uint256 idle = vault.idleUsdg();
+    uint256 owed = oracle.usd8ToUsdc(200e6 * 100, _ceil());
+    _fund(RH.USDC, liquidator, owed);
+    uint256 idle = vault.idleUsdc();
     vm.startPrank(liquidator);
-    usdg.approve(address(credit), owed);
+    usdc.approve(address(credit), owed);
     vm.recordLogs();
     uint256 seized = credit.liquidateLine(lineId);
     vm.stopPrank();
-    assertEq(vault.idleUsdg(), idle + owed, 'treasury receives the outstanding Arc debt');
+    assertEq(vault.idleUsdc(), idle + owed, 'treasury receives the outstanding Arc debt');
     assertEq(tsla.balanceOf(liquidator), seized);
     assertEq(tsla.balanceOf(customer), col - seized);
     assertEq(uint8(credit.line(lineId).status), uint8(NorenCredit.LineStatus.Liquidated));

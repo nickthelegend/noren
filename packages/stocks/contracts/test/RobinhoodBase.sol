@@ -33,7 +33,7 @@ interface IPermitToken {
 }
 
 /// @notice Shared fixture. Runs only against a fork of Robinhood Chain mainnet (chain 4663):
-/// real USDG, WETH, Stock Tokens and Chainlink feeds. Balances come from impersonating a real
+/// real USDC, WETH, Stock Tokens and Chainlink feeds. Balances come from impersonating a real
 /// holder (the Uniswap v4 PoolManager), never from deal() on a token.
 abstract contract RobinhoodBase is Test {
   bytes32 internal constant PERMIT_TYPEHASH =
@@ -48,7 +48,7 @@ abstract contract RobinhoodBase is Test {
   NorenLiquidity internal liquidity;
   IAqua internal aqua = IAqua(RH.AQUA);
 
-  IERC20 internal usdg = IERC20(RH.USDG);
+  IERC20 internal usdc = IERC20(RH.USDC);
   IWETH internal weth = IWETH(RH.WETH);
   IERC20 internal nvda = IERC20(RH.NVDA);
   IERC20 internal tsla = IERC20(RH.TSLA);
@@ -71,11 +71,11 @@ abstract contract RobinhoodBase is Test {
     (customer, customerKey) = makeAddrAndKey('customer');
     (underwriter, underwriterKey) = makeAddrAndKey('underwriter');
 
-    oracle = new NorenAssetOracle(owner, RH.USDG);
-    vault = new NorenVault(owner, usdg, oracle);
-    gateway = new NorenGateway(owner, usdg, weth, oracle, INorenVault(address(vault)));
+    oracle = new NorenAssetOracle(owner, RH.USDC);
+    vault = new NorenVault(owner, usdc, oracle);
+    gateway = new NorenGateway(owner, usdc, weth, oracle, INorenVault(address(vault)));
     credit = new NorenCredit(
-      owner, usdg, weth, oracle, INorenVault(address(vault)), gateway, underwriter, forwarder, _params(INTERVAL, GRACE)
+      owner, usdc, weth, oracle, INorenVault(address(vault)), gateway, underwriter, forwarder, _params(INTERVAL, GRACE)
     );
 
     require(RH.AQUA.code.length > 0, 'official Aqua registry missing on this fork');
@@ -97,16 +97,16 @@ abstract contract RobinhoodBase is Test {
     gateway.setSpread(RH.AAPL, 50);
     vm.stopPrank();
 
-    _fund(RH.USDG, lp, 200_000e6);
+    _fund(RH.USDC, lp, 200_000e6);
     vm.startPrank(lp);
-    usdg.approve(address(vault), type(uint256).max);
+    usdc.approve(address(vault), type(uint256).max);
     vault.deposit(100_000e6, lp);
     vm.stopPrank();
   }
 
-  /// @dev A maker funds its own wallet with real USDG, approves Aqua once, ships a NorenOraclePeg
+  /// @dev A maker funds its own wallet with real USDC, approves Aqua once, ships a NorenOraclePeg
   /// strategy to the router and registers it with NorenLiquidity.
-  function _shipMaker(address maker, address asset, uint256 usdgAmount, uint16 bidBps, uint16 askBps, uint64 salt)
+  function _shipMaker(address maker, address asset, uint256 usdcAmount, uint16 bidBps, uint16 askBps, uint64 salt)
     internal
     returns (bytes32 strategyHash)
   {
@@ -118,15 +118,15 @@ abstract contract RobinhoodBase is Test {
       maxPriceUsd8: 0,
       salt: salt
     });
-    if (usdg.balanceOf(maker) < usdgAmount) _fund(RH.USDG, maker, usdgAmount - usdg.balanceOf(maker));
+    if (usdc.balanceOf(maker) < usdcAmount) _fund(RH.USDC, maker, usdcAmount - usdc.balanceOf(maker));
     (ISwapVMRouter.Order memory o,) = liquidity.buildOrder(maker, asset, t);
     address[] memory tokens = new address[](2);
-    tokens[0] = RH.USDG;
+    tokens[0] = RH.USDC;
     tokens[1] = asset;
     uint256[] memory amounts = new uint256[](2);
-    amounts[0] = usdgAmount;
+    amounts[0] = usdcAmount;
     vm.startPrank(maker);
-    usdg.approve(RH.AQUA, type(uint256).max);
+    usdc.approve(RH.AQUA, type(uint256).max);
     aqua.ship(address(swapRouter), abi.encode(o), tokens, amounts);
     strategyHash = liquidity.register(asset, t);
     vm.stopPrank();
@@ -159,7 +159,7 @@ abstract contract RobinhoodBase is Test {
     NorenCredit.Attestation memory a = NorenCredit.Attestation({
       borrower: borrower,
       tier: tier,
-      limitUsdg: limit,
+      limitUsdc: limit,
       collateralRatioBps: ratio,
       nonce: credit.attestationNonce(borrower),
       expiry: uint64(block.timestamp + 30 days)
@@ -216,11 +216,11 @@ abstract contract RobinhoodBase is Test {
   }
 
   /// @dev A fork freezes every feed at the fork block, so a test that jumps days ahead cannot see
-  /// the next USDG/ETH heartbeat. Widen only the 24/7 assets' max age (an owner config call on the
+  /// the next USDC/ETH heartbeat. Widen only the 24/7 assets' max age (an owner config call on the
   /// real feeds) for tests that exercise the stock-market calendar.
   function _allowFrozen247Feeds() internal {
     vm.startPrank(owner);
-    oracle.setAsset(RH.USDG, RH.FEED_USDG, 60 days, 60 days, false, false);
+    oracle.setAsset(RH.USDC, RH.FEED_USDC, 60 days, 60 days, false, false);
     oracle.setAsset(RH.WETH, RH.FEED_ETH, 60 days, 60 days, false, false);
     vm.stopPrank();
   }

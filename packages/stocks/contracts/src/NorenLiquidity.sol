@@ -12,7 +12,7 @@ import {IAqua, ISwapVMRouter, INorenLiquidity} from './interfaces/IAquaSwapVM.so
 /// @title NorenLiquidity
 /// @notice Noren's liquidity and liquidation layer on 1inch Aqua + SwapVM (Robinhood Chain).
 ///
-/// Makers (merchants or LPs with idle USDG) keep USDG in their own wallets, approve Aqua once and
+/// Makers (merchants or LPs with idle USDC) keep USDC in their own wallets, approve Aqua once and
 /// ship an Aqua strategy whose SwapVM program is a single NorenOraclePeg instruction: buy a Stock
 /// Token or WETH at the Chainlink price minus a bid spread, and resell it at the Chainlink price
 /// plus an ask spread. This contract builds that canonical program (feeds and maximum ages come
@@ -55,15 +55,15 @@ contract NorenLiquidity is Ownable2Step, ReentrancyGuard, INorenLiquidity {
     uint16 askSpreadBps;
     uint64 registeredAt;
     uint32 fills;
-    uint256 volumeUsdg; // USDG paid out by the maker through Noren
-    uint256 feesUsdg; // spread earned: Chainlink value of the asset bought minus USDG paid
+    uint256 volumeUsdc; // USDC paid out by the maker through Noren
+    uint256 feesUsdc; // spread earned: Chainlink value of the asset bought minus USDC paid
     bytes data; // SwapVM order data (the program)
   }
 
   IAqua public immutable aqua;
   ISwapVMRouter public immutable router;
   NorenAssetOracle public immutable oracle;
-  IERC20 public immutable usdg;
+  IERC20 public immutable usdc;
   uint8 public immutable pegOpcode;
 
   /// @notice Widest bid spread a strategy may register with (customers pay it).
@@ -75,7 +75,7 @@ contract NorenLiquidity is Ownable2Step, ReentrancyGuard, INorenLiquidity {
   mapping(bytes32 strategyHash => Strategy) internal _strategies;
   mapping(address asset => bytes32[]) internal _byAsset;
   mapping(address maker => bytes32[]) internal _byMaker;
-  mapping(address maker => uint256) public makerFeesUsdg;
+  mapping(address maker => uint256) public makerFeesUsdc;
   /// @notice When on, only owner-approved makers may register (anti-squatting switch; off by default).
   bool public makerAllowlist;
   mapping(address maker => bool) public approvedMaker;
@@ -90,23 +90,23 @@ contract NorenLiquidity is Ownable2Step, ReentrancyGuard, INorenLiquidity {
     address indexed asset,
     address taker,
     uint256 assetIn,
-    uint256 usdgOut,
-    uint256 oracleValueUsdg,
-    uint256 feeUsdg
+    uint256 usdcOut,
+    uint256 oracleValueUsdc,
+    uint256 feeUsdc
   );
-  /// @notice A maker sold `assetOut` of its inventory for `usdgIn` (ask side). fee = usdgIn - Chainlink value.
+  /// @notice A maker sold `assetOut` of its inventory for `usdcIn` (ask side). fee = usdcIn - Chainlink value.
   event MakerSale(
     bytes32 indexed strategyHash,
     address indexed maker,
     address indexed asset,
     address taker,
     uint256 assetOut,
-    uint256 usdgIn,
-    uint256 oracleValueUsdg,
-    uint256 feeUsdg
+    uint256 usdcIn,
+    uint256 oracleValueUsdc,
+    uint256 feeUsdc
   );
   event CollateralLiquidated(
-    address indexed asset, address indexed seller, uint256 amount, uint256 sold, uint256 bonus, uint256 proceedsUsdg, uint256 debtUsdg
+    address indexed asset, address indexed seller, uint256 amount, uint256 sold, uint256 bonus, uint256 proceedsUsdc, uint256 debtUsdc
   );
   event LimitsSet(uint16 maxSpreadBps, uint16 maxLiquidationSlippageBps, uint8 maxStrategiesPerAsset);
   event MakerAllowlistSet(bool on);
@@ -132,7 +132,7 @@ contract NorenLiquidity is Ownable2Step, ReentrancyGuard, INorenLiquidity {
     aqua = aqua_;
     router = router_;
     oracle = oracle_;
-    usdg = IERC20(oracle_.usdg());
+    usdc = IERC20(oracle_.usdc());
     pegOpcode = router_.NOREN_ORACLE_PEG_OPCODE();
   }
 
@@ -161,25 +161,25 @@ contract NorenLiquidity is Ownable2Step, ReentrancyGuard, INorenLiquidity {
 
   /// @notice The canonical Aqua order for `maker` pegging `asset` to its Chainlink feed, and its
   /// strategy hash (keccak256(abi.encode(order)), the hash SwapVM and Aqua use for Aqua orders).
-  /// Ship it with aqua.ship(router, abi.encode(order), [USDG, asset], [usdgAmount, assetAmount]).
+  /// Ship it with aqua.ship(router, abi.encode(order), [USDC, asset], [usdcAmount, assetAmount]).
   function buildOrder(address maker, address asset, PegTerms memory t)
     public
     view
     returns (ISwapVMRouter.Order memory o, bytes32 strategyHash)
   {
-    address usdg_ = address(usdg);
+    address usdc_ = address(usdc);
     (address feed, uint32 ageOpen, uint32 ageClosed, bool marketHours, bool ui, bool enabled) = oracle.assetConfig(asset);
-    if (!enabled || asset == usdg_) revert AssetNotSupported(asset);
-    (address usdgFeed, uint32 usdgAge,,,,) = oracle.assetConfig(usdg_);
+    if (!enabled || asset == usdc_) revert AssetNotSupported(asset);
+    (address usdcFeed, uint32 usdcAge,,,,) = oracle.assetConfig(usdc_);
     if (t.askSpreadBps != ONE_SIDED && t.askSpreadBps >= BPS) revert BadConfig();
     bytes memory args = abi.encodePacked(
-      abi.encodePacked(asset, usdg_, feed, usdgFeed),
-      abi.encodePacked(ageOpen, ageClosed, usdgAge),
+      abi.encodePacked(asset, usdc_, feed, usdcFeed),
+      abi.encodePacked(ageOpen, ageClosed, usdcAge),
       abi.encodePacked(
         t.bidSpreadBps,
         t.askSpreadBps,
         t.closedExtraBps,
-        oracle.usdgDepegBps(),
+        oracle.usdcDepegBps(),
         uint8((ui ? FLAG_UI_MULTIPLIER : 0) | (marketHours ? FLAG_MARKET_HOURS : 0))
       ),
       abi.encodePacked(t.minPriceUsd8, t.maxPriceUsd8)
@@ -193,7 +193,7 @@ contract NorenLiquidity is Ownable2Step, ReentrancyGuard, INorenLiquidity {
   // ================================================================ registry
 
   /// @notice Register the caller's shipped Aqua strategy so Noren routes conversions to it.
-  /// The strategy must already be shipped to the router with both USDG and `asset` as tokens.
+  /// The strategy must already be shipped to the router with both USDC and `asset` as tokens.
   function register(address asset, PegTerms calldata t) external returns (bytes32 strategyHash) {
     if (makerAllowlist && !approvedMaker[msg.sender]) revert MakerNotApproved(msg.sender);
     if (t.bidSpreadBps > maxSpreadBps) revert SpreadTooWide(t.bidSpreadBps, maxSpreadBps);
@@ -236,17 +236,17 @@ contract NorenLiquidity is Ownable2Step, ReentrancyGuard, INorenLiquidity {
 
   // ================================================================ quotes
 
-  /// @notice Best maker quote to receive exactly `usdgOut` USDG for `asset` (lowest asset in).
+  /// @notice Best maker quote to receive exactly `usdcOut` USDC for `asset` (lowest asset in).
   /// Makers whose quote reverts (stale feed, under-funded, docked, blocklisted) are skipped.
   /// Returns strategyHash = 0 when no maker can fill.
-  function bestQuoteForUsdg(address asset, uint256 usdgOut) public view returns (bytes32 strategyHash, uint256 assetIn) {
+  function bestQuoteForUsdc(address asset, uint256 usdcOut) public view returns (bytes32 strategyHash, uint256 assetIn) {
     bytes32[] storage list = _byAsset[asset];
     bytes memory td = _takerData(false, type(uint256).max, address(0));
     for (uint256 i; i < list.length; ++i) {
       Strategy storage s = _strategies[list[i]];
       if (!_transferable(asset, s.maker)) continue;
-      try router.quote(_order(s), asset, address(usdg), usdgOut, td) returns (uint256 ain, uint256 aout, bytes32) {
-        if (aout == usdgOut && ain != 0 && (strategyHash == bytes32(0) || ain < assetIn)) {
+      try router.quote(_order(s), asset, address(usdc), usdcOut, td) returns (uint256 ain, uint256 aout, bytes32) {
+        if (aout == usdcOut && ain != 0 && (strategyHash == bytes32(0) || ain < assetIn)) {
           strategyHash = list[i];
           assetIn = ain;
         }
@@ -254,34 +254,34 @@ contract NorenLiquidity is Ownable2Step, ReentrancyGuard, INorenLiquidity {
     }
   }
 
-  /// @notice Best maker quote for selling exactly `assetIn` of `asset` (highest USDG out).
-  function bestQuoteForAsset(address asset, uint256 assetIn) public view returns (bytes32 strategyHash, uint256 usdgOut) {
+  /// @notice Best maker quote for selling exactly `assetIn` of `asset` (highest USDC out).
+  function bestQuoteForAsset(address asset, uint256 assetIn) public view returns (bytes32 strategyHash, uint256 usdcOut) {
     bytes32[] storage list = _byAsset[asset];
     bytes memory td = _takerData(true, 0, address(0));
     for (uint256 i; i < list.length; ++i) {
       Strategy storage s = _strategies[list[i]];
       if (!_transferable(asset, s.maker)) continue;
-      try router.quote(_order(s), asset, address(usdg), assetIn, td) returns (uint256 ain, uint256 aout, bytes32) {
-        if (ain == assetIn && aout > usdgOut) {
+      try router.quote(_order(s), asset, address(usdc), assetIn, td) returns (uint256 ain, uint256 aout, bytes32) {
+        if (ain == assetIn && aout > usdcOut) {
           strategyHash = list[i];
-          usdgOut = aout;
+          usdcOut = aout;
         }
       } catch {}
     }
   }
 
-  /// @notice Best maker quote to buy exactly `assetOut` of `asset` with USDG (lowest USDG in, ask side).
+  /// @notice Best maker quote to buy exactly `assetOut` of `asset` with USDC (lowest USDC in, ask side).
   /// One-sided (buy-only) strategies and makers without enough inventory are skipped.
-  function bestAskForAsset(address asset, uint256 assetOut) public view returns (bytes32 strategyHash, uint256 usdgIn) {
+  function bestAskForAsset(address asset, uint256 assetOut) public view returns (bytes32 strategyHash, uint256 usdcIn) {
     bytes32[] storage list = _byAsset[asset];
     bytes memory td = _takerData(false, type(uint256).max, address(0));
     for (uint256 i; i < list.length; ++i) {
       Strategy storage s = _strategies[list[i]];
       if (s.askSpreadBps == ONE_SIDED || !_transferable(asset, s.maker)) continue;
-      try router.quote(_order(s), address(usdg), asset, assetOut, td) returns (uint256 uin, uint256 aout, bytes32) {
-        if (aout == assetOut && uin != 0 && (strategyHash == bytes32(0) || uin < usdgIn)) {
+      try router.quote(_order(s), address(usdc), asset, assetOut, td) returns (uint256 uin, uint256 aout, bytes32) {
+        if (aout == assetOut && uin != 0 && (strategyHash == bytes32(0) || uin < usdcIn)) {
           strategyHash = list[i];
-          usdgIn = uin;
+          usdcIn = uin;
         }
       } catch {}
     }
@@ -289,88 +289,88 @@ contract NorenLiquidity is Ownable2Step, ReentrancyGuard, INorenLiquidity {
 
   // ================================================================ swaps
 
-  /// @notice Sell `asset` from the caller to the best maker so `to` receives exactly `usdgOut` USDG.
-  function sellForUsdg(address asset, uint256 usdgOut, uint256 maxAssetIn, address to)
+  /// @notice Sell `asset` from the caller to the best maker so `to` receives exactly `usdcOut` USDC.
+  function sellForUsdc(address asset, uint256 usdcOut, uint256 maxAssetIn, address to)
     external
     nonReentrant
     returns (uint256 assetIn, bytes32 strategyHash)
   {
-    (strategyHash, assetIn) = bestQuoteForUsdg(asset, usdgOut);
-    if (strategyHash == bytes32(0)) revert NoMakerLiquidity(asset, usdgOut);
+    (strategyHash, assetIn) = bestQuoteForUsdc(asset, usdcOut);
+    if (strategyHash == bytes32(0)) revert NoMakerLiquidity(asset, usdcOut);
     if (assetIn > maxAssetIn) revert Slippage(assetIn, maxAssetIn);
     _pull(asset, assetIn);
-    _swap(strategyHash, asset, false, usdgOut, assetIn, _recipient(to), assetIn, usdgOut);
+    _swap(strategyHash, asset, false, usdcOut, assetIn, _recipient(to), assetIn, usdcOut);
   }
 
-  /// @notice Sell exactly `assetIn` of `asset` from the caller to the best maker; `to` receives the USDG.
-  function sellExactAsset(address asset, uint256 assetIn, uint256 minUsdgOut, address to)
+  /// @notice Sell exactly `assetIn` of `asset` from the caller to the best maker; `to` receives the USDC.
+  function sellExactAsset(address asset, uint256 assetIn, uint256 minUsdcOut, address to)
     external
     nonReentrant
-    returns (uint256 usdgOut, bytes32 strategyHash)
+    returns (uint256 usdcOut, bytes32 strategyHash)
   {
-    (strategyHash, usdgOut) = bestQuoteForAsset(asset, assetIn);
+    (strategyHash, usdcOut) = bestQuoteForAsset(asset, assetIn);
     if (strategyHash == bytes32(0)) revert NoMakerLiquidity(asset, assetIn);
-    if (usdgOut < minUsdgOut) revert Slippage(minUsdgOut, usdgOut);
+    if (usdcOut < minUsdcOut) revert Slippage(minUsdcOut, usdcOut);
     _pull(asset, assetIn);
-    _swap(strategyHash, asset, true, assetIn, usdgOut, _recipient(to), assetIn, usdgOut);
+    _swap(strategyHash, asset, true, assetIn, usdcOut, _recipient(to), assetIn, usdcOut);
   }
 
   /// @notice Buy exactly `assetOut` of `asset` from the best maker (Chainlink price plus its ask spread);
-  /// the caller pays USDG and `to` receives the asset. The maker's spread is booked as its fee.
-  function buyFromMakers(address asset, uint256 assetOut, uint256 maxUsdgIn, address to)
+  /// the caller pays USDC and `to` receives the asset. The maker's spread is booked as its fee.
+  function buyFromMakers(address asset, uint256 assetOut, uint256 maxUsdcIn, address to)
     external
     nonReentrant
-    returns (uint256 usdgIn, bytes32 strategyHash)
+    returns (uint256 usdcIn, bytes32 strategyHash)
   {
-    (strategyHash, usdgIn) = bestAskForAsset(asset, assetOut);
+    (strategyHash, usdcIn) = bestAskForAsset(asset, assetOut);
     if (strategyHash == bytes32(0)) revert NoMakerLiquidity(asset, assetOut);
-    if (usdgIn > maxUsdgIn) revert Slippage(usdgIn, maxUsdgIn);
-    _pull(address(usdg), usdgIn);
+    if (usdcIn > maxUsdcIn) revert Slippage(usdcIn, maxUsdcIn);
+    _pull(address(usdc), usdcIn);
     Strategy storage s = _strategies[strategyHash];
-    usdg.forceApprove(address(router), usdgIn);
+    usdc.forceApprove(address(router), usdcIn);
     address recipient = _recipient(to);
-    (uint256 uin, uint256 aout,) = router.swap(_order(s), address(usdg), asset, assetOut, _takerData(false, usdgIn, recipient));
-    if (uin != usdgIn || aout != assetOut) revert FillMismatch(uin, aout);
-    uint256 valueUsdg;
+    (uint256 uin, uint256 aout,) = router.swap(_order(s), address(usdc), asset, assetOut, _takerData(false, usdcIn, recipient));
+    if (uin != usdcIn || aout != assetOut) revert FillMismatch(uin, aout);
+    uint256 valueUsdc;
     try oracle.valueUsd8(asset, aout) returns (uint256 v) {
-      valueUsdg = oracle.usd8ToUsdg(v, Math.Rounding.Ceil);
+      valueUsdc = oracle.usd8ToUsdc(v, Math.Rounding.Ceil);
     } catch {}
     // An unpriceable fill (feed stale or asset disabled in NorenAssetOracle) books no fee, as in _swap.
-    uint256 fee = valueUsdg != 0 && uin > valueUsdg ? uin - valueUsdg : 0;
+    uint256 fee = valueUsdc != 0 && uin > valueUsdc ? uin - valueUsdc : 0;
     s.fills += 1;
-    s.volumeUsdg += uin;
-    s.feesUsdg += fee;
-    makerFeesUsdg[s.maker] += fee;
-    emit MakerSale(strategyHash, s.maker, asset, msg.sender, aout, uin, valueUsdg, fee);
+    s.volumeUsdc += uin;
+    s.feesUsdc += fee;
+    makerFeesUsdc[s.maker] += fee;
+    emit MakerSale(strategyHash, s.maker, asset, msg.sender, aout, uin, valueUsdc, fee);
   }
 
   /// @notice Sell seized collateral to makers. Pulls up to `amount` of `asset` from the caller.
-  /// - Covered (collateral worth at least debt + bonus): sell exactly enough for `debtUsdg` USDG to
+  /// - Covered (collateral worth at least debt + bonus): sell exactly enough for `debtUsdc` USDC to
   ///   `proceedsTo`, send collateral worth `bonusBps` of the debt to `bonusTo`, return the rest.
   /// - Underwater: `bonusTo` gets amount * bonus / (1 + bonus), the rest is sold, proceeds up to the
-  ///   debt go to `proceedsTo` and any USDG above the debt goes back to the caller.
+  ///   debt go to `proceedsTo` and any USDC above the debt goes back to the caller.
   /// Either way the sale must clear within maxLiquidationSlippageBps of the Chainlink value.
-  function liquidate(address asset, uint256 amount, uint256 debtUsdg, uint16 bonusBps, address proceedsTo, address bonusTo)
+  function liquidate(address asset, uint256 amount, uint256 debtUsdc, uint16 bonusBps, address proceedsTo, address bonusTo)
     external
     nonReentrant
-    returns (uint256 proceeds, uint256 sold, uint256 bonus, uint256 excessUsdg)
+    returns (uint256 proceeds, uint256 sold, uint256 bonus, uint256 excessUsdc)
   {
     uint256 valueUsd8 = oracle.valueUsd8(asset, amount);
-    uint256 debtUsd8 = oracle.usdgToUsd8(debtUsdg, Math.Rounding.Ceil);
+    uint256 debtUsd8 = oracle.usdcToUsd8(debtUsdc, Math.Rounding.Ceil);
     uint256 bonusUsd8 = debtUsd8 * bonusBps / BPS;
     bytes32 h;
     if (valueUsd8 >= debtUsd8 + bonusUsd8) {
-      (h, sold) = bestQuoteForUsdg(asset, debtUsdg);
+      (h, sold) = bestQuoteForUsdc(asset, debtUsdc);
       bonus = amount.mulDiv(bonusUsd8, valueUsd8);
       if (h != bytes32(0) && sold + bonus <= amount) {
         uint256 soldUsd8 = oracle.valueUsd8(asset, sold);
         uint256 limit = debtUsd8.mulDiv(BPS + maxLiquidationSlippageBps, BPS);
         if (soldUsd8 > limit) revert LiquidationSlippage(soldUsd8, limit);
         _pull(asset, sold + bonus);
-        _swap(h, asset, false, debtUsdg, sold, proceedsTo, sold, debtUsdg);
+        _swap(h, asset, false, debtUsdc, sold, proceedsTo, sold, debtUsdc);
         IERC20(asset).safeTransfer(bonusTo, bonus);
-        proceeds = debtUsdg;
-        emit CollateralLiquidated(asset, msg.sender, amount, sold, bonus, proceeds, debtUsdg);
+        proceeds = debtUsdc;
+        emit CollateralLiquidated(asset, msg.sender, amount, sold, bonus, proceeds, debtUsdc);
         return (proceeds, sold, bonus, 0);
       }
     }
@@ -380,16 +380,16 @@ contract NorenLiquidity is Ownable2Step, ReentrancyGuard, INorenLiquidity {
     (h, out) = bestQuoteForAsset(asset, sold);
     if (h == bytes32(0)) revert NoMakerLiquidity(asset, sold);
     uint256 floorUsd8 = oracle.valueUsd8(asset, sold).mulDiv(BPS - maxLiquidationSlippageBps, BPS);
-    uint256 outUsd8 = oracle.usdgToUsd8(out, Math.Rounding.Floor);
+    uint256 outUsd8 = oracle.usdcToUsd8(out, Math.Rounding.Floor);
     if (outUsd8 < floorUsd8) revert LiquidationSlippage(outUsd8, floorUsd8);
     _pull(asset, amount);
     _swap(h, asset, true, sold, out, address(this), sold, out);
     IERC20(asset).safeTransfer(bonusTo, bonus);
-    proceeds = Math.min(out, debtUsdg);
-    excessUsdg = out - proceeds;
-    usdg.safeTransfer(proceedsTo, proceeds);
-    if (excessUsdg != 0) usdg.safeTransfer(msg.sender, excessUsdg);
-    emit CollateralLiquidated(asset, msg.sender, amount, sold, bonus, proceeds, debtUsdg);
+    proceeds = Math.min(out, debtUsdc);
+    excessUsdc = out - proceeds;
+    usdc.safeTransfer(proceedsTo, proceeds);
+    if (excessUsdc != 0) usdc.safeTransfer(msg.sender, excessUsdc);
+    emit CollateralLiquidated(asset, msg.sender, amount, sold, bonus, proceeds, debtUsdc);
   }
 
   // ================================================================ views
@@ -412,11 +412,11 @@ contract NorenLiquidity is Ownable2Step, ReentrancyGuard, INorenLiquidity {
     return _byMaker[maker];
   }
 
-  /// @notice Aqua virtual balances (USDG, asset) of a registered strategy; (0, 0) once docked.
-  function balances(bytes32 strategyHash) external view returns (uint256 usdgBalance, uint256 assetBalance) {
+  /// @notice Aqua virtual balances (USDC, asset) of a registered strategy; (0, 0) once docked.
+  function balances(bytes32 strategyHash) external view returns (uint256 usdcBalance, uint256 assetBalance) {
     Strategy storage s = _strategies[strategyHash];
     if (!_shipped(s.maker, strategyHash, s.asset)) return (0, 0);
-    return aqua.safeBalances(s.maker, address(router), strategyHash, address(usdg), s.asset);
+    return aqua.safeBalances(s.maker, address(router), strategyHash, address(usdc), s.asset);
   }
 
   // ================================================================ internal
@@ -426,7 +426,7 @@ contract NorenLiquidity is Ownable2Step, ReentrancyGuard, INorenLiquidity {
   }
 
   function _shipped(address maker, bytes32 strategyHash, address asset) internal view returns (bool) {
-    try aqua.safeBalances(maker, address(router), strategyHash, address(usdg), asset) returns (uint256, uint256) {
+    try aqua.safeBalances(maker, address(router), strategyHash, address(usdc), asset) returns (uint256, uint256) {
       return true;
     } catch {
       return false;
@@ -441,7 +441,7 @@ contract NorenLiquidity is Ownable2Step, ReentrancyGuard, INorenLiquidity {
     }
   }
 
-  /// @dev USDG or asset bought for an external caller never stays in this contract (no sweep exists).
+  /// @dev USDC or asset bought for an external caller never stays in this contract (no sweep exists).
   function _recipient(address to) internal view returns (address) {
     return to == address(0) || to == address(this) ? msg.sender : to;
   }
@@ -466,18 +466,18 @@ contract NorenLiquidity is Ownable2Step, ReentrancyGuard, INorenLiquidity {
   ) internal {
     Strategy storage s = _strategies[strategyHash];
     IERC20(asset).forceApprove(address(router), wantIn);
-    (uint256 ain, uint256 aout,) = router.swap(_order(s), asset, address(usdg), amount, _takerData(exactIn, threshold, to));
+    (uint256 ain, uint256 aout,) = router.swap(_order(s), asset, address(usdc), amount, _takerData(exactIn, threshold, to));
     if (ain != wantIn || aout != wantOut) revert FillMismatch(ain, aout);
-    uint256 valueUsdg;
+    uint256 valueUsdc;
     try oracle.valueUsd8(asset, ain) returns (uint256 v) {
-      valueUsdg = oracle.usd8ToUsdg(v, Math.Rounding.Floor);
+      valueUsdc = oracle.usd8ToUsdc(v, Math.Rounding.Floor);
     } catch {}
-    uint256 fee = valueUsdg > aout ? valueUsdg - aout : 0;
+    uint256 fee = valueUsdc > aout ? valueUsdc - aout : 0;
     s.fills += 1;
-    s.volumeUsdg += aout;
-    s.feesUsdg += fee;
-    makerFeesUsdg[s.maker] += fee;
-    emit MakerFill(strategyHash, s.maker, asset, msg.sender, ain, aout, valueUsdg, fee);
+    s.volumeUsdc += aout;
+    s.feesUsdc += fee;
+    makerFeesUsdc[s.maker] += fee;
+    emit MakerFill(strategyHash, s.maker, asset, msg.sender, ain, aout, valueUsdc, fee);
   }
 
   /// @dev SwapVM TakerTraits: 20-byte slice index table, 2-byte flags, then threshold (32 bytes)

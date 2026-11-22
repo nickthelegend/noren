@@ -8,14 +8,14 @@ import {RobinhoodMainnet as RH} from '../script/RobinhoodMainnet.sol';
 
 /// @notice Observes the real Robinhood Chain token behaviour Noren has to handle.
 contract RobinhoodBehaviourTest is RobinhoodBase {
-  function test_usdgSupportsEip2612Permit() public {
-    _fund(RH.USDG, customer, 50e6);
-    uint256 nonce = IPermitToken(RH.USDG).nonces(customer);
+  function test_usdcSupportsEip2612Permit() public {
+    _fund(RH.USDC, customer, 50e6);
+    uint256 nonce = IPermitToken(RH.USDC).nonces(customer);
     uint256 deadline = block.timestamp + 1 hours;
-    (uint8 v, bytes32 r, bytes32 s) = _permitSig(customerKey, RH.USDG, merchant, 25e6, deadline);
-    IPermitToken(RH.USDG).permit(customer, merchant, 25e6, deadline, v, r, s);
-    assertEq(usdg.allowance(customer, merchant), 25e6, 'permit allowance');
-    assertEq(IPermitToken(RH.USDG).nonces(customer), nonce + 1, 'nonce bumped');
+    (uint8 v, bytes32 r, bytes32 s) = _permitSig(customerKey, RH.USDC, merchant, 25e6, deadline);
+    IPermitToken(RH.USDC).permit(customer, merchant, 25e6, deadline, v, r, s);
+    assertEq(usdc.allowance(customer, merchant), 25e6, 'permit allowance');
+    assertEq(IPermitToken(RH.USDC).nonces(customer), nonce + 1, 'nonce bumped');
   }
 
   function test_stockTokenSupportsEip2612Permit() public {

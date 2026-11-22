@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Start a local Anvil fork of Robinhood Chain mainnet (chain 4663) on port 8720.
-# Real Stock Tokens, USDG, WETH and Chainlink feeds; no real money moves.
+# Real Stock Tokens, USDC, WETH and Chainlink feeds; no real money moves.
 # Usage: sh scripts/fork.sh            (foreground; Ctrl-C stops it)
 #        FORK_BLOCK=107288000 sh scripts/fork.sh
 set -euo pipefail

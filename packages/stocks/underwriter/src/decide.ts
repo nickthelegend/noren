@@ -3,16 +3,16 @@
 // 2. Only when 0G is not configured ("Setup required") does the deterministic score decide, and
 //    the decision says so.
 // 3. History can only improve terms: a wallet holding Stock Tokens on the contract chain always
-//    gets at least the collateral-only floor (tier 1, 150%, min(250 USDG, 50% of stock value)),
+//    gets at least the collateral-only floor (tier 1, 150%, min(250 USDC, 50% of stock value)),
 //    whatever 0G or the score concluded, because that line is fully secured. The floor sits inside
-//    the 0G policy caps (tier 1: limit <= 500 USDG, ratio >= 15000 bps).
+//    the 0G policy caps (tier 1: limit <= 500 USDC, ratio >= 15000 bps).
 // A 0G refusal for any other reason (unverified TEE, policy cap broken, bad output) never becomes a
 // history-based approval; only the floor can still apply.
 import { attestationLogEntry, creditCheck, featuresFromHistory, type CreditCheckResult } from '@noren/ai-underwriter'
 import type { WalletHistory } from './history.js'
 import { collateralFloor, scoreWallet, type OffchainProof, type WalletScore } from './score.js'
 
-export type Terms = { tier: number; limitUsdg: bigint; collateralRatioBps: number }
+export type Terms = { tier: number; limitUsdc: bigint; collateralRatioBps: number }
 type Decided = Extract<CreditCheckResult, { status: 'approved' | 'declined' }>
 type Refused = Extract<CreditCheckResult, { status: 'refused' }>
 
@@ -39,8 +39,8 @@ export async function decideTerms(history: WalletHistory, extras: { offchain?: O
     if (d.status === 'approved') {
       const terms = { ...d.terms }
       let note = '0G credit check approved'
-      if (floor && floor.limitUsdg > terms.limitUsdg) {
-        terms.limitUsdg = floor.limitUsdg
+      if (floor && floor.limitUsdc > terms.limitUsdc) {
+        terms.limitUsdc = floor.limitUsdc
         note += '; limit raised to the collateral-only floor'
       }
       return { source: '0g', sign: true, terms, note, score, zg, logEntry }
@@ -53,7 +53,7 @@ export async function decideTerms(history: WalletHistory, extras: { offchain?: O
 
   const refused = zg as Refused
   if (refused.setupRequired) {
-    const terms = score.tier > 0 ? { tier: score.tier, limitUsdg: score.limitUsdg, collateralRatioBps: score.collateralRatioBps } : null
+    const terms = score.tier > 0 ? { tier: score.tier, limitUsdc: score.limitUsdc, collateralRatioBps: score.collateralRatioBps } : null
     const basis = score.basis === 'collateral-floor' ? 'collateral-only floor' : 'deterministic score'
     return {
       source: score.basis === 'collateral-floor' ? 'collateral-floor' : 'deterministic-score',

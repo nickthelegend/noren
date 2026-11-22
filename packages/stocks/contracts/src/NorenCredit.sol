@@ -25,12 +25,12 @@ import {NorenShareLines, INorenShareVault} from './libraries/NorenShareLines.sol
 ///   history: two clean plans lift the tier one step, each late installment drops it one,
 ///   each liquidation drops it two.
 /// - Pay in 3: the borrower locks a Stock Token or ETH, the vault pays the merchant upfront
-///   (minus the merchant fee), and the borrower repays three USDG installments, one every
+///   (minus the merchant fee), and the borrower repays three USDC installments, one every
 ///   `installmentInterval`. Missing two payments (or the final one) past the grace period, or
 ///   collateral below the liquidation threshold, makes the plan liquidatable.
 /// - Liquidation sells the locked collateral to 1inch Aqua maker strategies through SwapVM
 ///   (NorenLiquidity): proceeds repay the vault, the liquidator keeps the bonus in collateral and
-///   the rest goes back to the borrower. `liquidatePlan` (liquidator pays USDG) stays as the
+///   the rest goes back to the borrower. `liquidatePlan` (liquidator pays USDC) stays as the
 ///   fallback when no maker can fill.
 /// - Partial Dutch-auction liquidation (NorenDutchAuction): once a plan is liquidatable, anyone can
 ///   open an auction; each fill sells only enough collateral to restore the plan's health target
@@ -61,13 +61,13 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
   uint256 internal constant USDC6_TO_USD8 = 100;
 
   bytes32 public constant ATTESTATION_TYPEHASH = keccak256(
-    'CreditAttestation(address borrower,uint8 tier,uint256 limitUsdg,uint16 collateralRatioBps,uint256 nonce,uint64 expiry)'
+    'CreditAttestation(address borrower,uint8 tier,uint256 limitUsdc,uint16 collateralRatioBps,uint256 nonce,uint64 expiry)'
   );
 
   struct Attestation {
     address borrower;
     uint8 tier;
-    uint256 limitUsdg;
+    uint256 limitUsdc;
     uint16 collateralRatioBps;
     uint256 nonce;
     uint64 expiry;
@@ -80,7 +80,7 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
     uint32 cleanAt;
     uint32 lateAt;
     uint32 defaultsAt;
-    uint256 limitUsdg;
+    uint256 limitUsdc;
   }
 
   struct History {
@@ -145,7 +145,7 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
     uint32 reportSkew; // tolerated future skew of an Arc report's asOf
   }
 
-  IERC20 public immutable usdg;
+  IERC20 public immutable usdc;
   IWETH public immutable weth;
   NorenAssetOracle public immutable oracle;
   INorenVault public immutable vault;
@@ -172,12 +172,12 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
   uint256 public nextPlanId = 1;
   uint256 public lineNonce;
   uint256 public planOutstanding;
-  uint256 public badDebtUsdg;
+  uint256 public badDebtUsdc;
   /// @notice Noren deposit vaults as credit-line collateral: 0 = never accepted, 1 = new lines may lock
   /// its shares, 2 = no new lines (open lines keep being valued through the vault).
   mapping(address shareVault => uint8) public shareVaultStatus;
   /// @notice Per share-backed line: fee index, unharvested yield (as of the last settlement), and what
-  /// yield repaid on Robinhood (Arc USDC credited, USDG paid). Live figures: NorenCreditLens.lineYield.
+  /// yield repaid on Robinhood (Arc USDC credited, USDC paid). Live figures: NorenCreditLens.lineYield.
   mapping(bytes32 lineId => NorenShareLines.Yield) public lineYieldState;
   /// @notice NorenReputation: when set, a borrower's collateral ratio is never below 1 / its on-chain
   /// reputation LTV (66 -> 70 -> 75 -> 80%), so the credit limit rises with recorded attestations.
@@ -187,7 +187,7 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
   event ForwarderSet(address indexed forwarder);
   event WorkflowPolicySet(bytes32 workflowId, address workflowOwner);
   event ParamsSet(Params params);
-  event AttestationApplied(address indexed borrower, uint8 tier, uint256 limitUsdg, uint16 collateralRatioBps, uint256 nonce, uint64 expiry);
+  event AttestationApplied(address indexed borrower, uint8 tier, uint256 limitUsdc, uint16 collateralRatioBps, uint256 nonce, uint64 expiry);
   event PlanOpened(
     uint256 indexed planId,
     address indexed borrower,
@@ -195,39 +195,39 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
     bytes32 invoiceId,
     address collateral,
     uint256 collateralAmount,
-    uint256 principalUsdg,
+    uint256 principalUsdc,
     uint256 collateralValueUsd8
   );
-  event InstallmentPaid(uint256 indexed planId, address indexed borrower, uint8 installment, uint256 amountUsdg, bool late);
+  event InstallmentPaid(uint256 indexed planId, address indexed borrower, uint8 installment, uint256 amountUsdc, bool late);
   event PlanRepaid(uint256 indexed planId, address indexed borrower, bool clean);
-  event PlanLiquidated(uint256 indexed planId, address indexed borrower, address indexed liquidator, uint256 paidUsdg, uint256 seized, uint256 badDebtUsdg);
+  event PlanLiquidated(uint256 indexed planId, address indexed borrower, address indexed liquidator, uint256 paidUsdc, uint256 seized, uint256 badDebtUsdc);
   event CreditLineOpened(address indexed borrower, bytes32 indexed lineId, uint256 limitUsdc6, uint64 expiry, uint256 collateralValueUsd8);
   event CreditLineClosed(bytes32 indexed lineId);
   event CreditLineSettled(bytes32 indexed lineId, address indexed borrower, uint256 collateralReturned);
-  event CreditLineLiquidated(bytes32 indexed lineId, address indexed borrower, address indexed liquidator, uint256 paidUsdg, uint256 seized, uint256 badDebtUsdg);
+  event CreditLineLiquidated(bytes32 indexed lineId, address indexed borrower, address indexed liquidator, uint256 paidUsdc, uint256 seized, uint256 badDebtUsdc);
   event ArcUtilisationUpdated(bytes32 indexed lineId, uint256 drawnUsdc6, uint256 repaidUsdc6, uint64 asOf);
   event CollateralCredited(address indexed account, address indexed asset, uint256 amount);
   event LiquiditySet(address indexed liquidity);
   event DutchAuctionSet(address indexed auction);
-  /// @notice A Dutch-auction fill took `seized` collateral and repaid `repaidUsdg`; the plan stays
-  /// open with `collateralLeft` and `outstandingUsdg` unless `closed`.
+  /// @notice A Dutch-auction fill took `seized` collateral and repaid `repaidUsdc`; the plan stays
+  /// open with `collateralLeft` and `outstandingUsdc` unless `closed`.
   event PlanPartiallyLiquidated(
-    uint256 indexed planId, address indexed borrower, uint256 seized, uint256 repaidUsdg, uint256 collateralLeft, uint256 outstandingUsdg, bool closed
+    uint256 indexed planId, address indexed borrower, uint256 seized, uint256 repaidUsdc, uint256 collateralLeft, uint256 outstandingUsdc, bool closed
   );
   /// @notice positionId = bytes32(planId) for plans, the lineId for Arc lines.
   event ShareCollateralSet(address indexed shareVault, bool accepted);
   event ReputationSet(address indexed reputation);
   /// @notice Yield from a share-backed line's shares repaid `creditUsdc6` of its Arc debt on Robinhood
-  /// (`paidUsdg` USDG to the vault, `shares` left the line); `outstandingUsdc6` is what remains.
+  /// (`paidUsdc` USDC to the vault, `shares` left the line); `outstandingUsdc6` is what remains.
   event LineYieldRepaid(
-    bytes32 indexed lineId, address indexed caller, uint256 paidUsdg, uint256 creditUsdc6, uint256 shares, uint256 outstandingUsdc6
+    bytes32 indexed lineId, address indexed caller, uint256 paidUsdc, uint256 creditUsdc6, uint256 shares, uint256 outstandingUsdc6
   );
-  /// @notice The borrower took `yieldUsdg` of yield (as USDG, or in kind) out of the line's shares.
-  event LineYieldClaimed(bytes32 indexed lineId, address indexed borrower, uint256 yieldUsdg, uint256 shares);
+  /// @notice The borrower took `yieldUsdc` of yield (as USDC, or in kind) out of the line's shares.
+  event LineYieldClaimed(bytes32 indexed lineId, address indexed borrower, uint256 yieldUsdc, uint256 shares);
   /// @notice Settlement returned yield payments the Arc repayments made unnecessary.
-  event LineYieldRefunded(bytes32 indexed lineId, address indexed borrower, uint256 usdg);
+  event LineYieldRefunded(bytes32 indexed lineId, address indexed borrower, uint256 usdc);
   event CollateralSoldToMakers(
-    bytes32 indexed positionId, address indexed collateral, uint256 sold, uint256 bonus, uint256 returned, uint256 proceedsUsdg
+    bytes32 indexed positionId, address indexed collateral, uint256 sold, uint256 bonus, uint256 returned, uint256 proceedsUsdc
   );
 
   error BadSignature();
@@ -261,7 +261,7 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
 
   constructor(
     address owner_,
-    IERC20 usdg_,
+    IERC20 usdc_,
     IWETH weth_,
     NorenAssetOracle oracle_,
     INorenVault vault_,
@@ -270,7 +270,7 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
     address forwarder_,
     Params memory params_
   ) Ownable(owner_) EIP712('NorenCredit', '1') {
-    usdg = usdg_;
+    usdc = usdc_;
     weth = weth_;
     oracle = oracle_;
     vault = vault_;
@@ -309,7 +309,7 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
   /// @notice Accept (or stop accepting) a NorenDepositVault's shares as credit-line collateral. Lines
   /// already open keep being valued through the vault. Only accept vaults whose asset NorenAssetOracle
   /// supports (the vault's constructor requires it); disabling the asset should come with accepted = false. The vault must allow this contract as a
-  /// harvester (`setHarvesterAllowed`) for the yield to be paid out in USDG.
+  /// harvester (`setHarvesterAllowed`) for the yield to be paid out in USDC.
   function setShareCollateral(address shareVault, bool accepted) external onlyOwner {
     shareVaultStatus[shareVault] = accepted ? 1 : 2;
     emit ShareCollateralSet(shareVault, accepted);
@@ -343,7 +343,7 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
 
   function hashAttestation(Attestation calldata a) public view returns (bytes32) {
     return _hashTypedDataV4(
-      keccak256(abi.encode(ATTESTATION_TYPEHASH, a.borrower, a.tier, a.limitUsdg, a.collateralRatioBps, a.nonce, a.expiry))
+      keccak256(abi.encode(ATTESTATION_TYPEHASH, a.borrower, a.tier, a.limitUsdc, a.collateralRatioBps, a.nonce, a.expiry))
     );
   }
 
@@ -364,8 +364,8 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
     }
     attestationNonce[a.borrower] = expected + 1;
     History memory h = history[a.borrower];
-    profiles[a.borrower] = Profile(a.tier, a.collateralRatioBps, a.expiry, h.clean, h.late, h.defaults, a.limitUsdg);
-    emit AttestationApplied(a.borrower, a.tier, a.limitUsdg, a.collateralRatioBps, a.nonce, a.expiry);
+    profiles[a.borrower] = Profile(a.tier, a.collateralRatioBps, a.expiry, h.clean, h.late, h.defaults, a.limitUsdc);
+    emit AttestationApplied(a.borrower, a.tier, a.limitUsdc, a.collateralRatioBps, a.nonce, a.expiry);
   }
 
   /// @notice The lowest collateral ratio any attestation or tier upgrade can reach.
@@ -378,7 +378,7 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
   function creditTerms(address borrower)
     public
     view
-    returns (uint8 tier, uint256 limitUsdg, uint16 ratioBps, uint256 availableUsdg)
+    returns (uint8 tier, uint256 limitUsdc, uint16 ratioBps, uint256 availableUsdc)
   {
     Profile memory p = profiles[borrower];
     if (p.tier == 0 || p.expiry <= block.timestamp) return (0, 0, 0, 0);
@@ -394,9 +394,9 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
     int256 floor = int256(uint256(minCollateralRatioBps()));
     ratioBps = uint16(uint256(ratio < floor ? floor : ratio));
 
-    limitUsdg = p.limitUsdg * uint256(100 + 25 * delta) / 100;
+    limitUsdc = p.limitUsdc * uint256(100 + 25 * delta) / 100;
     uint256 used = creditUsed[borrower];
-    availableUsdg = limitUsdg > used ? limitUsdg - used : 0;
+    availableUsdc = limitUsdc > used ? limitUsdc - used : 0;
   }
 
   // ================================================================ Pay in 3
@@ -415,7 +415,7 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
     if (ratioBps == 0) revert NoCredit(msg.sender);
     if (principal > available) revert OverLimit(principal, available);
     uint256 valueUsd8 = oracle.riskValueUsd8(c, collateralAmount);
-    uint256 requiredUsd8 = oracle.usdgToUsd8(principal, Math.Rounding.Ceil).mulDiv(ratioBps, BPS, Math.Rounding.Ceil);
+    uint256 requiredUsd8 = oracle.usdcToUsd8(principal, Math.Rounding.Ceil).mulDiv(ratioBps, BPS, Math.Rounding.Ceil);
     if (valueUsd8 < requiredUsd8) revert InsufficientCollateral(valueUsd8, requiredUsd8);
 
     planId = nextPlanId++;
@@ -451,7 +451,7 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
     return installment < INSTALLMENTS ? base : principal - base * (INSTALLMENTS - 1);
   }
 
-  /// @notice USDG due in total through installment `n` (0..INSTALLMENTS).
+  /// @notice USDC due in total through installment `n` (0..INSTALLMENTS).
   function cumulativeDue(uint256 planId, uint8 n) public view returns (uint256) {
     if (n >= INSTALLMENTS) return _plans[planId].principal;
     // Same per-installment base as installmentAmount (the last installment takes the remainder).
@@ -464,8 +464,8 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
     return p.start + uint64(p.interval) * installment;
   }
 
-  /// @notice Pay the next `count` installments in USDG (anyone may pay for the borrower).
-  function repay(uint256 planId, uint8 count) public nonReentrant returns (uint256 paidUsdg) {
+  /// @notice Pay the next `count` installments in USDC (anyone may pay for the borrower).
+  function repay(uint256 planId, uint8 count) public nonReentrant returns (uint256 paidUsdc) {
     Plan storage p = _plans[planId];
     if (p.status != PlanStatus.Active) revert PlanNotActive();
     if (count == 0 || p.paid + count > INSTALLMENTS) revert NothingDue();
@@ -484,31 +484,31 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
         h.onTime += 1;
       }
       p.paid = n;
-      paidUsdg += amt;
+      paidUsdc += amt;
       emit InstallmentPaid(planId, p.borrower, n, amt, late);
     }
-    p.repaid += paidUsdg;
-    planOutstanding -= paidUsdg;
-    creditUsed[p.borrower] -= paidUsdg;
+    p.repaid += paidUsdc;
+    planOutstanding -= paidUsdc;
+    creditUsed[p.borrower] -= paidUsdc;
     bool done = p.paid == INSTALLMENTS;
     if (done) {
       p.status = PlanStatus.Repaid;
       h.completed += 1;
       if (!p.hadLate) h.clean += 1;
     }
-    usdg.safeTransferFrom(msg.sender, address(vault), paidUsdg);
+    usdc.safeTransferFrom(msg.sender, address(vault), paidUsdc);
     if (done) {
       _sendOrCredit(p.collateral, p.borrower, p.collateralAmount);
       emit PlanRepaid(planId, p.borrower, !p.hadLate);
     }
   }
 
-  /// @notice repay() after an EIP-2612 USDG permit.
+  /// @notice repay() after an EIP-2612 USDC permit.
   function repayWithPermit(uint256 planId, uint8 count, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s)
     external
     returns (uint256)
   {
-    try IERC20Permit(address(usdg)).permit(msg.sender, address(this), value, deadline, v, r, s) {} catch {}
+    try IERC20Permit(address(usdc)).permit(msg.sender, address(this), value, deadline, v, r, s) {} catch {}
     return repay(planId, count);
   }
 
@@ -529,27 +529,27 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
     if (p.status != PlanStatus.Active) return (false, false);
     uint8 missed = missedInstallments(planId);
     overdue = missed >= MISSED_TO_DEFAULT || (missed != 0 && p.paid + missed == INSTALLMENTS);
-    uint256 debtUsd8 = oracle.usdgToUsd8(p.principal - p.repaid, Math.Rounding.Ceil);
+    uint256 debtUsd8 = oracle.usdcToUsd8(p.principal - p.repaid, Math.Rounding.Ceil);
     undercollateralised =
       oracle.valueUsd8(p.collateral, p.collateralAmount) < debtUsd8.mulDiv(params.liquidationThresholdBps, BPS);
   }
 
-  /// @notice Repay a liquidatable plan's whole outstanding USDG to the vault and take collateral
+  /// @notice Repay a liquidatable plan's whole outstanding USDC to the vault and take collateral
   /// worth the debt plus liquidationBonusBps. The rest of the collateral goes back to the borrower.
   function liquidatePlan(uint256 planId) external nonReentrant returns (uint256 seized) {
     (Plan storage p, uint256 outstanding) = _startPlanLiquidation(planId);
     uint256 pay;
     uint256 bad;
-    (pay, seized, bad) = _seize(p.collateral, p.collateralAmount, oracle.usdgToUsd8(outstanding, Math.Rounding.Ceil), outstanding);
-    badDebtUsdg += bad;
-    usdg.safeTransferFrom(msg.sender, address(vault), pay);
+    (pay, seized, bad) = _seize(p.collateral, p.collateralAmount, oracle.usdcToUsd8(outstanding, Math.Rounding.Ceil), outstanding);
+    badDebtUsdc += bad;
+    usdc.safeTransferFrom(msg.sender, address(vault), pay);
     IERC20(p.collateral).safeTransfer(msg.sender, seized);
     if (p.collateralAmount > seized) _sendOrCredit(p.collateral, p.borrower, p.collateralAmount - seized);
     emit PlanLiquidated(planId, p.borrower, msg.sender, pay, seized, bad);
   }
 
   /// @notice Liquidate a plan by selling its collateral to Aqua makers through SwapVM. The caller
-  /// pays nothing: the vault receives the outstanding USDG from the sale, the caller receives
+  /// pays nothing: the vault receives the outstanding USDC from the sale, the caller receives
   /// collateral worth liquidationBonusBps of the debt, and the rest goes back to the borrower.
   /// Underwater collateral is sold whole (after the bonus share) and the shortfall is bad debt.
   function liquidatePlanViaAqua(uint256 planId) external nonReentrant returns (uint256 proceeds) {
@@ -557,16 +557,16 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
     uint256 seized;
     uint256 bad;
     (proceeds, seized, bad) = _sellToMakers(bytes32(planId), p.collateral, p.collateralAmount, outstanding, p.borrower);
-    badDebtUsdg += bad;
+    badDebtUsdc += bad;
     emit PlanLiquidated(planId, p.borrower, msg.sender, proceeds, seized, bad);
   }
 
   /// @notice NorenDutchAuction only: take `seize` collateral from an active plan and book
-  /// `repayUsdg` (already sold to makers in the same transaction, paid to the vault) against it.
+  /// `repayUsdc` (already sold to makers in the same transaction, paid to the vault) against it.
   /// Installments the repayment covers are marked paid (not on time). The plan closes when nothing
   /// is outstanding (the remaining collateral goes back to the borrower) or when no collateral is
   /// left (the shortfall is bad debt). `firstFill` records the default in the borrower's history.
-  function auctionSeize(uint256 planId, uint256 seize, uint256 repayUsdg, bool firstFill)
+  function auctionSeize(uint256 planId, uint256 seize, uint256 repayUsdc, bool firstFill)
     external
     nonReentrant
     returns (bool closed, uint256 bad)
@@ -575,14 +575,14 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
     Plan storage p = _plans[planId];
     if (p.status != PlanStatus.Active) revert PlanNotActive();
     uint256 outstanding = p.principal - p.repaid;
-    if (seize > p.collateralAmount || repayUsdg > outstanding) revert BadValue();
+    if (seize > p.collateralAmount || repayUsdc > outstanding) revert BadValue();
     p.collateralAmount -= seize;
     if (firstFill) history[p.borrower].defaults += 1;
-    if (repayUsdg != 0) {
-      p.repaid += repayUsdg;
-      planOutstanding -= repayUsdg;
-      creditUsed[p.borrower] -= repayUsdg;
-      outstanding -= repayUsdg;
+    if (repayUsdc != 0) {
+      p.repaid += repayUsdc;
+      planOutstanding -= repayUsdc;
+      creditUsed[p.borrower] -= repayUsdc;
+      outstanding -= repayUsdc;
       p.hadLate = true;
       while (p.paid < INSTALLMENTS && p.repaid >= cumulativeDue(planId, p.paid + 1)) {
         p.paid += 1;
@@ -593,16 +593,16 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
     if (closed) {
       bad = outstanding;
       if (bad != 0) {
-        badDebtUsdg += bad;
+        badDebtUsdc += bad;
         planOutstanding -= bad;
         creditUsed[p.borrower] -= bad;
       }
       p.status = PlanStatus.Liquidated;
       if (p.collateralAmount != 0) _sendOrCredit(p.collateral, p.borrower, p.collateralAmount);
-      emit PlanLiquidated(planId, p.borrower, msg.sender, repayUsdg, seize, bad);
+      emit PlanLiquidated(planId, p.borrower, msg.sender, repayUsdc, seize, bad);
     }
     IERC20(p.collateral).safeTransfer(msg.sender, seize);
-    emit PlanPartiallyLiquidated(planId, p.borrower, seize, repayUsdg, p.collateralAmount, outstanding, closed);
+    emit PlanPartiallyLiquidated(planId, p.borrower, seize, repayUsdc, p.collateralAmount, outstanding, closed);
   }
 
   // ================================================================ Arc credit line
@@ -717,17 +717,17 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
       < (out * USDC6_TO_USD8).mulDiv(params.liquidationThresholdBps, BPS);
   }
 
-  /// @notice Pay a liquidatable line's outstanding Arc debt in USDG to the vault (the Robinhood-side
+  /// @notice Pay a liquidatable line's outstanding Arc debt in USDC to the vault (the Robinhood-side
   /// treasury that settles with the Arc pool) and take collateral worth the debt plus the bonus.
   function liquidateLine(bytes32 lineId) external nonReentrant returns (uint256 seized) {
     (Line storage l, uint256 out) = _startLineLiquidation(lineId);
     uint256 debtUsd8 = out * USDC6_TO_USD8;
-    uint256 debtUsdg = oracle.usd8ToUsdg(debtUsd8, Math.Rounding.Ceil);
+    uint256 debtUsdc = oracle.usd8ToUsdc(debtUsd8, Math.Rounding.Ceil);
     uint256 pay;
     uint256 bad;
-    (pay, seized, bad) = _seize(l.collateral, l.collateralAmount, debtUsd8, debtUsdg);
-    badDebtUsdg += bad;
-    usdg.safeTransferFrom(msg.sender, address(vault), pay);
+    (pay, seized, bad) = _seize(l.collateral, l.collateralAmount, debtUsd8, debtUsdc);
+    badDebtUsdc += bad;
+    usdc.safeTransferFrom(msg.sender, address(vault), pay);
     IERC20(l.collateral).safeTransfer(msg.sender, seized);
     if (l.collateralAmount > seized) _sendOrCredit(l.collateral, l.borrower, l.collateralAmount - seized);
     emit CreditLineLiquidated(lineId, l.borrower, msg.sender, pay, seized, bad);
@@ -737,17 +737,17 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
   /// @notice liquidateLine() with the collateral sold to Aqua makers (see liquidatePlanViaAqua).
   function liquidateLineViaAqua(bytes32 lineId) external nonReentrant returns (uint256 proceeds) {
     (Line storage l, uint256 out) = _startLineLiquidation(lineId);
-    uint256 debtUsdg = oracle.usd8ToUsdg(out * USDC6_TO_USD8, Math.Rounding.Ceil);
+    uint256 debtUsdc = oracle.usd8ToUsdc(out * USDC6_TO_USD8, Math.Rounding.Ceil);
     uint256 seized;
     uint256 bad;
     if (shareVaultStatus[l.collateral] != 0) {
       // Share collateral: redeem only the shares the debt needs, sell their asset part to makers.
       (proceeds, seized, bad) =
-        NorenShareLines.liquidate(claimable, INorenShareVault(l.collateral), l.collateralAmount, debtUsdg, l.borrower, lineId);
+        NorenShareLines.liquidate(claimable, INorenShareVault(l.collateral), l.collateralAmount, debtUsdc, l.borrower, lineId);
     } else {
-      (proceeds, seized, bad) = _sellToMakers(lineId, l.collateral, l.collateralAmount, debtUsdg, l.borrower);
+      (proceeds, seized, bad) = _sellToMakers(lineId, l.collateral, l.collateralAmount, debtUsdc, l.borrower);
     }
-    badDebtUsdg += bad;
+    badDebtUsdc += bad;
     emit CreditLineLiquidated(lineId, l.borrower, msg.sender, proceeds, seized, bad);
     emit CreditLineClosed(lineId);
   }
@@ -756,7 +756,7 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
 
   /// @notice Repay a share-backed line's outstanding Arc debt with the Aqua maker fees its locked
   /// shares earned since it opened (or the last harvest). Anyone may call it; the caller gets nothing.
-  /// Only yield leaves the line (shares worth the yield at Chainlink), the USDG goes to the vault (the
+  /// Only yield leaves the line (shares worth the yield at Chainlink), the USDC goes to the vault (the
   /// Robinhood-side treasury that settles with the Arc pool) and counts against `lineOutstanding`.
   /// Reverts NothingDue with no debt, NoYield with nothing earned, and InsufficientCollateral if the
   /// line's collateral ratio would drop.
@@ -768,8 +768,8 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
     l.collateralAmount -= shares;
   }
 
-  /// @notice Borrower only, with nothing outstanding: take the line's unharvested yield (in USDG when
-  /// the vault holds it, otherwise the yield shares' asset and USDG in kind). The shares left must
+  /// @notice Borrower only, with nothing outstanding: take the line's unharvested yield (in USDC when
+  /// the vault holds it, otherwise the yield shares' asset and USDC in kind). The shares left must
   /// still back the whole limit at the strictest tier ratio (`minCollateralRatioBps`).
   function claimLineYield(bytes32 lineId) external nonReentrant returns (uint256 shares) {
     Line storage l = _shareLine(lineId);
@@ -799,7 +799,7 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
   }
 
   /// @inheritdoc INorenReceivables
-  function receivablesUsdg() external view returns (uint256) {
+  function receivablesUsdc() external view returns (uint256) {
     return planOutstanding;
   }
 
@@ -832,7 +832,7 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
       if (!allowShares || shareVaultStatus[c] != 1) revert CollateralNotAccepted(collateral);
       return c;
     }
-    if (c == address(usdg) || !oracle.isSupported(c)) revert CollateralNotAccepted(collateral);
+    if (c == address(usdc) || !oracle.isSupported(c)) revert CollateralNotAccepted(collateral);
     oracle.checkTransferable(c, msg.sender, address(this));
   }
 
@@ -847,7 +847,7 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
   }
 
   /// @dev Chainlink value (USD, 8 decimals) of `amount` of collateral `c`: through the deposit vault
-  /// for shares (asset and USDG they redeem in kind), straight from the oracle otherwise.
+  /// for shares (asset and USDC they redeem in kind), straight from the oracle otherwise.
   function _value(address c, uint256 amount, bool risk) internal view returns (uint256) {
     if (shareVaultStatus[c] != 0) return INorenShareVault(c).sharesValueUsd8(amount, risk);
     return risk ? oracle.riskValueUsd8(c, amount) : oracle.valueUsd8(c, amount);
@@ -884,7 +884,7 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
 
   /// @dev Collateral for debt plus bonus, capped at all collateral; when capped the liquidator
   /// pays only what the collateral covers at the bonus discount and the rest is bad debt.
-  function _seize(address c, uint256 collateralAmount, uint256 debtUsd8, uint256 debtUsdg)
+  function _seize(address c, uint256 collateralAmount, uint256 debtUsd8, uint256 debtUsdc)
     internal
     view
     returns (uint256 pay, uint256 seized, uint256 bad)
@@ -894,17 +894,17 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
     uint256 claimUsd8 = debtUsd8.mulDiv(BPS + bonus, BPS);
     if (claimUsd8 < valueUsd8) {
       seized = collateralAmount.mulDiv(claimUsd8, valueUsd8);
-      pay = debtUsdg;
+      pay = debtUsdc;
     } else {
       seized = collateralAmount;
-      pay = Math.min(debtUsdg, oracle.usd8ToUsdg(valueUsd8.mulDiv(BPS, BPS + bonus), Math.Rounding.Ceil));
-      bad = debtUsdg - pay;
+      pay = Math.min(debtUsdc, oracle.usd8ToUsdc(valueUsd8.mulDiv(BPS, BPS + bonus), Math.Rounding.Ceil));
+      bad = debtUsdc - pay;
     }
   }
 
   /// @dev Sell collateral through NorenLiquidity: proceeds to the vault, bonus to the caller,
-  /// leftover collateral (and any USDG above the debt) to the borrower.
-  function _sellToMakers(bytes32 id, address c, uint256 amount, uint256 debtUsdg, address borrower)
+  /// leftover collateral (and any USDC above the debt) to the borrower.
+  function _sellToMakers(bytes32 id, address c, uint256 amount, uint256 debtUsdc, address borrower)
     internal
     returns (uint256 proceeds, uint256 seized, uint256 bad)
   {
@@ -912,13 +912,13 @@ contract NorenCredit is Ownable2Step, ReentrancyGuard, EIP712, IReceiver, INoren
     if (address(l) == address(0)) revert NoLiquidity();
     IERC20(c).forceApprove(address(l), amount);
     (uint256 got, uint256 sold, uint256 bonus, uint256 excess) =
-      l.liquidate(c, amount, debtUsdg, params.liquidationBonusBps, address(vault), msg.sender);
+      l.liquidate(c, amount, debtUsdc, params.liquidationBonusBps, address(vault), msg.sender);
     IERC20(c).forceApprove(address(l), 0);
     proceeds = got;
     seized = sold + bonus;
-    bad = debtUsdg - got;
+    bad = debtUsdc - got;
     if (amount > seized) _sendOrCredit(c, borrower, amount - seized);
-    if (excess != 0) _sendOrCredit(address(usdg), borrower, excess);
+    if (excess != 0) _sendOrCredit(address(usdc), borrower, excess);
     emit CollateralSoldToMakers(id, c, sold, bonus, amount - seized, got);
   }
 

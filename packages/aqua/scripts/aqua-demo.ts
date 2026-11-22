@@ -13,7 +13,7 @@ import {
   OFFICIAL_SWAPVM_ROUTER,
   AQUA,
   STOCKS,
-  USDG,
+  USDC,
   WETH,
   NATIVE_ETH,
   formatUnitsTrim,
@@ -42,7 +42,7 @@ const sdk = (who: keyof typeof key) => createNorenRobinhood({ publicClient: pc, 
 const NVDA = STOCKS.NVDA as Address
 const bal = (t: Address, w: Address) => pc.readContract({ address: t, abi: erc20PermitAbi, functionName: 'balanceOf', args: [w] }) as Promise<bigint>
 const fmt = (v: bigint, dec: number) => formatUnitsTrim(v, dec, dec === 6 ? 2 : 6)
-const usdg = (v: bigint) => `${fmt(v, 6)} USDG`
+const usdc = (v: bigint) => `${fmt(v, 6)} USDC`
 const delta = (v: bigint, dec: number, sym: string) => `${v >= 0n ? '+' : ''}${fmt(v, dec)} ${sym}`
 let step = 0
 const title = (s: string) => console.log(`\n=== ${++step}. ${s}`)
@@ -93,22 +93,22 @@ for (const t of broadcast('Deploy.s.sol')) {
   else if (t.function?.startsWith('setLiquidity')) tx(`${t.contractName}.${t.function}`, t.hash)
 }
 
-title('Maker ships Chainlink-pegged strategies (USDG stays in the maker wallet)')
-line(`maker ${acct.maker.address} (a merchant with idle USDG), funded by fork tx ${d.seedTxs?.makerUsdg}`)
+title('Maker ships Chainlink-pegged strategies (USDC stays in the maker wallet)')
+line(`maker ${acct.maker.address} (a merchant with idle USDC), funded by fork tx ${d.seedTxs?.makerUsdc}`)
 for (const t of broadcast('SeedMakers.s.sol')) tx(`${t.contractName ?? (t.contractAddress?.toLowerCase() === AQUA.toLowerCase() ? 'Aqua' : t.contractAddress?.toLowerCase() === d.liquidity?.toLowerCase() ? 'NorenLiquidity' : `token ${t.contractAddress}`)}.${t.function?.split('(')[0] ?? 'call'}`, t.hash)
 const p0 = await sdk('maker').makerPositions(acct.maker.address)
-line(`wallet ${usdg(p0.walletUsdg)}; Aqua virtual balances per strategy:`)
-for (const s of p0.strategies) line(`  ${s.symbol.padEnd(5)} bid ${s.bidSpreadBps} bps / ask ${s.askSpreadBps} bps  ${usdg(s.aquaUsdg)}  ${s.strategyHash}`)
+line(`wallet ${usdc(p0.walletUsdc)}; Aqua virtual balances per strategy:`)
+for (const s of p0.strategies) line(`  ${s.symbol.padEnd(5)} bid ${s.bidSpreadBps} bps / ask ${s.askSpreadBps} bps  ${usdc(s.aquaUsdc)}  ${s.strategyHash}`)
 
-title('Pay with stocks: a 250 USDG invoice paid in NVDA, converted by the maker through SwapVM')
+title('Pay with stocks: a 250 USDC invoice paid in NVDA, converted by the maker through SwapVM')
 const inv1 = toHex(crypto.getRandomValues(new Uint8Array(32)))
 const expiry = BigInt(Math.floor(Date.now() / 1000) + 86_400)
-const created = await sdk('merchant').createInvoice({ invoiceId: inv1, amountUsdg: 250_000_000n, expiry })
-tx('merchant createInvoice 250 USDG', created.transactionHash)
+const created = await sdk('merchant').createInvoice({ invoiceId: inv1, amountUsdc: 250_000_000n, expiry })
+tx('merchant createInvoice 250 USDC', created.transactionHash)
 const q = await sdk('customer').quote({ merchant: acct.merchant.address, invoiceId: inv1, asset: NVDA })
 line(`quote: ${fmt(q.assetIn, 18)} NVDA at Chainlink ${usd(q.priceUsd8)}/share, route ${q.route} ${q.strategyHash ?? ''}${q.marketClosed ? ' (US market closed: wider spread)' : ''}`)
 const T: [Address, number, string][] = [
-  [USDG, 6, 'USDG'],
+  [USDC, 6, 'USDC'],
   [NVDA, 18, 'NVDA'],
   [WETH, 18, 'WETH'],
 ]
@@ -123,41 +123,41 @@ let before = await snapshotBalances(T, people)
 const paid = await sdk('customer').pay({ merchant: acct.merchant.address, invoiceId: inv1, asset: NVDA })
 tx(`customer pay (${paid.paymentMethod}) -> NorenGateway -> NorenLiquidity -> SwapVM.swap -> Aqua.pull/push`, paid.hash)
 printDeltas(before, await snapshotBalances(T, people), T)
-line(`maker fee booked at Chainlink: ${usdg(paid.makerFill!.feeUsdg)} (oracle value of the NVDA minus the USDG it paid)`)
+line(`maker fee booked at Chainlink: ${usdc(paid.makerFill!.feeUsdc)} (oracle value of the NVDA minus the USDC it paid)`)
 
-title('Pay with ETH: 100 USDG invoice, native ETH wrapped and sold to the WETH maker')
+title('Pay with ETH: 100 USDC invoice, native ETH wrapped and sold to the WETH maker')
 const inv2 = toHex(crypto.getRandomValues(new Uint8Array(32)))
-tx('merchant createInvoice 100 USDG', (await sdk('merchant').createInvoice({ invoiceId: inv2, amountUsdg: 100_000_000n, expiry })).transactionHash)
+tx('merchant createInvoice 100 USDC', (await sdk('merchant').createInvoice({ invoiceId: inv2, amountUsdc: 100_000_000n, expiry })).transactionHash)
 before = await snapshotBalances(T, people)
 const ethPaid = await sdk('customer').pay({ merchant: acct.merchant.address, invoiceId: inv2, asset: NATIVE_ETH })
 tx(`customer pay ${fmt(ethPaid.quote.assetIn, 18)} ETH (route ${ethPaid.quote.route})`, ethPaid.hash)
 printDeltas(before, await snapshotBalances(T, people), T)
 
-title('Best execution: Aqua maker (Chainlink-pegged) vs the live Uniswap v4 NVDA/USDG pool')
+title('Best execution: Aqua maker (Chainlink-pegged) vs the live Uniswap v4 NVDA/USDC pool')
 for (const amt of [10n ** 18n, 50n * 10n ** 18n]) {
   const b = await sdk('customer').bestExecution({ asset: NVDA, amountIn: amt })
   line(
-    `${fmt(amt, 18).padStart(3)} NVDA sold: Chainlink ${usdg(b.chainlinkUsdg)} | Aqua maker ${b.maker ? usdg(b.maker.usdgOut) : 'none'} (-${b.makerDiscountBps} bps) | Uniswap v4 ${b.uniswapV4Usdg === null ? `unavailable: ${b.uniswapV4Error}` : `${usdg(b.uniswapV4Usdg)} (-${b.uniswapV4DiscountBps} bps)`} -> ${b.winner}`,
+    `${fmt(amt, 18).padStart(3)} NVDA sold: Chainlink ${usdc(b.chainlinkUsdc)} | Aqua maker ${b.maker ? usdc(b.maker.usdcOut) : 'none'} (-${b.makerDiscountBps} bps) | Uniswap v4 ${b.uniswapV4Usdc === null ? `unavailable: ${b.uniswapV4Error}` : `${usdc(b.uniswapV4Usdc)} (-${b.uniswapV4DiscountBps} bps)`} -> ${b.winner}`,
   )
 }
 
 line('Noren routes conversions to Aqua makers only (Uniswap is quoted, never traded): the maker price is Chainlink - spread at any size, the pool price moves with size.')
 
-title('Pay later becomes Pay in 3: 300 USDG against 3 NVDA')
-const signed = await signAttestation({ borrower: acct.customer.address, terms: { tier: 3, limitUsdg: 2_500_000_000n, collateralRatioBps: 13_000 }, credit: d.credit, chainId: 4663, publicClient: pc as any })
+title('Pay later becomes Pay in 3: 300 USDC against 3 NVDA')
+const signed = await signAttestation({ borrower: acct.customer.address, terms: { tier: 3, limitUsdc: 2_500_000_000n, collateralRatioBps: 13_000 }, credit: d.credit, chainId: 4663, publicClient: pc as any })
 if (signed.declined) throw new Error(signed.reason)
 tx(`applyAttestation (EIP-712, tier 3, signer ${signed.signer})`, (await sdk('customer').applyAttestation(signed)).transactionHash)
 const inv3 = toHex(crypto.getRandomValues(new Uint8Array(32)))
-tx('merchant createInvoice 300 USDG', (await sdk('merchant').createInvoice({ invoiceId: inv3, amountUsdg: 300_000_000n, expiry })).transactionHash)
+tx('merchant createInvoice 300 USDC', (await sdk('merchant').createInvoice({ invoiceId: inv3, amountUsdc: 300_000_000n, expiry })).transactionHash)
 before = await snapshotBalances(T, people)
 const plan = await sdk('customer').openPlan({ invoiceId: inv3, merchant: acct.merchant.address, collateral: NVDA, collateralAmount: 3n * 10n ** 18n })
 tx(`openPlan #${plan.planId}: vault pays the merchant upfront minus the 3% merchant fee`, plan.hash)
 printDeltas(before, await snapshotBalances(T, people), T)
 let info = await sdk('customer').liquidationInfo(plan.planId)
-for (const s of info.schedule) line(`installment ${s.installment}: ${usdg(s.amountUsdg)} due ${new Date(Number(s.dueAt) * 1000).toISOString()}`)
+for (const s of info.schedule) line(`installment ${s.installment}: ${usdc(s.amountUsdc)} due ${new Date(Number(s.dueAt) * 1000).toISOString()}`)
 line(`app: "${info.message}"  (NVDA now ${usd(info.priceUsd8)}, buffer ${(info.bufferBps / 100).toFixed(1)}%)`)
 const r1 = await sdk('customer').repay({ planId: plan.planId, count: 1 })
-tx(`repay installment 1 (${usdg(r1.amountUsdg)}, ${r1.paymentMethod})`, r1.hash)
+tx(`repay installment 1 (${usdc(r1.amountUsdc)}, ${r1.paymentMethod})`, r1.hash)
 info = await sdk('customer').liquidationInfo(plan.planId)
 line(`app: "${info.message}"`)
 
@@ -174,17 +174,17 @@ before = await snapshotBalances(T, people)
 const liq = await sdk('keeper').liquidatePlanViaAqua(plan.planId)
 tx('liquidatePlanViaAqua (keeper pays nothing)', liq.receipt.transactionHash)
 printDeltas(before, await snapshotBalances(T, people), T)
-line(`sold ${fmt(liq.sale.sold, 18)} NVDA for ${usdg(liq.sale.proceedsUsdg)} -> vault; keeper bonus ${fmt(liq.sale.bonus, 18)} NVDA; returned to borrower ${fmt(liq.sale.returned, 18)} NVDA; bad debt ${usdg(liq.liquidated.badDebtUsdg)}`)
+line(`sold ${fmt(liq.sale.sold, 18)} NVDA for ${usdc(liq.sale.proceedsUsdc)} -> vault; keeper bonus ${fmt(liq.sale.bonus, 18)} NVDA; returned to borrower ${fmt(liq.sale.returned, 18)} NVDA; bad debt ${usdc(liq.liquidated.badDebtUsdc)}`)
 for (const log of liq.receipt.logs) {
   try {
     const e = decodeEventLog({ abi: norenLiquidityAbi, data: log.data, topics: log.topics }) as any
-    if (e.eventName === 'MakerFill') line(`MakerFill: maker ${e.args.maker} bought ${fmt(e.args.assetIn, 18)} NVDA for ${usdg(e.args.usdgOut)}, fee ${usdg(e.args.feeUsdg)}`)
+    if (e.eventName === 'MakerFill') line(`MakerFill: maker ${e.args.maker} bought ${fmt(e.args.assetIn, 18)} NVDA for ${usdc(e.args.usdcOut)}, fee ${usdc(e.args.feeUsdc)}`)
   } catch {}
 }
 
 title('No maker liquidity: clear fallback and error')
 const inv4 = toHex(crypto.getRandomValues(new Uint8Array(32)))
-tx('merchant createInvoice 50 USDG', (await sdk('merchant').createInvoice({ invoiceId: inv4, amountUsdg: 50_000_000n, expiry })).transactionHash)
+tx('merchant createInvoice 50 USDC', (await sdk('merchant').createInvoice({ invoiceId: inv4, amountUsdc: 50_000_000n, expiry })).transactionHash)
 const spy = await sdk('customer').quote({ merchant: acct.merchant.address, invoiceId: inv4, asset: STOCKS.SPY as Address })
 line(`SPY has no maker strategy: route ${spy.route} (vault buys it at Chainlink + spread), ${fmt(spy.assetIn, 18)} SPY`)
 const owner = createWalletClient({ account: acct.owner, transport: http(rpc) })
@@ -201,7 +201,7 @@ try {
 
 title('Final maker position and fees')
 const pf = await sdk('maker').makerPositions(acct.maker.address)
-line(`maker wallet ${usdg(pf.walletUsdg)}; total spread fees booked ${usdg(pf.feesUsdg)}`)
+line(`maker wallet ${usdc(pf.walletUsdc)}; total spread fees booked ${usdc(pf.feesUsdc)}`)
 for (const s of pf.strategies.filter((x) => x.fills > 0))
-  line(`  ${s.symbol.padEnd(5)} fills ${s.fills}  volume ${usdg(s.volumeUsdg)}  fees ${usdg(s.feesUsdg)}  Aqua: ${usdg(s.aquaUsdg)} + ${fmt(s.aquaAsset, 18)} ${s.symbol}  inventory ${s.inventoryUsd8 === null ? 'n/a' : usd(s.inventoryUsd8)}`)
+  line(`  ${s.symbol.padEnd(5)} fills ${s.fills}  volume ${usdc(s.volumeUsdc)}  fees ${usdc(s.feesUsdc)}  Aqua: ${usdc(s.aquaUsdc)} + ${fmt(s.aquaAsset, 18)} ${s.symbol}  inventory ${s.inventoryUsd8 === null ? 'n/a' : usd(s.inventoryUsd8)}`)
 console.log('\nDone. Fork only: no mainnet transaction was sent.')

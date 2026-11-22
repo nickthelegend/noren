@@ -44,7 +44,7 @@ const server = createServer(async (req, res) => {
       const ifVerified = scoreWallet(history, { offchain: { provider: 'Reclaim', proofId: 'hypothetical', points: (offchain?.points ?? 0) + 15 } })
       // When 0G is configured it sets the signed terms (see decide.ts); the score, this factor included, decides only without it.
       const decidedBy = process.env.ZG_PC_API_KEY ? '0g' : 'deterministic-score'
-      return send(200, { history, score, reclaim: { verified: !!offchain, ...(offchain ? { provider: offchain.provider, proofId: offchain.proofId } : {}), points: Math.min(OFFCHAIN_PROOF_POINTS, offchain?.points ?? 0), maxPoints: OFFCHAIN_PROOF_POINTS, decidedBy, ifVerified: { score: ifVerified.score, tier: ifVerified.tier, limitUsdg: ifVerified.limitUsdg, collateralRatioBps: ifVerified.collateralRatioBps } } })
+      return send(200, { history, score, reclaim: { verified: !!offchain, ...(offchain ? { provider: offchain.provider, proofId: offchain.proofId } : {}), points: Math.min(OFFCHAIN_PROOF_POINTS, offchain?.points ?? 0), maxPoints: OFFCHAIN_PROOF_POINTS, decidedBy, ifVerified: { score: ifVerified.score, tier: ifVerified.tier, limitUsdc: ifVerified.limitUsdc, collateralRatioBps: ifVerified.collateralRatioBps } } })
     }
     if (req.method === 'POST' && req.url === '/attest') {
       let raw = ''
@@ -73,12 +73,12 @@ const server = createServer(async (req, res) => {
       // Reputation milestones (World ID, on-time repayments, repaid loans) scale the attested limit.
       const reputation = (process.env.NOREN_RH_REPUTATION as Address | undefined) ?? (deployment as { reputation?: Address } | undefined)?.reputation
       const multiplier = await reputationMultiplierBps(client, reputation, borrower)
-      const scaled = { ...decision.terms, limitUsdg: (decision.terms.limitUsdg * BigInt(multiplier.bps)) / 10_000n }
+      const scaled = { ...decision.terms, limitUsdc: (decision.terms.limitUsdc * BigInt(multiplier.bps)) / 10_000n }
       const secured = await securedTerms(client, reputation, (deployment as { borrow?: Address } | undefined)?.borrow ?? (process.env.NOREN_RH_BORROW as Address | undefined), borrower)
       const terms = withSecured(scaled, secured)
       const signed = await signAttestation({ borrower, terms, credit, chainId: await client.getChainId(), publicClient: client })
       if (decision.logEntry) console.log(serialize({ attestationLog: decision.logEntry, borrower, signed: !signed.declined }))
-      return send(200, { decisionSource: decision.source, decision, reputationMultiplier: { ...multiplier, baseLimitUsdg: decision.terms.limitUsdg }, secured, ...signed })
+      return send(200, { decisionSource: decision.source, decision, reputationMultiplier: { ...multiplier, baseLimitUsdc: decision.terms.limitUsdc }, secured, ...signed })
     }
     if (req.method === 'POST' && req.url === '/attest-age') {
       let raw = ''

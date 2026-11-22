@@ -32,19 +32,19 @@ contract NorenOraclePegTest is PegBase {
 
     // ------------------------------------------------------------ helpers
 
-    /// @dev USDG (6 dec) a taker receives for `nvdaIn` raw NVDA at oracle * (1 - bid), floor.
-    function _expectedUsdgOut(uint256 nvdaIn, uint256 bid) internal view returns (uint256) {
+    /// @dev USDC (6 dec) a taker receives for `nvdaIn` raw NVDA at oracle * (1 - bid), floor.
+    function _expectedUsdcOut(uint256 nvdaIn, uint256 bid) internal view returns (uint256) {
         uint256 num = _px(FEED_NVDA) * _mult(NVDA) * 1e6 * (BPS - bid);
-        uint256 den = _px(FEED_USDG) * 1e18 * 1e18 * BPS;
+        uint256 den = _px(FEED_USDC) * 1e18 * 1e18 * BPS;
         return nvdaIn.mulDiv(num, den);
     }
 
-    function _shipNvda(uint16 bid, uint16 ask, uint256 usdgAmount, uint256 nvdaAmount, uint64 salt)
+    function _shipNvda(uint16 bid, uint16 ask, uint256 usdcAmount, uint256 nvdaAmount, uint64 salt)
         internal
         returns (ISwapVM.Order memory order, bytes32 h)
     {
         order = _aquaOrder(maker, _program(_stockArgs(NVDA, FEED_NVDA, bid, ask), salt));
-        h = _ship(maker, address(router), order, NVDA, usdgAmount, nvdaAmount);
+        h = _ship(maker, address(router), order, NVDA, usdcAmount, nvdaAmount);
     }
 
     // ------------------------------------------------------------ deployment facts
@@ -69,12 +69,12 @@ contract NorenOraclePegTest is PegBase {
         vm.prank(taker);
         IERC20(TSLA).approve(OFFICIAL_ROUTER, 1e18);
 
-        uint256 makerUsdg = IERC20(USDG).balanceOf(maker);
+        uint256 makerUsdc = IERC20(USDC).balanceOf(maker);
         vm.prank(taker);
-        (uint256 amountIn, uint256 amountOut,) = ISwapVM(OFFICIAL_ROUTER).swap(order, TSLA, USDG, 1e18, _takerData(true, 0));
+        (uint256 amountIn, uint256 amountOut,) = ISwapVM(OFFICIAL_ROUTER).swap(order, TSLA, USDC, 1e18, _takerData(true, 0));
         assertEq(amountIn, 1e18);
         assertEq(amountOut, uint256(1e18) * 1_750e6 / (5e18 + 1e18)); // x*y=k, floor
-        assertEq(makerUsdg - IERC20(USDG).balanceOf(maker), amountOut);
+        assertEq(makerUsdc - IERC20(USDC).balanceOf(maker), amountOut);
         (uint248 tslaBal,) = aqua.rawBalances(maker, OFFICIAL_ROUTER, h, TSLA);
         assertEq(tslaBal, 6e18);
     }
@@ -84,38 +84,38 @@ contract NorenOraclePegTest is PegBase {
     function test_makerBuysStockAtOracleMinusSpreadExactOut() public {
         if (_closedNow()) vm.skip(true);
         (ISwapVM.Order memory order, bytes32 h) = _shipNvda(50, 50, 20_000e6, 0, 1);
-        uint256 usdgOut = 1_000e6;
-        uint256 expectedIn = usdgOut.mulDiv(_px(FEED_USDG) * 1e18 * 1e18 * BPS, _px(FEED_NVDA) * _mult(NVDA) * 1e6 * (BPS - 50), Math.Rounding.Ceil);
+        uint256 usdcOut = 1_000e6;
+        uint256 expectedIn = usdcOut.mulDiv(_px(FEED_USDC) * 1e18 * 1e18 * BPS, _px(FEED_NVDA) * _mult(NVDA) * 1e6 * (BPS - 50), Math.Rounding.Ceil);
 
-        uint256 makerUsdg = IERC20(USDG).balanceOf(maker);
+        uint256 makerUsdc = IERC20(USDC).balanceOf(maker);
         uint256 makerNvda = IERC20(NVDA).balanceOf(maker);
         uint256 takerNvda = IERC20(NVDA).balanceOf(taker);
         vm.prank(taker);
-        (uint256 amountIn, uint256 amountOut,) = router.swap(order, NVDA, USDG, usdgOut, _takerData(false, type(uint256).max));
+        (uint256 amountIn, uint256 amountOut,) = router.swap(order, NVDA, USDC, usdcOut, _takerData(false, type(uint256).max));
 
-        assertEq(amountOut, usdgOut);
+        assertEq(amountOut, usdcOut);
         assertEq(amountIn, expectedIn);
-        // real transfers: USDG maker -> taker, NVDA taker -> maker (through router and Aqua.push)
-        assertEq(makerUsdg - IERC20(USDG).balanceOf(maker), usdgOut);
-        assertEq(IERC20(USDG).balanceOf(taker), usdgOut);
+        // real transfers: USDC maker -> taker, NVDA taker -> maker (through router and Aqua.push)
+        assertEq(makerUsdc - IERC20(USDC).balanceOf(maker), usdcOut);
+        assertEq(IERC20(USDC).balanceOf(taker), usdcOut);
         assertEq(IERC20(NVDA).balanceOf(maker) - makerNvda, expectedIn);
         assertEq(takerNvda - IERC20(NVDA).balanceOf(taker), expectedIn);
         assertEq(IERC20(NVDA).balanceOf(address(router)), 0);
         // Aqua virtual balances moved by the same amounts
-        (uint248 u,) = aqua.rawBalances(maker, address(router), h, USDG);
+        (uint248 u,) = aqua.rawBalances(maker, address(router), h, USDC);
         (uint248 n,) = aqua.rawBalances(maker, address(router), h, NVDA);
-        assertEq(u, 20_000e6 - usdgOut);
+        assertEq(u, 20_000e6 - usdcOut);
         assertEq(n, expectedIn);
     }
 
     function test_exactInMatchesIndependentMathAndQuote() public {
         if (_closedNow()) vm.skip(true);
         (ISwapVM.Order memory order,) = _shipNvda(80, 120, 20_000e6, 0, 2);
-        (uint256 qIn, uint256 qOut,) = q.quote(order, NVDA, USDG, 3e18, _takerData(true, 0));
+        (uint256 qIn, uint256 qOut,) = q.quote(order, NVDA, USDC, 3e18, _takerData(true, 0));
         assertEq(qIn, 3e18);
-        assertEq(qOut, _expectedUsdgOut(3e18, 80));
+        assertEq(qOut, _expectedUsdcOut(3e18, 80));
         vm.prank(taker);
-        (, uint256 out,) = router.swap(order, NVDA, USDG, 3e18, _takerData(true, qOut));
+        (, uint256 out,) = router.swap(order, NVDA, USDC, 3e18, _takerData(true, qOut));
         assertEq(out, qOut);
     }
 
@@ -123,12 +123,12 @@ contract NorenOraclePegTest is PegBase {
     function test_exactInExactOutSymmetryFavoursMaker() public {
         if (_closedNow()) vm.skip(true);
         (ISwapVM.Order memory order,) = _shipNvda(50, 50, 20_000e6, 0, 3);
-        (, uint256 y,) = q.quote(order, NVDA, USDG, 2.5e18, _takerData(true, 0));
-        (uint256 x2,,) = q.quote(order, NVDA, USDG, y, _takerData(false, type(uint256).max));
+        (, uint256 y,) = q.quote(order, NVDA, USDC, 2.5e18, _takerData(true, 0));
+        (uint256 x2,,) = q.quote(order, NVDA, USDC, y, _takerData(false, type(uint256).max));
         assertLe(x2, 2.5e18);
         assertGe(x2 + 1e12, 2.5e18); // within rounding of one price step
         // splitting a trade never beats one trade
-        (, uint256 y1,) = q.quote(order, NVDA, USDG, 1.25e18, _takerData(true, 0));
+        (, uint256 y1,) = q.quote(order, NVDA, USDC, 1.25e18, _takerData(true, 0));
         assertLe(2 * y1, y);
     }
 
@@ -139,53 +139,53 @@ contract NorenOraclePegTest is PegBase {
         vm.prank(maker);
         IERC20(NVDA).approve(AQUA, type(uint256).max);
         (ISwapVM.Order memory order,) = _shipNvda(50, 70, 10_000e6, 4e18, 4);
-        _fund(USDG, taker, 2_000e6);
+        _fund(USDC, taker, 2_000e6);
         uint256 nvdaOut = 1e18;
-        uint256 expectedUsdgIn = nvdaOut.mulDiv(_px(FEED_NVDA) * _mult(NVDA) * 1e6 * (BPS + 70), _px(FEED_USDG) * 1e18 * 1e18 * BPS, Math.Rounding.Ceil);
-        uint256 takerUsdg = IERC20(USDG).balanceOf(taker);
+        uint256 expectedUsdcIn = nvdaOut.mulDiv(_px(FEED_NVDA) * _mult(NVDA) * 1e6 * (BPS + 70), _px(FEED_USDC) * 1e18 * 1e18 * BPS, Math.Rounding.Ceil);
+        uint256 takerUsdc = IERC20(USDC).balanceOf(taker);
         vm.prank(taker);
-        (uint256 inUsdg, uint256 outNvda,) = router.swap(order, USDG, NVDA, nvdaOut, _takerData(false, type(uint256).max));
+        (uint256 inUsdc, uint256 outNvda,) = router.swap(order, USDC, NVDA, nvdaOut, _takerData(false, type(uint256).max));
         assertEq(outNvda, nvdaOut);
-        assertEq(inUsdg, expectedUsdgIn);
-        assertEq(takerUsdg - IERC20(USDG).balanceOf(taker), expectedUsdgIn);
+        assertEq(inUsdc, expectedUsdcIn);
+        assertEq(takerUsdc - IERC20(USDC).balanceOf(taker), expectedUsdcIn);
         // buy at oracle-50bps, sell at oracle+70bps: the round trip earns the maker 120 bps
-        uint256 bidUsdg = _expectedUsdgOut(nvdaOut, 50);
-        assertGt(inUsdg, bidUsdg);
-        assertApproxEqRel(inUsdg - bidUsdg, inUsdg * 120 / 10_070, 0.01e18);
+        uint256 bidUsdc = _expectedUsdcOut(nvdaOut, 50);
+        assertGt(inUsdc, bidUsdc);
+        assertApproxEqRel(inUsdc - bidUsdc, inUsdc * 120 / 10_070, 0.01e18);
     }
 
     function test_oneSidedStrategyRefusesToSell() public {
         (ISwapVM.Order memory order,) = _shipNvda(50, NorenOraclePegArgsBuilder.ONE_SIDED, 1_000e6, 0, 5);
-        _fund(USDG, taker, 100e6);
+        _fund(USDC, taker, 100e6);
         vm.expectRevert(NorenOraclePeg.NorenOraclePegOneSided.selector);
         vm.prank(taker);
-        router.swap(order, USDG, NVDA, 100e6, _takerData(true, 0));
+        router.swap(order, USDC, NVDA, 100e6, _takerData(true, 0));
     }
 
     /// @notice Even when the maker's Aqua strategy also holds TSLA, an NVDA peg never prices TSLA.
     function test_wrongPairRejected() public {
         ISwapVM.Order memory order = _aquaOrder(maker, _program(_stockArgs(NVDA, FEED_NVDA, 50, 50), 6));
         address[] memory tokens = new address[](3);
-        tokens[0] = USDG;
+        tokens[0] = USDC;
         tokens[1] = NVDA;
         tokens[2] = TSLA;
         uint256[] memory amounts = new uint256[](3);
         amounts[0] = 1_000e6;
         vm.prank(maker);
         aqua.ship(address(router), abi.encode(order), tokens, amounts);
-        vm.expectRevert(abi.encodeWithSelector(NorenOraclePeg.NorenOraclePegWrongPair.selector, TSLA, USDG));
-        q.quote(order, TSLA, USDG, 1e18, _takerData(true, 0));
+        vm.expectRevert(abi.encodeWithSelector(NorenOraclePeg.NorenOraclePegWrongPair.selector, TSLA, USDC));
+        q.quote(order, TSLA, USDC, 1e18, _takerData(true, 0));
     }
 
     /// @notice A Robinhood corporate action (real updateMultiplier role) re-prices the strategy live.
     function test_uiMultiplierIsReadLive() public {
         if (_closedNow()) vm.skip(true);
         (ISwapVM.Order memory order,) = _shipNvda(50, 50, 20_000e6, 0, 7);
-        (, uint256 before,) = q.quote(order, NVDA, USDG, 1e18, _takerData(true, 0));
+        (, uint256 before,) = q.quote(order, NVDA, USDC, 1e18, _takerData(true, 0));
         uint256 m = _mult(NVDA);
         vm.prank(MULTIPLIER_ADMIN);
         IStock(NVDA).updateMultiplier(m * 2);
-        (, uint256 afterSplit,) = q.quote(order, NVDA, USDG, 1e18, _takerData(true, 0));
+        (, uint256 afterSplit,) = q.quote(order, NVDA, USDC, 1e18, _takerData(true, 0));
         assertApproxEqAbs(afterSplit, before * 2, 1);
     }
 
@@ -197,36 +197,36 @@ contract NorenOraclePegTest is PegBase {
         vm.warp(_nextAt(3, 15) + 7 days);
         (,,, uint256 updatedAt,) = IFeedFull(FEED_NVDA).latestRoundData();
         vm.expectRevert(abi.encodeWithSelector(NorenOraclePeg.NorenOraclePegStalePrice.selector, FEED_NVDA, updatedAt, MAX_AGE_OPEN));
-        q.quote(order, NVDA, USDG, 1e18, _takerData(true, 0));
+        q.quote(order, NVDA, USDC, 1e18, _takerData(true, 0));
     }
 
     /// @notice Saturday: the stock feed may be up to 3 days old and the spread widens by closedExtraBps.
     function test_weekendWindowAllowsOlderStockPriceWithWiderSpread() public {
         NorenOraclePegArgsBuilder.Args memory a = _stockArgs(NVDA, FEED_NVDA, 50, 50);
-        a.quoteMaxAge = 30 days; // the fork freezes the 24/7 USDG feed too; isolate the stock rule
+        a.quoteMaxAge = 30 days; // the fork freezes the 24/7 USDC feed too; isolate the stock rule
         ISwapVM.Order memory order = _aquaOrder(maker, _program(a, 9));
         _ship(maker, address(router), order, NVDA, 20_000e6, 0);
         (,,, uint256 updatedAt,) = IFeedFull(FEED_NVDA).latestRoundData();
         uint256 sat = _nextAt(6, 12);
         if (sat - updatedAt <= MAX_AGE_OPEN || sat - updatedAt > MAX_AGE_CLOSED) vm.skip(true);
         vm.warp(sat);
-        (, uint256 out,) = q.quote(order, NVDA, USDG, 1e18, _takerData(true, 0));
-        assertEq(out, _expectedUsdgOut(1e18, 550));
+        (, uint256 out,) = q.quote(order, NVDA, USDC, 1e18, _takerData(true, 0));
+        assertEq(out, _expectedUsdcOut(1e18, 550));
         // the same age on a weekday is stale
         vm.warp(_nextAt(3, 12) + 7 days);
         vm.expectRevert();
-        q.quote(order, NVDA, USDG, 1e18, _takerData(true, 0));
+        q.quote(order, NVDA, USDC, 1e18, _takerData(true, 0));
     }
 
     function test_quoteTokenDepegRefusesToQuote() public {
         NorenOraclePegArgsBuilder.Args memory a = _stockArgs(NVDA, FEED_NVDA, 50, 50);
-        a.quoteMaxDepegBps = 0; // the real USDG/USD answer is not exactly $1.00000000
+        a.quoteMaxDepegBps = 0; // the real USDC/USD answer is not exactly $1.00000000
         ISwapVM.Order memory order = _aquaOrder(maker, _program(a, 10));
         _ship(maker, address(router), order, NVDA, 1_000e6, 0);
-        uint256 usdgPx = _px(FEED_USDG);
-        if (usdgPx == 1e8) vm.skip(true);
-        vm.expectRevert(abi.encodeWithSelector(NorenOraclePeg.NorenOraclePegQuoteDepeg.selector, usdgPx));
-        q.quote(order, NVDA, USDG, 1e18, _takerData(true, 0));
+        uint256 usdcPx = _px(FEED_USDC);
+        if (usdcPx == 1e8) vm.skip(true);
+        vm.expectRevert(abi.encodeWithSelector(NorenOraclePeg.NorenOraclePegQuoteDepeg.selector, usdcPx));
+        q.quote(order, NVDA, USDC, 1e18, _takerData(true, 0));
     }
 
     /// @notice Maker circuit breaker: an oracle print outside the maker's band never fills.
@@ -238,17 +238,17 @@ contract NorenOraclePegTest is PegBase {
         ISwapVM.Order memory order = _aquaOrder(maker, _program(a, 11));
         _ship(maker, address(router), order, NVDA, 1_000e6, 0);
         vm.expectRevert(abi.encodeWithSelector(NorenOraclePeg.NorenOraclePegPriceOutOfBand.selector, px, px + 1, px * 2));
-        q.quote(order, NVDA, USDG, 1e18, _takerData(true, 0));
+        q.quote(order, NVDA, USDC, 1e18, _takerData(true, 0));
     }
 
     /// @notice A taker cannot get more than oracle - spread: asking for one more unit of output reverts.
     function test_takerCannotBeatThePeg() public {
         if (_closedNow()) vm.skip(true);
         (ISwapVM.Order memory order,) = _shipNvda(50, 50, 20_000e6, 0, 12);
-        uint256 fair = _expectedUsdgOut(1e18, 50);
+        uint256 fair = _expectedUsdcOut(1e18, 50);
         vm.expectRevert(abi.encodeWithSelector(TakerTraitsLib.TakerTraitsInsufficientMinOutputAmount.selector, fair, fair + 1));
         vm.prank(taker);
-        router.swap(order, NVDA, USDG, 1e18, _takerData(true, fair + 1));
+        router.swap(order, NVDA, USDC, 1e18, _takerData(true, fair + 1));
     }
 
     // ------------------------------------------------------------ funding (attacks)
@@ -257,7 +257,7 @@ contract NorenOraclePegTest is PegBase {
         if (_closedNow()) vm.skip(true);
         (ISwapVM.Order memory order,) = _shipNvda(50, 50, 100e6, 0, 13);
         vm.expectRevert(abi.encodeWithSelector(NorenOraclePeg.NorenOraclePegInsufficientBalance.selector, 100e6, 101e6));
-        q.quote(order, NVDA, USDG, 101e6, _takerData(false, type(uint256).max));
+        q.quote(order, NVDA, USDC, 101e6, _takerData(false, type(uint256).max));
     }
 
     /// @notice Aqua virtual balances can exceed what the maker really holds. The instruction checks
@@ -265,29 +265,29 @@ contract NorenOraclePegTest is PegBase {
     function test_underfundedMakerFailsAtQuote() public {
         if (_closedNow()) vm.skip(true);
         address poor = makeAddr("poorMaker");
-        _fund(USDG, poor, 100e6);
+        _fund(USDC, poor, 100e6);
         vm.prank(poor);
-        IERC20(USDG).approve(AQUA, type(uint256).max);
+        IERC20(USDC).approve(AQUA, type(uint256).max);
         ISwapVM.Order memory order = _aquaOrder(poor, _program(_stockArgs(NVDA, FEED_NVDA, 50, 50), 14));
-        _ship(poor, address(router), order, NVDA, 10_000e6, 0); // promises 10,000 USDG, holds 100
-        vm.expectRevert(abi.encodeWithSelector(NorenOraclePeg.NorenOraclePegMakerUnderfunded.selector, poor, USDG, 100e6, 500e6));
-        q.quote(order, NVDA, USDG, 500e6, _takerData(false, type(uint256).max));
+        _ship(poor, address(router), order, NVDA, 10_000e6, 0); // promises 10,000 USDC, holds 100
+        vm.expectRevert(abi.encodeWithSelector(NorenOraclePeg.NorenOraclePegMakerUnderfunded.selector, poor, USDC, 100e6, 500e6));
+        q.quote(order, NVDA, USDC, 500e6, _takerData(false, type(uint256).max));
         // revoking the Aqua allowance has the same effect
         vm.prank(poor);
-        IERC20(USDG).approve(AQUA, 10e6);
-        vm.expectRevert(abi.encodeWithSelector(NorenOraclePeg.NorenOraclePegMakerUnderfunded.selector, poor, USDG, 10e6, 50e6));
-        q.quote(order, NVDA, USDG, 50e6, _takerData(false, type(uint256).max));
+        IERC20(USDC).approve(AQUA, 10e6);
+        vm.expectRevert(abi.encodeWithSelector(NorenOraclePeg.NorenOraclePegMakerUnderfunded.selector, poor, USDC, 10e6, 50e6));
+        q.quote(order, NVDA, USDC, 50e6, _takerData(false, type(uint256).max));
     }
 
     function test_dockedStrategyCannotTrade() public {
         (ISwapVM.Order memory order, bytes32 h) = _shipNvda(50, 50, 1_000e6, 0, 15);
         address[] memory tokens = new address[](2);
-        tokens[0] = USDG;
+        tokens[0] = USDC;
         tokens[1] = NVDA;
         vm.prank(maker);
         aqua.dock(address(router), h, tokens);
         vm.expectRevert();
-        q.quote(order, NVDA, USDG, 1e18, _takerData(true, 0));
+        q.quote(order, NVDA, USDC, 1e18, _takerData(true, 0));
     }
 
     // ------------------------------------------------------------ reentrancy (attack)
@@ -324,7 +324,7 @@ contract NorenOraclePegTest is PegBase {
         hook.arm(order, _takerData(true, 0));
         vm.expectRevert(TransientLockLib.UnexpectedLock.selector);
         vm.prank(taker);
-        router.swap(order, NVDA, USDG, 1e18, _takerData(true, 0));
+        router.swap(order, NVDA, USDC, 1e18, _takerData(true, 0));
     }
 }
 

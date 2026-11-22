@@ -15,8 +15,8 @@ forked from block 107370002 | RPC http://127.0.0.1:8760 | every hash below is a 
   fork tx  0x55730268eef6bcc3b43882facb2862661d1f77a1d938ecdf128a137a9be37ecb  NorenGateway.setLiquidity(address,bool)
   fork tx  0x91bb8d9f6e2a2ee03f127176a0166d93312f457372d6d4f4b44bbbdda699f363  NorenCredit.setLiquidity(address)
 
-=== 2. Maker ships Chainlink-pegged strategies (USDG stays in the maker wallet)
-  maker 0x90F79bf6EB2c4f870365E785982E1f101E93b906 (a merchant with idle USDG), funded by fork tx 0xbc23496d9ca3ff842faf745a9c2fa6de91c4b136a6e3e50e25ec833f7d369bdb
+=== 2. Maker ships Chainlink-pegged strategies (USDC stays in the maker wallet)
+  maker 0x90F79bf6EB2c4f870365E785982E1f101E93b906 (a merchant with idle USDC), funded by fork tx 0xbc23496d9ca3ff842faf745a9c2fa6de91c4b136a6e3e50e25ec833f7d369bdb
   fork tx  0xaece36a2b55fafb049c8aa1db3ad8807be6bd9e97090cd1452b46d29f0d68c80  token 0x5fc5360d0400a0fd4f2af552add042d716f1d168.approve
   fork tx  0x69a2e058c145e3ad9dcd3d79f1a9be498c7b4d4df0cb7024d0d929cfcdf229a1  token 0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec.approve
   fork tx  0x8d14b67e4e88bd7125b0bd2dab82b422b50c0a72d7c99b567b780d0692d0c760  Aqua.ship
@@ -30,46 +30,46 @@ forked from block 107370002 | RPC http://127.0.0.1:8760 | every hash below is a 
   fork tx  0x506d665d59b555ffa78e4ee935c772b8f3bff15fdcd9ce6fe4bb197ac9e95e64  token 0x0bd7d308f8e1639fab988df18a8011f41eacad73.approve
   fork tx  0x6d1d72c883e1eaa0d6e072afeaf07cf600b74d45129e9ac325a22f2cbad89e6c  Aqua.ship
   fork tx  0x704e45d1d4aee1ec78e985b1137c247d49dd5568296c8da8ab4685c15d411be6  NorenLiquidity.register
-  wallet 50000 USDG; Aqua virtual balances per strategy:
-    NVDA  bid 50 bps / ask 80 bps  10000 USDG  0x213076bed4093bd427cefcce1f48c585fdf68f19e0dd94e5374dfbc62d200100
-    TSLA  bid 50 bps / ask 80 bps  10000 USDG  0xe2f0eb4ce2e0f1b7c84d4c473bc4a28218d75103438a3b174e085cd67e105404
-    AAPL  bid 50 bps / ask 80 bps  10000 USDG  0x3641dbcfa4840bc7852cf541f00cfdb55a69389daf24bf815fcce5b76e8d3325
-    ETH   bid 30 bps / ask 50 bps  10000 USDG  0x8cd8ab2aa391cede39bc7386451d7338144e9a90d70e48623431fa5ce153d37b
+  wallet 50000 USDC; Aqua virtual balances per strategy:
+    NVDA  bid 50 bps / ask 80 bps  10000 USDC  0x213076bed4093bd427cefcce1f48c585fdf68f19e0dd94e5374dfbc62d200100
+    TSLA  bid 50 bps / ask 80 bps  10000 USDC  0xe2f0eb4ce2e0f1b7c84d4c473bc4a28218d75103438a3b174e085cd67e105404
+    AAPL  bid 50 bps / ask 80 bps  10000 USDC  0x3641dbcfa4840bc7852cf541f00cfdb55a69389daf24bf815fcce5b76e8d3325
+    ETH   bid 30 bps / ask 50 bps  10000 USDC  0x8cd8ab2aa391cede39bc7386451d7338144e9a90d70e48623431fa5ce153d37b
 
-=== 3. Pay with stocks: a 250 USDG invoice paid in NVDA, converted by the maker through SwapVM
-  fork tx  0xffdd37519aa885c16d8c1861d5cf4a4b7a492f47a66094785d0e75c24a9f14bb  merchant createInvoice 250 USDG
+=== 3. Pay with stocks: a 250 USDC invoice paid in NVDA, converted by the maker through SwapVM
+  fork tx  0xffdd37519aa885c16d8c1861d5cf4a4b7a492f47a66094785d0e75c24a9f14bb  merchant createInvoice 250 USDC
   quote: 1.359921 NVDA at Chainlink $184.61/share, route aqua-maker 0x213076bed4093bd427cefcce1f48c585fdf68f19e0dd94e5374dfbc62d200100
   fork tx  0x4c8e15d885b210ea22c6c9a29e99cf290752c71a6e58f2bfcad73146f52e3e5d  customer pay (permit) -> NorenGateway -> NorenLiquidity -> SwapVM.swap -> Aqua.pull/push
   customer  -1.359921 NVDA
-  merchant  +250 USDG
-  maker     -250 USDG
+  merchant  +250 USDC
+  maker     -250 USDC
   maker     +1.359921 NVDA
-  maker fee booked at Chainlink: 1.25 USDG (oracle value of the NVDA minus the USDG it paid)
+  maker fee booked at Chainlink: 1.25 USDC (oracle value of the NVDA minus the USDC it paid)
 
-=== 4. Pay with ETH: 100 USDG invoice, native ETH wrapped and sold to the WETH maker
-  fork tx  0xf707743914509cbd91a195e98d2aacd653e2798178b661953bb8048fefa880eb  merchant createInvoice 100 USDG
+=== 4. Pay with ETH: 100 USDC invoice, native ETH wrapped and sold to the WETH maker
+  fork tx  0xf707743914509cbd91a195e98d2aacd653e2798178b661953bb8048fefa880eb  merchant createInvoice 100 USDC
   fork tx  0xc975c112c078306569a5a8d79cf8dc0e17f864f5fe1f2a951c80a11dbc928e13  customer pay 0.045187 ETH (route aqua-maker)
-  merchant  +100 USDG
-  maker     -100 USDG
+  merchant  +100 USDC
+  maker     -100 USDC
   maker     +0.045187 WETH
 
-=== 5. Best execution: Aqua maker (Chainlink-pegged) vs the live Uniswap v4 NVDA/USDG pool
-    1 NVDA sold: Chainlink 184.75 USDG | Aqua maker 183.83 USDG (-50 bps) | Uniswap v4 184.37 USDG (-20 bps) -> uniswap-v4
-   50 NVDA sold: Chainlink 9237.89 USDG | Aqua maker 9191.7 USDG (-50 bps) | Uniswap v4 9156.35 USDG (-88 bps) -> aqua-maker
+=== 5. Best execution: Aqua maker (Chainlink-pegged) vs the live Uniswap v4 NVDA/USDC pool
+    1 NVDA sold: Chainlink 184.75 USDC | Aqua maker 183.83 USDC (-50 bps) | Uniswap v4 184.37 USDC (-20 bps) -> uniswap-v4
+   50 NVDA sold: Chainlink 9237.89 USDC | Aqua maker 9191.7 USDC (-50 bps) | Uniswap v4 9156.35 USDC (-88 bps) -> aqua-maker
   Noren routes conversions to Aqua makers only (Uniswap is quoted, never traded): the maker price is Chainlink - spread at any size, the pool price moves with size.
 
-=== 6. Pay later becomes Pay in 3: 300 USDG against 3 NVDA
+=== 6. Pay later becomes Pay in 3: 300 USDC against 3 NVDA
   fork tx  0x495ca8a72eac0249c49cbdf8d512dc91bc00ba9247a25ebcbc4b8351713ac9f3  applyAttestation (EIP-712, tier 3, signer anvil-dev-key (fork only))
-  fork tx  0x5eac5fafbe48ab5dc73c77285831504a042f9ccd5ae1e05cf1a8f707f00ebbef  merchant createInvoice 300 USDG
+  fork tx  0x5eac5fafbe48ab5dc73c77285831504a042f9ccd5ae1e05cf1a8f707f00ebbef  merchant createInvoice 300 USDC
   fork tx  0xaf3a46655cbe04716c5c2fde80c169880b52d515a359478301046b39a3a837c8  openPlan #1: vault pays the merchant upfront minus the 3% merchant fee
   customer  -3 NVDA
-  merchant  +291 USDG
-  vault     -291 USDG
-  installment 1: 100 USDG due 2026-11-06T06:46:25.000Z
-  installment 2: 100 USDG due 2026-11-06T07:01:25.000Z
-  installment 3: 100 USDG due 2026-11-06T07:16:25.000Z
+  merchant  +291 USDC
+  vault     -291 USDC
+  installment 1: 100 USDC due 2026-11-06T06:46:25.000Z
+  installment 2: 100 USDC due 2026-11-06T07:01:25.000Z
+  installment 3: 100 USDC due 2026-11-06T07:16:25.000Z
   app: "Your 3.0023 NVDA liquidates if NVDA < $109.91 or if you miss two payments"  (NVDA now $184.61, buffer 40.5%)
-  fork tx  0xa66a0f57356f2e7d6d9e539309decc51c598ac65eae4c335b7ed7dfe1d014eba  repay installment 1 (100 USDG, permit)
+  fork tx  0xa66a0f57356f2e7d6d9e539309decc51c598ac65eae4c335b7ed7dfe1d014eba  repay installment 1 (100 USDC, permit)
   app: "Your 3.0023 NVDA liquidates if NVDA < $73.27 or if you miss two payments"
 
 === 7. The customer misses installments 2 and 3 (fork time travel past the grace period)
@@ -78,22 +78,22 @@ forked from block 107370002 | RPC http://127.0.0.1:8760 | every hash below is a 
 === 8. Keeper liquidates through SwapVM: collateral sold to the maker, vault repaid, remainder returned
   fork tx  0xb7c254aa0ceef96251b4790256f3b9d7613bdc350c074170b43f6839a0daea34  liquidatePlanViaAqua (keeper pays nothing)
   customer  +1.857938 NVDA
-  maker     -200 USDG
+  maker     -200 USDC
   maker     +1.087936 NVDA
-  vault     +200 USDG
+  vault     +200 USDC
   keeper    +0.054124 NVDA
-  sold 1.087936 NVDA for 200 USDG -> vault; keeper bonus 0.054124 NVDA; returned to borrower 1.857938 NVDA; bad debt 0 USDG
-  MakerFill: maker 0x90F79bf6EB2c4f870365E785982E1f101E93b906 bought 1.087936 NVDA for 200 USDG, fee 1 USDG
+  sold 1.087936 NVDA for 200 USDC -> vault; keeper bonus 0.054124 NVDA; returned to borrower 1.857938 NVDA; bad debt 0 USDC
+  MakerFill: maker 0x90F79bf6EB2c4f870365E785982E1f101E93b906 bought 1.087936 NVDA for 200 USDC, fee 1 USDC
 
 === 9. No maker liquidity: clear fallback and error
-  fork tx  0x765feed57478425c6e0e96edb42ab3654ee4f4749c2b411a0ff522b3506384e1  merchant createInvoice 50 USDG
+  fork tx  0x765feed57478425c6e0e96edb42ab3654ee4f4749c2b411a0ff522b3506384e1  merchant createInvoice 50 USDC
   SPY has no maker strategy: route vault (vault buys it at Chainlink + spread), 0.068147 SPY
   fork tx  0x30274e14574a770d76005b58ea74046038bfbb519ba21185fbab38e134bbc8ef  owner setLiquidity(vaultFallback = false)
-  quote reverts: Error: NoMakerLiquidity(address asset, uint256 amountUsdg)
+  quote reverts: Error: NoMakerLiquidity(address asset, uint256 amountUsdc)
 
 === 10. Final maker position and fees
-  maker wallet 49450 USDG; total spread fees booked 2.56 USDG
-    NVDA  fills 2  volume 450 USDG  fees 2.26 USDG  Aqua: 9550 USDG + 2.447858 NVDA  inventory $452.25
-    ETH   fills 1  volume 100 USDG  fees 0.3 USDG  Aqua: 9900 USDG + 0.045187 ETH  inventory $100.29
+  maker wallet 49450 USDC; total spread fees booked 2.56 USDC
+    NVDA  fills 2  volume 450 USDC  fees 2.26 USDC  Aqua: 9550 USDC + 2.447858 NVDA  inventory $452.25
+    ETH   fills 1  volume 100 USDC  fees 0.3 USDC  Aqua: 9900 USDC + 0.045187 ETH  inventory $100.29
 
 Done. Fork only: no mainnet transaction was sent.

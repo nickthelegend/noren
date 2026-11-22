@@ -14,16 +14,16 @@ import {INorenVault, INorenReceivables} from './interfaces/INorenVault.sol';
 import {IAqua, ISwapVMRouter, INorenLiquidityMaker} from './interfaces/IAquaSwapVM.sol';
 
 /// @title NorenVault
-/// @notice USDG liquidity for Noren. LPs deposit USDG for shares (ERC-4626). Approved modules
-/// (the gateway and the credit contract) draw USDG to pay merchants. The vault keeps the
+/// @notice USDC liquidity for Noren. LPs deposit USDC for shares (ERC-4626). Approved modules
+/// (the gateway and the credit contract) draw USDC to pay merchants. The vault keeps the
 /// assets customers pay with (ETH as WETH, Stock Tokens) as inventory and sells it back to
-/// anyone at the Chainlink price plus a spread. NAV = idle USDG + receivables + inventory
-/// valued by NorenAssetOracle. Withdrawals are limited to idle USDG.
+/// anyone at the Chainlink price plus a spread. NAV = idle USDC + receivables + inventory
+/// valued by NorenAssetOracle. Withdrawals are limited to idle USDC.
 ///
-/// The owner can also make idle USDG back 1inch Aqua maker strategies (NorenOraclePeg via
-/// NorenLiquidity): Aqua only records a virtual balance, the USDG stays here until a fill pulls it,
+/// The owner can also make idle USDC back 1inch Aqua maker strategies (NorenOraclePeg via
+/// NorenLiquidity): Aqua only records a virtual balance, the USDC stays here until a fill pulls it,
 /// and the asset bought lands here as inventory, so NAV accounting is unchanged. Virtual balances
-/// may exceed idle USDG (LP withdrawals and disbursements come first); the instruction then
+/// may exceed idle USDC (LP withdrawals and disbursements come first); the instruction then
 /// refuses fills the vault cannot cover and Noren routes to another maker or the vault fallback.
 contract NorenVault is ERC4626, Ownable2Step, ReentrancyGuard, INorenVault {
   using SafeERC20 for IERC20;
@@ -39,10 +39,10 @@ contract NorenVault is ERC4626, Ownable2Step, ReentrancyGuard, INorenVault {
 
   event ModuleSet(address indexed module, bool allowed);
   event CreditSet(address indexed credit);
-  event Disbursed(address indexed module, address indexed to, uint256 amountUsdg);
-  event InventorySold(address indexed buyer, address indexed asset, uint256 amount, uint256 usdgIn, uint256 priceUsd8);
+  event Disbursed(address indexed module, address indexed to, uint256 amountUsdc);
+  event InventorySold(address indexed buyer, address indexed asset, uint256 amount, uint256 usdcIn, uint256 priceUsd8);
   event InventorySpreadSet(uint16 bps);
-  event AquaStrategyShipped(bytes32 indexed strategyHash, address indexed asset, uint256 usdgVirtual);
+  event AquaStrategyShipped(bytes32 indexed strategyHash, address indexed asset, uint256 usdcVirtual);
   event AquaStrategyDocked(bytes32 indexed strategyHash, address indexed asset);
 
   error NotModule(address caller);
@@ -52,12 +52,12 @@ contract NorenVault is ERC4626, Ownable2Step, ReentrancyGuard, INorenVault {
   error BadConfig();
   error DustAmount(uint256 amount);
 
-  constructor(address owner_, IERC20 usdg_, NorenAssetOracle oracle_)
-    ERC20('Noren Vault USDG', 'nvUSDG')
-    ERC4626(usdg_)
+  constructor(address owner_, IERC20 usdc_, NorenAssetOracle oracle_)
+    ERC20('Noren Vault USDC', 'nvUSDC')
+    ERC4626(usdc_)
     Ownable(owner_)
   {
-    if (address(oracle_) == address(0) || oracle_.usdg() != address(usdg_)) revert BadConfig();
+    if (address(oracle_) == address(0) || oracle_.usdc() != address(usdc_)) revert BadConfig();
     oracle = oracle_;
   }
 
@@ -81,13 +81,13 @@ contract NorenVault is ERC4626, Ownable2Step, ReentrancyGuard, INorenVault {
 
   // ---------------------------------------------------------------- Aqua maker (owner)
 
-  /// @notice Ship a vault-backed Aqua strategy for `token` with `usdgVirtual` of virtual USDG and
-  /// register it with NorenLiquidity. No USDG leaves the vault until a fill.
+  /// @notice Ship a vault-backed Aqua strategy for `token` with `usdcVirtual` of virtual USDC and
+  /// register it with NorenLiquidity. No USDC leaves the vault until a fill.
   function shipAquaStrategy(
     INorenLiquidityMaker liquidity,
     address token,
     INorenLiquidityMaker.PegTerms calldata t,
-    uint256 usdgVirtual
+    uint256 usdcVirtual
   ) external onlyOwner returns (bytes32 strategyHash) {
     if (token == asset() || !oracle.isSupported(token)) revert NotInventory(token);
     IAqua aqua = liquidity.aqua();
@@ -95,9 +95,9 @@ contract NorenVault is ERC4626, Ownable2Step, ReentrancyGuard, INorenVault {
     (o, strategyHash) = liquidity.buildOrder(address(this), token, t);
     IERC20(asset()).forceApprove(address(aqua), type(uint256).max);
     IERC20(token).forceApprove(address(aqua), type(uint256).max); // lets the strategy resell inventory
-    aqua.ship(address(liquidity.router()), abi.encode(o), _pair(token), _amounts(usdgVirtual));
+    aqua.ship(address(liquidity.router()), abi.encode(o), _pair(token), _amounts(usdcVirtual));
     liquidity.register(token, t);
-    emit AquaStrategyShipped(strategyHash, token, usdgVirtual);
+    emit AquaStrategyShipped(strategyHash, token, usdcVirtual);
   }
 
   /// @notice Dock a vault-backed strategy on Aqua (virtual balances to zero) and remove it from routing.
@@ -113,77 +113,77 @@ contract NorenVault is ERC4626, Ownable2Step, ReentrancyGuard, INorenVault {
     tokens[1] = token;
   }
 
-  function _amounts(uint256 usdgVirtual) internal pure returns (uint256[] memory amounts) {
+  function _amounts(uint256 usdcVirtual) internal pure returns (uint256[] memory amounts) {
     amounts = new uint256[](2);
-    amounts[0] = usdgVirtual;
+    amounts[0] = usdcVirtual;
   }
 
   // ---------------------------------------------------------------- modules
 
   /// @inheritdoc INorenVault
-  function disburse(address to, uint256 amountUsdg) external nonReentrant {
+  function disburse(address to, uint256 amountUsdc) external nonReentrant {
     if (!isModule[msg.sender]) revert NotModule(msg.sender);
-    uint256 idle = idleUsdg();
-    if (amountUsdg > idle) revert InsufficientLiquidity(amountUsdg, idle);
-    IERC20(asset()).safeTransfer(to, amountUsdg);
-    emit Disbursed(msg.sender, to, amountUsdg);
+    uint256 idle = idleUsdc();
+    if (amountUsdc > idle) revert InsufficientLiquidity(amountUsdc, idle);
+    IERC20(asset()).safeTransfer(to, amountUsdc);
+    emit Disbursed(msg.sender, to, amountUsdc);
   }
 
   // ---------------------------------------------------------------- inventory
 
-  /// @notice Buy `amount` of vault inventory (`invAsset`) for USDG at the oracle price plus spread
+  /// @notice Buy `amount` of vault inventory (`invAsset`) for USDC at the oracle price plus spread
   /// (plus the closed-market haircut while US markets are closed).
-  function buyInventory(address invAsset, uint256 amount, uint256 maxUsdgIn) external nonReentrant returns (uint256 usdgIn) {
+  function buyInventory(address invAsset, uint256 amount, uint256 maxUsdcIn) external nonReentrant returns (uint256 usdcIn) {
     if (invAsset == asset() || !oracle.isSupported(invAsset)) revert NotInventory(invAsset);
     oracle.checkTransferable(invAsset, address(this), msg.sender);
     NorenAssetOracle.Price memory p = oracle.price(invAsset);
     uint256 usd8 = oracle.valueUsd8(invAsset, amount);
     uint256 gross = BPS + inventorySpreadBps + (p.marketClosed ? oracle.closedHaircutBps() : 0);
-    usdgIn = oracle.usd8ToUsdg(usd8.mulDiv(gross, BPS, Math.Rounding.Ceil), Math.Rounding.Ceil);
-    if (usdgIn == 0) revert DustAmount(amount); // a dust amount whose value floors to 0 is never free
-    if (usdgIn > maxUsdgIn) revert Slippage(usdgIn, maxUsdgIn);
-    IERC20(asset()).safeTransferFrom(msg.sender, address(this), usdgIn);
+    usdcIn = oracle.usd8ToUsdc(usd8.mulDiv(gross, BPS, Math.Rounding.Ceil), Math.Rounding.Ceil);
+    if (usdcIn == 0) revert DustAmount(amount); // a dust amount whose value floors to 0 is never free
+    if (usdcIn > maxUsdcIn) revert Slippage(usdcIn, maxUsdcIn);
+    IERC20(asset()).safeTransferFrom(msg.sender, address(this), usdcIn);
     IERC20(invAsset).safeTransfer(msg.sender, amount);
-    emit InventorySold(msg.sender, invAsset, amount, usdgIn, p.usd8);
+    emit InventorySold(msg.sender, invAsset, amount, usdcIn, p.usd8);
   }
 
   // ---------------------------------------------------------------- accounting
 
-  function idleUsdg() public view returns (uint256) {
+  function idleUsdc() public view returns (uint256) {
     return IERC20(asset()).balanceOf(address(this));
   }
 
-  /// @notice USDG value of inventory held by the vault, at validated oracle prices.
-  function inventoryUsdg() public view returns (uint256 total) {
+  /// @notice USDC value of inventory held by the vault, at validated oracle prices.
+  function inventoryUsdc() public view returns (uint256 total) {
     address[] memory list = oracle.assets();
-    address usdg = asset();
+    address usdc = asset();
     for (uint256 i; i < list.length; ++i) {
       address a = list[i];
-      if (a == usdg || !oracle.isSupported(a)) continue;
+      if (a == usdc || !oracle.isSupported(a)) continue;
       uint256 bal = IERC20(a).balanceOf(address(this));
       if (bal == 0) continue;
-      total += oracle.usd8ToUsdg(oracle.valueUsd8(a, bal), Math.Rounding.Floor);
+      total += oracle.usd8ToUsdc(oracle.valueUsd8(a, bal), Math.Rounding.Floor);
     }
   }
 
-  function receivablesUsdg() public view returns (uint256) {
-    return address(credit) == address(0) ? 0 : credit.receivablesUsdg();
+  function receivablesUsdc() public view returns (uint256) {
+    return address(credit) == address(0) ? 0 : credit.receivablesUsdc();
   }
 
   function totalAssets() public view override returns (uint256) {
-    return idleUsdg() + receivablesUsdg() + inventoryUsdg();
+    return idleUsdc() + receivablesUsdc() + inventoryUsdc();
   }
 
   function maxWithdraw(address owner_) public view override returns (uint256) {
-    return Math.min(super.maxWithdraw(owner_), idleUsdg());
+    return Math.min(super.maxWithdraw(owner_), idleUsdc());
   }
 
   function maxRedeem(address owner_) public view override returns (uint256) {
-    uint256 byIdle = _convertToShares(idleUsdg(), Math.Rounding.Floor);
+    uint256 byIdle = _convertToShares(idleUsdc(), Math.Rounding.Floor);
     return Math.min(super.maxRedeem(owner_), byIdle);
   }
 
-  /// @notice EIP-2612 deposit: USDG on Robinhood Chain implements permit (probed on the fork).
+  /// @notice EIP-2612 deposit: USDC on Robinhood Chain implements permit (probed on the fork).
   function depositWithPermit(uint256 assets, address receiver, uint256 deadline, uint8 v, bytes32 r, bytes32 s)
     external
     returns (uint256 shares)

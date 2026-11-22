@@ -86,7 +86,7 @@ library NorenDutchDecayArgsBuilder {
 ///   zero-spread NorenOraclePeg the maker never pays above the oracle price;
 /// - exact-in shrinks the priced amount by ceil(amountIn x d) and exact-out grows amountIn with a
 ///   ceiling division, so rounding is always in the maker's favour;
-/// - every Chainlink check (staleness, weekend window, USDG depeg, price band, funding) is the
+/// - every Chainlink check (staleness, weekend window, USDC depeg, price band, funding) is the
 ///   following NorenOraclePeg's, unchanged.
 ///
 /// Program shape: Salt ‖ NorenDutchDecay ‖ NorenOraclePeg (bid 0, one-sided). The instruction runs

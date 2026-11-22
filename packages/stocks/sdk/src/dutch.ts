@@ -37,7 +37,7 @@ export type DutchAuctionStatus = {
   fills: number
   collateral: Address
   collateralAmount: bigint
-  outstandingUsdg: bigint
+  outstandingUsdc: bigint
   priceUsd8: bigint
   /** Why health could not be read (stale feed, paused token); empty when fine. */
   error: string
@@ -49,17 +49,17 @@ export type DutchAuctionStatus = {
 export type PartialLiquidationPreview = {
   strategyHash: Hex
   sellAll: boolean
-  usdgOut: bigint
-  repayUsdg: bigint
-  excessUsdg: bigint
+  usdcOut: bigint
+  repayUsdc: bigint
+  excessUsdc: bigint
   collateralSold: bigint
   keeperBonus: bigint
   discountWad: bigint
   closesPlan: boolean
-  badDebtUsdg: bigint
+  badDebtUsdc: bigint
   healthAfterWad: bigint
   collateralLeft: bigint
-  outstandingAfterUsdg: bigint
+  outstandingAfterUsdc: bigint
 }
 
 const pct = (wad: bigint, digits = 2) => `${formatUnitsTrim(wad * 100n, 18, digits)}%`
@@ -156,7 +156,7 @@ export function createNorenDutch({
       fills: Number(s.fills),
       collateral: s.collateral,
       collateralAmount: s.collateralAmount,
-      outstandingUsdg: s.outstandingUsdg,
+      outstandingUsdc: s.outstandingUsdc,
       priceUsd8: s.priceUsd8,
       error: s.error,
       schedule: sch,
@@ -165,8 +165,8 @@ export function createNorenDutch({
   }
 
   /** What a fill would do right now (static call; throws the contract's revert reason otherwise). */
-  const previewPartialLiquidation = async ({ planId, maxRepayUsdg = MAX }: { planId: bigint; maxRepayUsdg?: bigint }) =>
-    (await read(house(), norenDutchAuctionAbi as Abi, 'previewFill', [planId, maxRepayUsdg])) as PartialLiquidationPreview
+  const previewPartialLiquidation = async ({ planId, maxRepayUsdc = MAX }: { planId: bigint; maxRepayUsdc?: bigint }) =>
+    (await read(house(), norenDutchAuctionAbi as Abi, 'previewFill', [planId, maxRepayUsdc])) as PartialLiquidationPreview
 
   /** Open the auction for a liquidatable plan (anyone). */
   const openAuction = async (planId: bigint) => {
@@ -182,17 +182,17 @@ export function createNorenDutch({
 
   /**
    * Keeper: fill the open auction. Opens it first when `open` is true and none is open. The caller
-   * pays nothing; the maker's USDG goes to the lender pool and the keeper receives its share of the
+   * pays nothing; the maker's USDC goes to the lender pool and the keeper receives its share of the
    * discount in collateral. Returns the fill, the tx receipt and whether the auction closed.
    */
-  const fillPartialLiquidation = async ({ planId, maxRepayUsdg = MAX, open = false }: { planId: bigint; maxRepayUsdg?: bigint; open?: boolean }) => {
+  const fillPartialLiquidation = async ({ planId, maxRepayUsdc = MAX, open = false }: { planId: bigint; maxRepayUsdc?: bigint; open?: boolean }) => {
     let openReceipt: TransactionReceipt | undefined
     if (open) {
       const st = (await read(house(), norenDutchAuctionAbi as Abi, 'auction', [planId])) as { startedAt: bigint }
       if (BigInt(st.startedAt) === 0n) openReceipt = (await openAuction(planId)).receipt
     }
-    const preview = await previewPartialLiquidation({ planId, maxRepayUsdg })
-    const r = await confirm(await write(house(), norenDutchAuctionAbi as Abi, 'fill', [planId, maxRepayUsdg]))
+    const preview = await previewPartialLiquidation({ planId, maxRepayUsdc })
+    const r = await confirm(await write(house(), norenDutchAuctionAbi as Abi, 'fill', [planId, maxRepayUsdc]))
     const filled = events(r, 'AuctionFilled')[0]
     if (!filled) throw new Error(`Expected AuctionFilled event missing from ${r.transactionHash}`)
     return { receipt: r, openReceipt, preview, filled, auctionClosed: events(r, 'AuctionClosed').length > 0 }
@@ -209,16 +209,16 @@ export function createNorenDutch({
     return { order, strategyHash }
   }
 
-  /** Maker: approve Aqua for USDG, ship the Dutch strategy with `usdgAmount` virtual USDG, register it. */
-  const shipDutchStrategy = async ({ asset, usdgAmount, salt = 0n }: { asset: Address; usdgAmount: bigint; salt?: bigint }) => {
+  /** Maker: approve Aqua for USDC, ship the Dutch strategy with `usdcAmount` virtual USDC, register it. */
+  const shipDutchStrategy = async ({ asset, usdcAmount, salt = 0n }: { asset: Address; usdcAmount: bigint; salt?: bigint }) => {
     if (!addresses.swapRouter) throw new Error('Setup required: addresses.swapRouter')
     const me = account()
     const aqua = addresses.aqua ?? AQUA
-    const allowed = (await read(addresses.usdg, erc20PermitAbi as Abi, 'allowance', [me, aqua])) as bigint
-    if (allowed < usdgAmount) await confirm(await write(addresses.usdg, erc20PermitAbi as Abi, 'approve', [aqua, MAX]))
+    const allowed = (await read(addresses.usdc, erc20PermitAbi as Abi, 'allowance', [me, aqua])) as bigint
+    if (allowed < usdcAmount) await confirm(await write(addresses.usdc, erc20PermitAbi as Abi, 'approve', [aqua, MAX]))
     const { order, strategyHash } = await buildDutchStrategy({ maker: me, asset, salt })
     const strategy = encodeAbiParameters([{ type: 'tuple', components: [{ name: 'maker', type: 'address' }, { name: 'traits', type: 'uint256' }, { name: 'data', type: 'bytes' }] }], [order])
-    const shipHash = await write(aqua, aquaAbi as Abi, 'ship', [addresses.swapRouter, strategy, [addresses.usdg, asset], [usdgAmount, 0n]])
+    const shipHash = await write(aqua, aquaAbi as Abi, 'ship', [addresses.swapRouter, strategy, [addresses.usdc, asset], [usdcAmount, 0n]])
     await confirm(shipHash)
     const registerHash = await write(house(), norenDutchAuctionAbi as Abi, 'register', [asset, salt])
     await confirm(registerHash)

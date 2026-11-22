@@ -13,7 +13,7 @@ let deployment: ReturnType<typeof loadForkDeployment>, snapshot: Hex
 beforeAll(async () => { try { deployment = loadForkDeployment(); if (await client.getChainId() !== 4663 || !(await client.getBytecode({ address: deployment.credit }))) throw Error(setup); snapshot = await client.request({ method: 'evm_snapshot' } as any) as Hex } catch { throw Error(setup) } })
 afterAll(async () => { if (snapshot) await client.request({ method: 'evm_revert', params: [snapshot] } as any) })
 it('signs, applies, and rejects replay with BadNonce', async () => {
-  const score = { tier: 2, limitUsdg: 1_000_000_000n, collateralRatioBps: 14000 }
+  const score = { tier: 2, limitUsdc: 1_000_000_000n, collateralRatioBps: 14000 }
   const signed = await signAttestation({ borrower: customer.address, terms: score, credit: deployment.credit, chainId: 4663, publicClient: client })
   expect(signed.declined).toBe(false)
   if (signed.declined) throw Error(signed.reason)

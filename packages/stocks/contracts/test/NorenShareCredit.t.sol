@@ -15,7 +15,7 @@ import {RobinhoodMainnet as RH} from '../script/RobinhoodMainnet.sol';
 /// @notice Credit lines backed by Noren deposit-vault shares (nNVDA): deposit NVDA into the Aqua
 /// maker vault, lock the shares for an Arc credit line at the tier's LTV, let real SwapVM fills earn
 /// fees that repay the line, and liquidate through Aqua makers when it goes under. Fresh Robinhood
-/// mainnet fork: real NVDA, USDG, Chainlink feeds, the official Aqua registry and the Noren router.
+/// mainnet fork: real NVDA, USDC, Chainlink feeds, the official Aqua registry and the Noren router.
 contract NorenShareCreditTest is RobinhoodBase {
   using Math for uint256;
 
@@ -43,16 +43,16 @@ contract NorenShareCreditTest is RobinhoodBase {
 
   // ------------------------------------------------------------ helpers
 
-  function _ship(address m, address asset, uint256 usdgAmount, NorenLiquidity.PegTerms memory t) internal {
-    _fund(RH.USDG, m, usdgAmount);
+  function _ship(address m, address asset, uint256 usdcAmount, NorenLiquidity.PegTerms memory t) internal {
+    _fund(RH.USDC, m, usdcAmount);
     (ISwapVMRouter.Order memory o,) = liquidity.buildOrder(m, asset, t);
     address[] memory tokens = new address[](2);
-    tokens[0] = RH.USDG;
+    tokens[0] = RH.USDC;
     tokens[1] = asset;
     uint256[] memory amounts = new uint256[](2);
-    amounts[0] = usdgAmount;
+    amounts[0] = usdcAmount;
     vm.startPrank(m);
-    usdg.approve(RH.AQUA, type(uint256).max);
+    usdc.approve(RH.AQUA, type(uint256).max);
     aqua.ship(address(swapRouter), abi.encode(o), tokens, amounts);
     liquidity.register(asset, t);
     vm.stopPrank();
@@ -82,12 +82,12 @@ contract NorenShareCreditTest is RobinhoodBase {
   }
 
   /// @dev A trader buys `amountOut` NVDA from the best ask (the vault's), paying its spread as fee.
-  function _buy(uint256 amountOut) internal returns (uint256 usdgIn) {
+  function _buy(uint256 amountOut) internal returns (uint256 usdcIn) {
     (, uint256 quoteIn) = liquidity.bestAskForAsset(RH.NVDA, amountOut);
-    _fund(RH.USDG, buyer, quoteIn);
+    _fund(RH.USDC, buyer, quoteIn);
     vm.startPrank(buyer);
-    usdg.approve(address(liquidity), quoteIn);
-    (usdgIn,) = liquidity.buyFromMakers(RH.NVDA, amountOut, quoteIn, buyer);
+    usdc.approve(address(liquidity), quoteIn);
+    (usdcIn,) = liquidity.buyFromMakers(RH.NVDA, amountOut, quoteIn, buyer);
     vm.stopPrank();
   }
 
@@ -202,20 +202,20 @@ contract NorenShareCreditTest is RobinhoodBase {
     assertApproxEqAbs(pending, fees1 - fees0, 2, 'the line owns all shares, so all the yield');
 
     uint256 valueBefore = nNVDA.sharesValueUsd8(shares, false);
-    uint256 lenderBefore = usdg.balanceOf(address(vault));
-    uint256 keeperBefore = usdg.balanceOf(keeper);
+    uint256 lenderBefore = usdc.balanceOf(address(vault));
+    uint256 keeperBefore = usdc.balanceOf(keeper);
     vm.prank(keeper);
     uint256 out = credit.harvestLineToRepay(id);
     (uint256 pendingAfter, uint256 paid6, uint256 paidG) = lens.lineYield(id);
     assertEq(pendingAfter, 0);
-    assertEq(paidG, pending, 'all yield paid out in USDG');
-    assertEq(usdg.balanceOf(address(vault)) - lenderBefore, pending, 'the vault (treasury) received the yield');
-    assertEq(usdg.balanceOf(keeper), keeperBefore, 'the keeper gets nothing');
+    assertEq(paidG, pending, 'all yield paid out in USDC');
+    assertEq(usdc.balanceOf(address(vault)) - lenderBefore, pending, 'the vault (treasury) received the yield');
+    assertEq(usdc.balanceOf(keeper), keeperBefore, 'the keeper gets nothing');
     assertEq(credit.lineOutstanding(id), 300e6 - paid6, 'outstanding fell by the yield');
     assertGt(paid6, 0);
     assertEq(credit.line(id).collateralAmount, shares - out, 'only yield shares left the line');
     uint256 valueAfter = nNVDA.sharesValueUsd8(shares - out, false);
-    assertApproxEqAbs(valueBefore - valueAfter, oracle.usdgToUsd8(pending, _ceil()), 2e2, 'principal stays locked');
+    assertApproxEqAbs(valueBefore - valueAfter, oracle.usdcToUsd8(pending, _ceil()), 2e2, 'principal stays locked');
 
     // A second harvest with no new fills has nothing to take.
     vm.expectRevert(NorenCredit.NoYield.selector);
@@ -240,10 +240,10 @@ contract NorenShareCreditTest is RobinhoodBase {
     credit.claimLineYield(id);
     _report(id, 50e6, 50e6); // repaid on Arc
 
-    uint256 before = usdg.balanceOf(customer);
+    uint256 before = usdc.balanceOf(customer);
     vm.prank(customer);
     uint256 out = credit.claimLineYield(id);
-    assertEq(usdg.balanceOf(customer) - before, pending, 'the borrower takes the yield in USDG');
+    assertEq(usdc.balanceOf(customer) - before, pending, 'the borrower takes the yield in USDC');
     assertEq(credit.line(id).collateralAmount, shares - out);
     vm.prank(stranger);
     vm.expectRevert(NorenCredit.NotBorrower.selector);
@@ -262,10 +262,10 @@ contract NorenShareCreditTest is RobinhoodBase {
     vm.prank(customer);
     credit.closeCreditLine(id); // Closing
     vm.warp(vm.getBlockTimestamp() + 2);
-    uint256 before = usdg.balanceOf(customer);
+    uint256 before = usdc.balanceOf(customer);
     _report(id, 100e6, 100e6); // the borrower also repaid everything on Arc: the yield payment is refunded
     assertEq(uint8(credit.line(id).status), uint8(NorenCredit.LineStatus.Closed));
-    assertEq(usdg.balanceOf(customer) - before, paidG, 'yield payment refunded');
+    assertEq(usdc.balanceOf(customer) - before, paidG, 'yield payment refunded');
     assertGt(paid6, 0);
     assertEq(IERC20(address(nNVDA)).balanceOf(customer), credit.line(id).collateralAmount, 'shares returned');
   }
@@ -286,13 +286,13 @@ contract NorenShareCreditTest is RobinhoodBase {
     (bool pastDue,) = credit.lineLiquidatable(id);
     assertTrue(pastDue);
 
-    uint256 debtUsdg = oracle.usd8ToUsdg(drawn * 100, _ceil());
-    uint256 lenderBefore = usdg.balanceOf(address(vault));
+    uint256 debtUsdc = oracle.usd8ToUsdc(drawn * 100, _ceil());
+    uint256 lenderBefore = usdc.balanceOf(address(vault));
     vm.prank(keeper);
     uint256 proceeds = credit.liquidateLineViaAqua(id);
-    assertEq(proceeds, debtUsdg, 'the whole debt is repaid: no bad debt');
-    assertEq(usdg.balanceOf(address(vault)) - lenderBefore, debtUsdg);
-    assertEq(credit.badDebtUsdg(), 0);
+    assertEq(proceeds, debtUsdc, 'the whole debt is repaid: no bad debt');
+    assertEq(usdc.balanceOf(address(vault)) - lenderBefore, debtUsdc);
+    assertEq(credit.badDebtUsdc(), 0);
     uint256 back = IERC20(address(nNVDA)).balanceOf(customer);
     assertGt(back, shares / 2, 'most shares were never redeemed and went back to the borrower');
     assertLt(back, shares);
@@ -316,11 +316,11 @@ contract NorenShareCreditTest is RobinhoodBase {
     (, under) = credit.lineLiquidatable(id);
     assertTrue(under, 'below the 110% liquidation threshold');
 
-    uint256 debtUsdg = oracle.usd8ToUsdg(limit * 100, _ceil());
+    uint256 debtUsdc = oracle.usd8ToUsdc(limit * 100, _ceil());
     vm.prank(keeper);
     uint256 proceeds = credit.liquidateLineViaAqua(id);
-    assertEq(proceeds, debtUsdg, 'makers bought enough NVDA to repay the debt: no bad debt');
-    assertEq(credit.badDebtUsdg(), 0);
+    assertEq(proceeds, debtUsdc, 'makers bought enough NVDA to repay the debt: no bad debt');
+    assertEq(credit.badDebtUsdc(), 0);
     assertGt(nvda.balanceOf(customer), 0, 'unsold NVDA went back to the borrower');
     assertEq(IERC20(address(nNVDA)).balanceOf(address(credit)), 0);
     assertEq(nvda.balanceOf(address(credit)), 0, 'nothing stranded in NorenCredit');
