@@ -4,12 +4,14 @@ import { rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createPublicClient, decodeErrorResult, encodeAbiParameters, encodeFunctionData, http, keccak256, parseAbi, toBytes, toHex, type Address, type Hex } from 'viem';
-import { ARC_USDC, checkoutAbi, entrypointAbi, jsonBigints, localFork, poolAbi, usdcAbi } from '@noren/core';
+import { BASE_USDC, checkoutAbi, entrypointAbi, jsonBigints, localFork, poolAbi, usdcAbi } from '@noren/core';
 import { createCustomer } from '@noren/core/customer';
 import { verifyWebhook, type WebhookEvent } from '@noren/core/merchant';
 import { createMerchantServer } from '../packages/server/src/server.ts';
 import { createPostman } from '../packages/postman/src/postman.ts';
-import { deployArc } from './deploy-arc.ts';
+import { deployBase } from './deploy-base.ts';
+import { clearDevDelegations } from './stack.ts';
+import { fundUsdc } from './dev-stocks.ts';
 import { writeFoundryFixture } from './gen-fixtures.ts';
 
 const rpc = 'http://127.0.0.1:8700';
@@ -20,11 +22,11 @@ const log = (label: string, value: unknown) => console.log(`${label}: ${typeof v
 async function main() {
   const accounts = await client.request({ method: 'eth_accounts' });
   const [deployer, merchant, merchant2, outsider] = accounts as Address[];
-  const shim = JSON.parse(readFileSync(resolve(contractDir, 'out/ForkUSDC.sol/ForkUSDC.json'), 'utf8'));
-  await client.request({ method: 'anvil_setCode', params: [ARC_USDC, shim.deployedBytecode.object as Hex] });
-  const slot = keccak256(encodeAbiParameters([{ type: 'address' }, { type: 'uint256' }], [deployer, 0n]));
-  await client.request({ method: 'anvil_setStorageAt', params: [ARC_USDC, slot, toHex(100_000_000n, { size: 32 })] });
-  const deployment = await deployArc(rpc, deployer);
+  // Base USDC is the real FiatToken: fund the deployer from a real holder (fork only) and clear the third-party
+  // EIP-7702 delegations Base mainnet carries on Anvil's dev accounts.
+  await clearDevDelegations(client, accounts as Address[]);
+  await fundUsdc(rpc, deployer, 100_000_000n);
+  const deployment = await deployBase(rpc, deployer);
   async function send(from: Address, to: Address, data: Hex, expectSuccess = true) {
     const hash = await client.request({ method: 'eth_sendTransaction', params: [{ from, to, data, gas: '0x2dc6c0' }] });
     const receipt = await client.waitForTransactionReceipt({ hash });
@@ -49,7 +51,7 @@ async function main() {
   }
   await send(merchant, deployment.checkout, encodeFunctionData({ abi: checkoutAbi, functionName: 'registerMerchant', args: [merchant] }));
   await send(merchant2, deployment.checkout, encodeFunctionData({ abi: checkoutAbi, functionName: 'registerMerchant', args: [merchant2] }));
-  await send(deployer, ARC_USDC, encodeFunctionData({ abi: usdcAbi, functionName: 'approve', args: [deployment.entrypoint, 25_000_000n] }));
+  await send(deployer, BASE_USDC, encodeFunctionData({ abi: usdcAbi, functionName: 'approve', args: [deployment.entrypoint, 25_000_000n] }));
   const postman = createPostman({ deployment, rpcUrl: rpc, delayMs: 0, batchMs: 60_000, treeUrl: 'http://127.0.0.1:8702/asp/tree?v=1', sendRoot: (root, cid) => client.request({ method: 'eth_sendTransaction', params: [{ from: deployer, to: deployment.entrypoint, data: encodeFunctionData({ abi: entrypointAbi, functionName: 'updateRoot', args: [root, cid] }) }] }), onTx: h => log('ASP root tx', h) });
   const aspServer = postman.serve(8702);
   const customer = createCustomer({ deployment, rpcUrl: rpc, aspUrl: 'http://127.0.0.1:8702', deriveAt: async path => keccak256(toBytes(`noren-local-fork-only:${path}`)) });
@@ -82,12 +84,18 @@ async function main() {
     const initial = await customer.balance();
     if (!initial.some((x: any) => !x.tag && BigInt(x.amount) === 20_000_000n)) throw new Error('20 USDC not approved');
     // A blacklisted depositor's real pool label must stay outside the ASP set.
-    const forkTokenAbi = parseAbi(['function transfer(address to,uint256 value) returns (bool)', 'function setBlacklisted(address account,bool value)']);
+    // The outsider deposits, then Base USDC's real blacklister (FiatToken.blacklister(), impersonated on the fork)
+    // blacklists it; the ASP must keep that depositor's label out of its approved set.
+    const forkTokenAbi = parseAbi(['function transfer(address to,uint256 value) returns (bool)', 'function blacklist(address account)', 'function blacklister() view returns (address)']);
     const depositAbi = parseAbi(['function deposit(address asset,uint256 value,uint256 precommitment) returns (uint256)']);
-    await send(deployer, ARC_USDC, encodeFunctionData({ abi: forkTokenAbi, functionName: 'transfer', args: [outsider, 1_000_000n] }));
-    await send(deployer, ARC_USDC, encodeFunctionData({ abi: forkTokenAbi, functionName: 'setBlacklisted', args: [outsider, true] }));
-    await send(outsider, ARC_USDC, encodeFunctionData({ abi: usdcAbi, functionName: 'approve', args: [deployment.entrypoint, 1_000_000n] }));
-    await send(outsider, deployment.entrypoint, encodeFunctionData({ abi: depositAbi, functionName: 'deposit', args: [ARC_USDC, 1_000_000n, 123456789n] }));
+    await send(deployer, BASE_USDC, encodeFunctionData({ abi: forkTokenAbi, functionName: 'transfer', args: [outsider, 1_000_000n] }));
+    await send(outsider, BASE_USDC, encodeFunctionData({ abi: usdcAbi, functionName: 'approve', args: [deployment.entrypoint, 1_000_000n] }));
+    await send(outsider, deployment.entrypoint, encodeFunctionData({ abi: depositAbi, functionName: 'deposit', args: [BASE_USDC, 1_000_000n, 123456789n] }));
+    const blacklister = await client.readContract({ address: BASE_USDC, abi: forkTokenAbi, functionName: 'blacklister' }) as Address;
+    await client.request({ method: 'anvil_impersonateAccount', params: [blacklister] });
+    await client.request({ method: 'anvil_setBalance', params: [blacklister, toHex(10n ** 18n)] });
+    await send(blacklister, BASE_USDC, encodeFunctionData({ abi: forkTokenAbi, functionName: 'blacklist', args: [outsider] }));
+    await client.request({ method: 'anvil_stopImpersonatingAccount', params: [blacklister] });
     const beforeBlacklistTick = postman.root;
     await postman.tick(true);
     if (postman.root !== beforeBlacklistTick || postman.approvedLabels.length !== 1) throw new Error('Blacklisted deposit entered ASP set');

@@ -18,7 +18,7 @@ if (process.env.NOREN_SECRET_KEY && !process.argv.includes('--force')) { console
 // Anvil's published dev account #9: fine on a local fork, worthless anywhere else.
 const owner = privateKeyToAccount('0x2a871d0798f97d79848a013d4936a73bf4cc922c825d33c1cf7073dff6d409c6');
 const domain = process.env.NOREN_SIWE_DOMAIN ?? 'localhost:5190';
-const chainId = Number(process.env.NOREN_CHAIN_ID ?? 5042002);
+const chainId = Number(process.env.NOREN_CHAIN_ID ?? 8453);
 
 async function call(path: string, init: RequestInit = {}) {
   const res = await fetch(server + path, { ...init, headers: { 'content-type': 'application/json', ...init.headers } });
