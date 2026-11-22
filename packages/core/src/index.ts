@@ -1,9 +1,13 @@
 import { defineChain, encodeAbiParameters, decodeAbiParameters, keccak256, parseAbi, toBytes, type Address, type Hex } from 'viem';
 
-export const ARC_CHAIN_ID = 5042002;
-export const ARC_USDC = '0x3600000000000000000000000000000000000000' as Address;
-export const arcTestnet = defineChain({ id: ARC_CHAIN_ID, name: 'Arc Testnet', nativeCurrency: { name: 'USDC', symbol: 'USDC', decimals: 18 }, rpcUrls: { default: { http: ['https://rpc.testnet.arc.io'] } }, blockExplorers: { default: { name: 'Arc Explorer', url: 'https://explorer.testnet.arc.io' } }, testnet: true });
-export const localFork = (url = 'http://127.0.0.1:8645') => defineChain({ ...arcTestnet, name: 'Arc local fork', rpcUrls: { default: { http: [url] } } });
+/** Base mainnet: Noren settles here (USDC), and Coinbase tokenized stocks live here. */
+export const BASE_CHAIN_ID = 8453;
+export const BASE_USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' as Address;
+export const BASE_RPC = 'https://mainnet.base.org';
+export const BASE_EXPLORER = 'https://basescan.org';
+export const baseMainnet = defineChain({ id: BASE_CHAIN_ID, name: 'Base', nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 }, rpcUrls: { default: { http: [BASE_RPC] } }, blockExplorers: { default: { name: 'Basescan', url: BASE_EXPLORER } } });
+/** A local fork of Base mainnet (base-anvil): same chain id, so signatures and EIP-712 domains match Base. */
+export const localFork = (url = 'http://127.0.0.1:8645') => defineChain({ ...baseMainnet, name: 'Base local fork', rpcUrls: { default: { http: [url] } } });
 export type Deployment = { chainId: number; deploymentBlock: string; usdc: Address; entrypoint: Address; pool: Address; checkout: Address; withdrawalVerifier?: Address; commitmentVerifier?: Address };
 
 export type Invoice = { invoiceId: Hex; merchant: Address; amount: bigint; expiry: bigint; refundPrecommitment: bigint; receiptCommitment: Hex };

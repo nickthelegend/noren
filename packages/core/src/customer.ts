@@ -3,7 +3,7 @@ import { viem as kohakuViem } from '@kohaku-eth/provider/viem';
 import { CommitmentSignalMapper, WithdrawSignalMapper } from '@fatsolutions/privacy-pools-core-circuits';
 import * as snarkjs from 'snarkjs';
 import { createPublicClient, http, type Address, type Hex } from 'viem';
-import { ARC_USDC, createReceiptOpening, encodeInvoiceData, encodeRelayData, localFork, type Deployment, type Invoice } from './index.ts';
+import { BASE_USDC, createReceiptOpening, encodeInvoiceData, encodeRelayData, localFork, type Deployment, type Invoice } from './index.ts';
 
 export type AspTree = bigint[][];
 export function aspServiceFactory(endpoint: string) {
@@ -73,7 +73,7 @@ export function createCustomer(options: CustomerOptions) {
   const refundMemory = new Map<string, string>();
   const refundHost = { ...host, storage: { _brand: 'Storage', get: async (k: string) => refundMemory.get(k) ?? null, set: async (k: string, v: string) => { refundMemory.set(k, v); } } };
   const inbox: any = createPPv1Plugin(refundHost, { ...base, accountIndex: options.refundAccountIndex ?? 1 });
-  const asset = { __type: 'erc20', contract: d.usdc ?? ARC_USDC } as const;
+  const asset = { __type: 'erc20', contract: d.usdc ?? BASE_USDC } as const;
   const openings = new Map<string, { secret: Hex; commitment: Hex }>();
   return {
     publicClient, main, inbox,
