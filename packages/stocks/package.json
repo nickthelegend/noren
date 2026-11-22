@@ -19,7 +19,6 @@
     "probe": "tsx scripts/probe-eips.ts"
   },
   "dependencies": {
-    "@noren/ai-underwriter": "workspace:*",
     "@openzeppelin/contracts": "5.1.0",
     "viem": "2.51.3"
   },

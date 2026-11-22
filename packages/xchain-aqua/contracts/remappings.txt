@@ -1,2 +1,0 @@
-@oz/=../node_modules/@openzeppelin/contracts/
-forge-std/=../../stocks/contracts/lib/forge-std/src/
