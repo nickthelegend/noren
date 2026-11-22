@@ -4,19 +4,18 @@ pragma solidity 0.8.28;
 import {Math} from '@oz/utils/math/Math.sol';
 import {IERC20} from '@oz/token/ERC20/IERC20.sol';
 import {ISwapVMRouter} from '../src/interfaces/IAquaSwapVM.sol';
-import {RobinhoodBase} from './RobinhoodBase.sol';
+import {BaseFork} from './BaseFork.sol';
 import {NorenCredit} from '../src/NorenCredit.sol';
 import {NorenCreditLens} from '../src/NorenCreditLens.sol';
 import {NorenLiquidity} from '../src/NorenLiquidity.sol';
 import {NorenDepositVault} from '../src/NorenDepositVault.sol';
-import {IRobinhoodStockToken} from '../src/interfaces/IRobinhoodStockToken.sol';
-import {RobinhoodMainnet as RH} from '../script/RobinhoodMainnet.sol';
+import {BaseMainnet as BM} from '../script/BaseMainnet.sol';
 
 /// @notice Credit lines backed by Noren deposit-vault shares (nNVDA): deposit NVDA into the Aqua
 /// maker vault, lock the shares for an Arc credit line at the tier's LTV, let real SwapVM fills earn
 /// fees that repay the line, and liquidate through Aqua makers when it goes under. Fresh Robinhood
 /// mainnet fork: real NVDA, USDC, Chainlink feeds, the official Aqua registry and the Noren router.
-contract NorenShareCreditTest is RobinhoodBase {
+contract NorenShareCreditTest is BaseFork {
   using Math for uint256;
 
   NorenDepositVault internal nNVDA;
@@ -30,7 +29,7 @@ contract NorenShareCreditTest is RobinhoodBase {
   function setUp() public override {
     super.setUp();
     vm.startPrank(owner);
-    nNVDA = new NorenDepositVault(owner, IERC20(RH.NVDA), oracle, liquidity, false, 'Noren NVDA deposit', 'nNVDA');
+    nNVDA = new NorenDepositVault(owner, IERC20(BM.NVDA), oracle, liquidity, false, 'Noren NVDA deposit', 'nNVDA');
     nNVDA.shipStrategy(NorenLiquidity.PegTerms(40, 60, 300, 0, 0, 0));
     nNVDA.setHarvesterAllowed(address(credit), true);
     credit.setShareCollateral(address(nNVDA), true);
@@ -38,28 +37,28 @@ contract NorenShareCreditTest is RobinhoodBase {
     lens = new NorenCreditLens(credit);
     // An independent maker with wider asks (so buyers fill the vault's ask) and bids that buy
     // liquidated NVDA.
-    _ship(maker, RH.NVDA, 50_000e6, NorenLiquidity.PegTerms(50, 400, 100, 0, 0, 0));
+    _ship(maker, BM.NVDA, 50_000e6, NorenLiquidity.PegTerms(50, 400, 100, 0, 0, 0));
   }
 
   // ------------------------------------------------------------ helpers
 
   function _ship(address m, address asset, uint256 usdcAmount, NorenLiquidity.PegTerms memory t) internal {
-    _fund(RH.USDC, m, usdcAmount);
+    _fund(BM.USDC, m, usdcAmount);
     (ISwapVMRouter.Order memory o,) = liquidity.buildOrder(m, asset, t);
     address[] memory tokens = new address[](2);
-    tokens[0] = RH.USDC;
+    tokens[0] = BM.USDC;
     tokens[1] = asset;
     uint256[] memory amounts = new uint256[](2);
     amounts[0] = usdcAmount;
     vm.startPrank(m);
-    usdc.approve(RH.AQUA, type(uint256).max);
+    usdc.approve(BM.AQUA, type(uint256).max);
     aqua.ship(address(swapRouter), abi.encode(o), tokens, amounts);
     liquidity.register(asset, t);
     vm.stopPrank();
   }
 
   function _deposit(address who, uint256 amount) internal returns (uint256 shares) {
-    _fund(RH.NVDA, who, amount);
+    _fund(BM.NVDA, who, amount);
     vm.startPrank(who);
     nvda.approve(address(nNVDA), amount);
     shares = nNVDA.deposit(amount, who);
@@ -83,11 +82,11 @@ contract NorenShareCreditTest is RobinhoodBase {
 
   /// @dev A trader buys `amountOut` NVDA from the best ask (the vault's), paying its spread as fee.
   function _buy(uint256 amountOut) internal returns (uint256 usdcIn) {
-    (, uint256 quoteIn) = liquidity.bestAskForAsset(RH.NVDA, amountOut);
-    _fund(RH.USDC, buyer, quoteIn);
+    (, uint256 quoteIn) = liquidity.bestAskForAsset(BM.NVDA, amountOut);
+    _fund(BM.USDC, buyer, quoteIn);
     vm.startPrank(buyer);
     usdc.approve(address(liquidity), quoteIn);
-    (usdcIn,) = liquidity.buyFromMakers(RH.NVDA, amountOut, quoteIn, buyer);
+    (usdcIn,) = liquidity.buyFromMakers(BM.NVDA, amountOut, quoteIn, buyer);
     vm.stopPrank();
   }
 
@@ -99,12 +98,12 @@ contract NorenShareCreditTest is RobinhoodBase {
 
   function test_ShareLine_topTierOpensAt80PercentLtv() public {
     _attest(customer, 4, 100_000e6, 12_500); // 125% ratio = 80% LTV
-    uint256 shares = _deposit(customer, 2e18);
+    uint256 shares = _deposit(customer, 3e8);
     (uint256 limit, uint256 valueUsd8, uint16 ltv) = lens.maxCreditLimit(customer, address(nNVDA), shares);
     assertEq(ltv, 8_000, '125% collateral ratio = 80% LTV');
     assertEq(valueUsd8, nNVDA.sharesValueUsd8(shares, true));
     assertEq(limit, valueUsd8 * 8_000 / 10_000 / 100, 'limit = risk value x 80%');
-    assertGt(limit, 200e6, '2 NVDA back more than $200 of credit');
+    assertGt(limit, 250e6, '3 NVDA (about $390) back more than $250 of credit');
 
     vm.startPrank(customer);
     IERC20(address(nNVDA)).approve(address(credit), shares);
@@ -126,7 +125,7 @@ contract NorenShareCreditTest is RobinhoodBase {
 
   function test_ShareLine_lowestTierOpensAt66Percent() public {
     _attest(customer, 1, 100_000e6, 15_000); // 150% ratio = 66.67% LTV
-    uint256 shares = _deposit(customer, 2e18);
+    uint256 shares = _deposit(customer, 2e8);
     (uint256 limit, uint256 valueUsd8, uint16 ltv) = lens.maxCreditLimit(customer, address(nNVDA), shares);
     assertEq(ltv, 6_666);
     assertEq(limit, valueUsd8.mulDiv(10_000, 15_000 * 100));
@@ -140,7 +139,7 @@ contract NorenShareCreditTest is RobinhoodBase {
 
   function test_ShareLine_limitCappedByAvailableCredit() public {
     _attest(customer, 4, 50e6, 12_500);
-    uint256 shares = _deposit(customer, 2e18);
+    uint256 shares = _deposit(customer, 2e8);
     (uint256 limit,,) = lens.maxCreditLimit(customer, address(nNVDA), shares);
     assertEq(limit, 50e6, 'the attested limit caps the collateral-based limit');
     vm.startPrank(customer);
@@ -153,14 +152,14 @@ contract NorenShareCreditTest is RobinhoodBase {
   function test_ShareLine_rawTokenPathUnchangedAndSharesRefusedForPlansAndWhenNotAccepted() public {
     _attest(customer, 4, 100_000e6, 12_500);
     // raw NVDA still works and the lens prices it the same way
-    _fund(RH.NVDA, customer, 1e18);
-    (uint256 rawLimit,,) = lens.maxCreditLimit(customer, RH.NVDA, 1e18);
+    _fund(BM.NVDA, customer, 1e8);
+    (uint256 rawLimit,,) = lens.maxCreditLimit(customer, BM.NVDA, 1e8);
     vm.startPrank(customer);
-    nvda.approve(address(credit), 1e18);
-    credit.openCreditLine(RH.NVDA, 1e18, rawLimit, uint64(block.timestamp + 30 days));
+    nvda.approve(address(credit), 1e8);
+    credit.openCreditLine(BM.NVDA, 1e8, rawLimit, uint64(block.timestamp + 30 days));
     vm.stopPrank();
     // Pay in 3 plans never take shares (the Dutch auction sells raw collateral)
-    uint256 shares = _deposit(customer, 1e18);
+    uint256 shares = _deposit(customer, 1e8);
     _invoice(keccak256('inv'), 50e6);
     vm.startPrank(customer);
     IERC20(address(nNVDA)).approve(address(credit), shares);
@@ -182,7 +181,7 @@ contract NorenShareCreditTest is RobinhoodBase {
 
   function test_ShareLine_aquaFillsEarnFeesAndHarvestRepaysTheLine() public {
     _attest(customer, 4, 100_000e6, 12_500);
-    uint256 shares = _deposit(customer, 5e18);
+    uint256 shares = _deposit(customer, 10e8);
     (uint256 limit,,) = lens.maxCreditLimit(customer, address(nNVDA), shares);
     bytes32 id = _openShares(shares, limit / 2, uint64(block.timestamp + 30 days));
     _report(id, 300e6, 0); // 300 USDC spent at Noren merchants on Arc
@@ -193,8 +192,8 @@ contract NorenShareCreditTest is RobinhoodBase {
 
     // Real SwapVM fills on the vault's ask: traders pay the 60 bps spread, which is the depositors' fee.
     (uint256 fees0,,) = nNVDA.feeBook();
-    _buy(5e17);
-    _buy(25e16);
+    _buy(5e7);
+    _buy(25e6);
     (uint256 fees1, uint256 fills,) = nNVDA.feeBook();
     assertEq(fills, 2);
     assertGt(fees1, fees0, 'fills booked maker fees');
@@ -224,9 +223,9 @@ contract NorenShareCreditTest is RobinhoodBase {
 
   function test_ShareLine_onlyTheBorrowerClaimsYieldAndOnlyWhenNothingIsOwed() public {
     _attest(customer, 4, 100_000e6, 12_500);
-    uint256 shares = _deposit(customer, 5e18);
+    uint256 shares = _deposit(customer, 5e8);
     bytes32 id = _openShares(shares, 200e6, uint64(block.timestamp + 30 days));
-    _buy(5e17);
+    _buy(5e7);
     (uint256 pending,,) = lens.lineYield(id);
     assertGt(pending, 0);
 
@@ -252,10 +251,10 @@ contract NorenShareCreditTest is RobinhoodBase {
 
   function test_ShareLine_settlementRefundsYieldPaymentsArcMadeUnnecessary() public {
     _attest(customer, 4, 100_000e6, 12_500);
-    uint256 shares = _deposit(customer, 5e18);
+    uint256 shares = _deposit(customer, 5e8);
     bytes32 id = _openShares(shares, 200e6, uint64(block.timestamp + 30 days));
     _report(id, 100e6, 0);
-    _buy(5e17);
+    _buy(5e7);
     credit.harvestLineToRepay(id);
     (, uint256 paid6, uint256 paidG) = lens.lineYield(id);
     assertGt(paidG, 0);
@@ -274,7 +273,7 @@ contract NorenShareCreditTest is RobinhoodBase {
 
   function test_ShareLine_pastDueLiquidationRedeemsOnlyWhatTheDebtNeeds() public {
     _attest(customer, 4, 100_000e6, 12_500);
-    uint256 shares = _deposit(customer, 5e18);
+    uint256 shares = _deposit(customer, 5e8);
     (uint256 limit,,) = lens.maxCreditLimit(customer, address(nNVDA), shares);
     uint64 expiry = uint64(block.timestamp + 1 hours);
     bytes32 id = _openShares(shares, limit, expiry);
@@ -305,14 +304,14 @@ contract NorenShareCreditTest is RobinhoodBase {
 
   function test_ShareLine_priceDropLiquidationViaAqua() public {
     _attest(customer, 4, 100_000e6, 12_500);
-    uint256 shares = _deposit(customer, 5e18);
+    uint256 shares = _deposit(customer, 5e8);
     (uint256 limit,,) = lens.maxCreditLimit(customer, address(nNVDA), shares);
     bytes32 id = _openShares(shares, limit, uint64(block.timestamp + 30 days));
     _report(id, limit, 0); // fully drawn on Arc
     (, bool under) = credit.lineLiquidatable(id);
     assertFalse(under);
-    // NVDA value -13% through the real Stock Token multiplier role (Chainlink feeds are frozen on a fork)
-    _setMultiplier(RH.NVDA, IRobinhoodStockToken(RH.NVDA).uiMultiplier() * 87 / 100);
+    // NVDA falls until the locked shares cover 108% of the drawn debt (the NVDA risk factor; feeds are frozen on a fork)
+    _setValueRatio(BM.NVDA, nvda.balanceOf(address(nNVDA)) * shares / IERC20(address(nNVDA)).totalSupply(), limit * 100, 10_800);
     (, under) = credit.lineLiquidatable(id);
     assertTrue(under, 'below the 110% liquidation threshold');
 
@@ -333,38 +332,38 @@ contract NorenShareCreditTest is RobinhoodBase {
   /// the donation and the victim keep (within rounding) everything it deposited.
   function test_ShareVault_firstDepositorDonationAttackFails() public {
     vm.startPrank(owner);
-    NorenDepositVault fresh = new NorenDepositVault(owner, IERC20(RH.NVDA), oracle, liquidity, false, 'Noren NVDA deposit', 'nNVDA2');
+    NorenDepositVault fresh = new NorenDepositVault(owner, IERC20(BM.NVDA), oracle, liquidity, false, 'Noren NVDA deposit', 'nNVDA2');
     vm.stopPrank();
     address attacker = makeAddr('attacker');
     address victim = makeAddr('victim');
-    _fund(RH.NVDA, attacker, 10e18 + 1);
+    _fund(BM.NVDA, attacker, 10e8 + 1);
     vm.startPrank(attacker);
     nvda.approve(address(fresh), 1);
     fresh.deposit(1, attacker);
-    nvda.transfer(address(fresh), 10e18); // donation
+    nvda.transfer(address(fresh), 10e8); // donation
     vm.stopPrank();
-    _fund(RH.NVDA, victim, 10e18);
+    _fund(BM.NVDA, victim, 10e8);
     vm.startPrank(victim);
-    nvda.approve(address(fresh), 10e18);
-    uint256 vShares = fresh.deposit(10e18, victim);
+    nvda.approve(address(fresh), 10e8);
+    uint256 vShares = fresh.deposit(10e8, victim);
     vm.stopPrank();
     assertGt(vShares, 0);
     (uint256 victimAssets,) = fresh.inKind(vShares);
     (uint256 attackerAssets,) = fresh.inKind(fresh.balanceOf(attacker));
-    assertGe(victimAssets, 10e18 * 9_999 / 10_000, 'victim keeps its deposit');
-    assertLt(attackerAssets, 10e18, 'attacker loses part of its donation');
+    assertGe(victimAssets, 10e8 * 9_999 / 10_000, 'victim keeps its deposit');
+    assertLt(attackerAssets, 10e8, 'attacker loses part of its donation');
   }
 
   /// @notice A donation to the vault raises every holder's share value pro rata; it cannot make a line
   /// undercollateralised or create credit beyond what was donated to the line's own shares.
   function test_ShareVault_donationOnlyAddsProRataValue() public {
     _attest(customer, 4, 100_000e6, 12_500);
-    uint256 shares = _deposit(customer, 1e18);
-    _deposit(stranger, 3e18);
+    uint256 shares = _deposit(customer, 1e8);
+    _deposit(stranger, 3e8);
     uint256 before = nNVDA.sharesValueUsd8(shares, false);
-    _fund(RH.NVDA, stranger, 4e18);
+    _fund(BM.NVDA, stranger, 4e8);
     vm.prank(stranger);
-    nvda.transfer(address(nNVDA), 4e18); // doubles the vault
+    nvda.transfer(address(nNVDA), 4e8); // doubles the vault
     uint256 afterDonation = nNVDA.sharesValueUsd8(shares, false);
     assertApproxEqRel(afterDonation, before * 2, 1e15, 'the line holder gets exactly its pro-rata quarter');
   }

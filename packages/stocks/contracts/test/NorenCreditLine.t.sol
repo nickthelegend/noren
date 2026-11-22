@@ -3,14 +3,13 @@ pragma solidity 0.8.28;
 
 import {Vm} from 'forge-std/Vm.sol';
 import {IERC165} from '@oz/utils/introspection/IERC165.sol';
-import {RobinhoodBase} from './RobinhoodBase.sol';
+import {BaseFork} from './BaseFork.sol';
 import {NorenCredit} from '../src/NorenCredit.sol';
 import {IReceiver} from '../src/interfaces/IReceiver.sol';
-import {IRobinhoodStockToken} from '../src/interfaces/IRobinhoodStockToken.sol';
-import {RobinhoodMainnet as RH} from '../script/RobinhoodMainnet.sol';
+import {BaseMainnet as BM} from '../script/BaseMainnet.sol';
 
 /// @notice The Arc credit line: CreditLineOpened out, CRE onReport in.
-contract NorenCreditLineTest is RobinhoodBase {
+contract NorenCreditLineTest is BaseFork {
   uint256 internal constant LIMIT = 500e6; // 500 USDC on Arc
   uint256 internal col;
   bytes32 internal lineId;
@@ -20,8 +19,8 @@ contract NorenCreditLineTest is RobinhoodBase {
     super.setUp();
     _attest(customer, 2, 2_000e6, 14_000);
     // TSLA collateral for 500 USDC at 140% plus 8% headroom (covers a closed-market haircut)
-    (col,) = oracle.assetForUsd8(RH.TSLA, LIMIT * 100 * 14_000 / 10_000, 800);
-    _fund(RH.TSLA, customer, col);
+    (col,) = oracle.assetForUsd8(BM.TSLA, LIMIT * 100 * 14_000 / 10_000, 800);
+    _fund(BM.TSLA, customer, col);
     vm.prank(customer);
     tsla.approve(address(credit), col);
     expiry = uint64(block.timestamp + 30 days);
@@ -29,7 +28,7 @@ contract NorenCreditLineTest is RobinhoodBase {
 
   function _open() internal returns (bytes32 id) {
     vm.prank(customer);
-    id = credit.openCreditLine(RH.TSLA, col, LIMIT, expiry);
+    id = credit.openCreditLine(BM.TSLA, col, LIMIT, expiry);
     lineId = id;
   }
 
@@ -39,7 +38,7 @@ contract NorenCreditLineTest is RobinhoodBase {
   }
 
   function test_openCreditLineEmitsFixedInterfaceEvent() public {
-    uint256 value = oracle.riskValueUsd8(RH.TSLA, col);
+    uint256 value = oracle.riskValueUsd8(BM.TSLA, col);
     bytes32 expectedId = keccak256(abi.encode(block.chainid, address(credit), customer, uint256(0)));
     vm.expectEmit(true, true, false, true, address(credit));
     emit NorenCredit.CreditLineOpened(customer, expectedId, LIMIT, expiry, value);
@@ -64,17 +63,17 @@ contract NorenCreditLineTest is RobinhoodBase {
   function test_lineRejectsOverLimitAndBadExpiry() public {
     vm.startPrank(customer);
     vm.expectRevert(abi.encodeWithSelector(NorenCredit.OverLimit.selector, 2_001e6, 2_000e6));
-    credit.openCreditLine(RH.TSLA, col, 2_001e6, expiry);
+    credit.openCreditLine(BM.TSLA, col, 2_001e6, expiry);
     uint64 tooLong = uint64(block.timestamp + 91 days);
     vm.expectRevert(abi.encodeWithSelector(NorenCredit.BadExpiry.selector, tooLong));
-    credit.openCreditLine(RH.TSLA, col, LIMIT, tooLong);
+    credit.openCreditLine(BM.TSLA, col, LIMIT, tooLong);
     vm.stopPrank();
   }
 
   function test_lineRequiresCollateralAtTierRatio() public {
     vm.prank(customer);
     vm.expectRevert();
-    credit.openCreditLine(RH.TSLA, col / 2, LIMIT, expiry);
+    credit.openCreditLine(BM.TSLA, col / 2, LIMIT, expiry);
   }
 
   function test_onlyForwarderCanReport() public {
@@ -212,7 +211,7 @@ contract NorenCreditLineTest is RobinhoodBase {
     (pastDue,) = credit.lineLiquidatable(lineId);
     assertTrue(pastDue);
     uint256 owed = oracle.usd8ToUsdc(200e6 * 100, _ceil());
-    _fund(RH.USDC, liquidator, owed);
+    _fund(BM.USDC, liquidator, owed);
     uint256 idle = vault.idleUsdc();
     vm.startPrank(liquidator);
     usdc.approve(address(credit), owed);
@@ -240,7 +239,7 @@ contract NorenCreditLineTest is RobinhoodBase {
     (, bool under) = credit.lineLiquidatable(lineId);
     assertFalse(under);
     // TSLA 1-for-2 reverse-split-style multiplier cut via the real Stock Token role
-    _setMultiplier(RH.TSLA, IRobinhoodStockToken(RH.TSLA).uiMultiplier() / 2);
+    _setMultiplier(BM.TSLA, oracle.multiplier(BM.TSLA) / 2);
     (, under) = credit.lineLiquidatable(lineId);
     assertTrue(under);
   }
@@ -256,7 +255,7 @@ contract NorenCreditLineTest is RobinhoodBase {
   /// (config call on the real feeds) so the test exercises liquidation logic, not fork staleness.
   function _stocksOpenAgainWithFrozenFeeds() internal {
     vm.prank(owner);
-    oracle.setAsset(RH.TSLA, RH.FEED_TSLA, 60 days, 60 days, true, true);
+    oracle.setAsset(BM.TSLA, BM.FEED_TSLA, 60 days, 60 days, true, true);
   }
 
   function _ceil() internal pure returns (Math.Rounding) {

@@ -32,7 +32,6 @@ contract NorenLiquidity is Ownable2Step, ReentrancyGuard, INorenLiquidity {
   /// @dev SwapVM AquaOpcodes Controls._salt (lets one maker ship several otherwise equal strategies).
   uint8 public constant OP_SALT = 20;
   uint16 public constant ONE_SIDED = type(uint16).max;
-  uint8 internal constant FLAG_UI_MULTIPLIER = 0x01;
   uint8 internal constant FLAG_MARKET_HOURS = 0x02;
   /// @dev TakerTraits flags: exact-in, and pay the maker via transferFrom + Aqua.push.
   uint16 internal constant TAKER_EXACT_IN = 0x0001;
@@ -168,7 +167,7 @@ contract NorenLiquidity is Ownable2Step, ReentrancyGuard, INorenLiquidity {
     returns (ISwapVMRouter.Order memory o, bytes32 strategyHash)
   {
     address usdc_ = address(usdc);
-    (address feed, uint32 ageOpen, uint32 ageClosed, bool marketHours, bool ui, bool enabled) = oracle.assetConfig(asset);
+    (address feed, uint32 ageOpen, uint32 ageClosed, bool marketHours,, bool enabled) = oracle.assetConfig(asset);
     if (!enabled || asset == usdc_) revert AssetNotSupported(asset);
     (address usdcFeed, uint32 usdcAge,,,,) = oracle.assetConfig(usdc_);
     if (t.askSpreadBps != ONE_SIDED && t.askSpreadBps >= BPS) revert BadConfig();
@@ -180,7 +179,7 @@ contract NorenLiquidity is Ownable2Step, ReentrancyGuard, INorenLiquidity {
         t.askSpreadBps,
         t.closedExtraBps,
         oracle.usdcDepegBps(),
-        uint8((ui ? FLAG_UI_MULTIPLIER : 0) | (marketHours ? FLAG_MARKET_HOURS : 0))
+        uint8(marketHours ? FLAG_MARKET_HOURS : 0) // no FLAG_UI_MULTIPLIER: Coinbase feeds price one raw token
       ),
       abi.encodePacked(t.minPriceUsd8, t.maxPriceUsd8)
     );
@@ -349,7 +348,8 @@ contract NorenLiquidity is Ownable2Step, ReentrancyGuard, INorenLiquidity {
   ///   `proceedsTo`, send collateral worth `bonusBps` of the debt to `bonusTo`, return the rest.
   /// - Underwater: `bonusTo` gets amount * bonus / (1 + bonus), the rest is sold, proceeds up to the
   ///   debt go to `proceedsTo` and any USDC above the debt goes back to the caller.
-  /// Either way the sale must clear within maxLiquidationSlippageBps of the Chainlink value.
+  /// Either way the sale must clear within maxLiquidationSlippageBps of the Chainlink value, plus the
+  /// oracle's closedHaircutBps while the asset's market is closed (stock makers widen their bid then).
   function liquidate(address asset, uint256 amount, uint256 debtUsdc, uint16 bonusBps, address proceedsTo, address bonusTo)
     external
     nonReentrant
@@ -358,13 +358,14 @@ contract NorenLiquidity is Ownable2Step, ReentrancyGuard, INorenLiquidity {
     uint256 valueUsd8 = oracle.valueUsd8(asset, amount);
     uint256 debtUsd8 = oracle.usdcToUsd8(debtUsdc, Math.Rounding.Ceil);
     uint256 bonusUsd8 = debtUsd8 * bonusBps / BPS;
+    uint256 slip = maxLiquidationSlippageBps + (oracle.price(asset).marketClosed ? oracle.closedHaircutBps() : 0);
     bytes32 h;
     if (valueUsd8 >= debtUsd8 + bonusUsd8) {
       (h, sold) = bestQuoteForUsdc(asset, debtUsdc);
       bonus = amount.mulDiv(bonusUsd8, valueUsd8);
       if (h != bytes32(0) && sold + bonus <= amount) {
         uint256 soldUsd8 = oracle.valueUsd8(asset, sold);
-        uint256 limit = debtUsd8.mulDiv(BPS + maxLiquidationSlippageBps, BPS);
+        uint256 limit = debtUsd8.mulDiv(BPS + slip, BPS);
         if (soldUsd8 > limit) revert LiquidationSlippage(soldUsd8, limit);
         _pull(asset, sold + bonus);
         _swap(h, asset, false, debtUsdc, sold, proceedsTo, sold, debtUsdc);
@@ -379,7 +380,7 @@ contract NorenLiquidity is Ownable2Step, ReentrancyGuard, INorenLiquidity {
     uint256 out;
     (h, out) = bestQuoteForAsset(asset, sold);
     if (h == bytes32(0)) revert NoMakerLiquidity(asset, sold);
-    uint256 floorUsd8 = oracle.valueUsd8(asset, sold).mulDiv(BPS - maxLiquidationSlippageBps, BPS);
+    uint256 floorUsd8 = oracle.valueUsd8(asset, sold).mulDiv(BPS - slip, BPS);
     uint256 outUsd8 = oracle.usdcToUsd8(out, Math.Rounding.Floor);
     if (outUsd8 < floorUsd8) revert LiquidationSlippage(outUsd8, floorUsd8);
     _pull(asset, amount);

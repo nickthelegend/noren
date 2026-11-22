@@ -48,7 +48,6 @@ contract NorenDutchAuction is Ownable2Step, ReentrancyGuard {
   uint256 public constant AQUA_TRAITS = 1 << 254;
   uint8 public constant OP_SALT = 20;
   uint16 internal constant ONE_SIDED = type(uint16).max;
-  uint8 internal constant FLAG_UI_MULTIPLIER = 0x01;
   uint8 internal constant FLAG_MARKET_HOURS = 0x02;
   uint16 internal constant TAKER_EXACT_IN = 0x0001;
   uint16 internal constant TAKER_TRANSFER_FROM_AND_AQUA_PUSH = 0x0040;
@@ -207,7 +206,7 @@ contract NorenDutchAuction is Ownable2Step, ReentrancyGuard {
   /// hash. Ship it with aqua.ship(router, abi.encode(order), [USDC, asset], [usdcAmount, 0]).
   function buildOrder(address maker, address asset, uint64 salt) public view returns (ISwapVMRouter.Order memory o, bytes32 h) {
     address usdc_ = address(usdc);
-    (address feed, uint32 ageOpen, uint32 ageClosed, bool marketHours, bool ui, bool enabled) = oracle.assetConfig(asset);
+    (address feed, uint32 ageOpen, uint32 ageClosed, bool marketHours,, bool enabled) = oracle.assetConfig(asset);
     if (!enabled || asset == usdc_) revert AssetNotSupported(asset);
     (address usdcFeed, uint32 usdcAge,,,,) = oracle.assetConfig(usdc_);
     bytes memory decay = abi.encodePacked(address(this), startDiscountBps, capDiscountBps, duration, keeperShareBps);
@@ -216,7 +215,7 @@ contract NorenDutchAuction is Ownable2Step, ReentrancyGuard {
       abi.encodePacked(asset, usdc_, feed, usdcFeed),
       abi.encodePacked(ageOpen, ageClosed, usdcAge),
       abi.encodePacked(
-        uint16(0), ONE_SIDED, uint16(0), oracle.usdcDepegBps(), uint8((ui ? FLAG_UI_MULTIPLIER : 0) | (marketHours ? FLAG_MARKET_HOURS : 0))
+        uint16(0), ONE_SIDED, uint16(0), oracle.usdcDepegBps(), uint8(marketHours ? FLAG_MARKET_HOURS : 0) // no FLAG_UI_MULTIPLIER: Coinbase feeds price one raw token
       ),
       abi.encodePacked(uint64(0), uint64(0))
     );
@@ -321,7 +320,7 @@ contract NorenDutchAuction is Ownable2Step, ReentrancyGuard {
 
     // Repayment R that restores health to the target after removing R x c of collateral value,
     // c = (1 + dk) / (1 - dm):  R = (target x threshold x debt - value) / (target x threshold - c).
-    uint256 r = _healthRepayUsdc(outstanding, valueUsd8, dk, dm);
+    uint256 r = _healthRepayUsdc(outstanding, valueUsd8, oracle.valueUsd8(p.collateral, 1) + 1, dk, dm);
     if (overdue) {
       uint8 missed = credit.missedInstallments(planId);
       uint256 due = credit.cumulativeDue(planId, p.paid + missed);
@@ -476,12 +475,19 @@ contract NorenDutchAuction is Ownable2Step, ReentrancyGuard {
   }
 
   /// @dev USDC to repay so that health = target after the sale (0 if already at or above it), rounded up.
-  function _healthRepayUsdc(uint256 outstanding, uint256 valueUsd8, uint256 dk, uint256 dm) internal view returns (uint256) {
+  /// `unitUsd8` is the value of one raw collateral unit (rounded up): the maker's exact-out fill and the keeper
+  /// bonus each round the collateral they take up by at most one raw unit, which matters for 8-decimal stocks.
+  function _healthRepayUsdc(uint256 outstanding, uint256 valueUsd8, uint256 unitUsd8, uint256 dk, uint256 dm)
+    internal
+    view
+    returns (uint256)
+  {
     uint256 k = uint256(targetHealthBps) * _thresholdBps() * 1e10; // target x threshold, WAD
     uint256 c = (WAD + dk).mulDiv(WAD, WAD - dm, Math.Rounding.Ceil);
-    // +2: valueUsd8 floors to 1e-8 USD, so the remaining collateral can read up to that much lower
-    // than the analytic value; aiming 2e-8 USD higher keeps health at or just above the target.
-    uint256 needUsd8 = oracle.usdcToUsd8(outstanding, Math.Rounding.Ceil).mulDiv(k, WAD, Math.Rounding.Ceil) + 2;
+    // +2: valueUsd8 floors to 1e-8 USD, so the remaining collateral can read up to that much lower than the
+    // analytic value; + 2 raw units: the sold collateral and the bonus can each round up by one raw unit.
+    // Aiming that much higher keeps health at or just above the target.
+    uint256 needUsd8 = oracle.usdcToUsd8(outstanding, Math.Rounding.Ceil).mulDiv(k, WAD, Math.Rounding.Ceil) + 2 + 2 * unitUsd8;
     if (needUsd8 <= valueUsd8) return 0;
     uint256 rUsd8 = (needUsd8 - valueUsd8).mulDiv(WAD, k - c, Math.Rounding.Ceil);
     return oracle.usd8ToUsdc(rUsd8, Math.Rounding.Ceil);

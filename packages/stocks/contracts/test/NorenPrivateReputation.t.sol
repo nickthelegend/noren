@@ -3,18 +3,18 @@ pragma solidity 0.8.28;
 
 import {Math} from '@oz/utils/math/Math.sol';
 import {IERC20} from '@oz/token/ERC20/IERC20.sol';
-import {RobinhoodBase} from './RobinhoodBase.sol';
+import {BaseFork} from './BaseFork.sol';
 import {NorenCredit, INorenReputationLtv} from '../src/NorenCredit.sol';
 import {NorenCreditLens} from '../src/NorenCreditLens.sol';
 import {NorenLiquidity} from '../src/NorenLiquidity.sol';
 import {NorenDepositVault} from '../src/NorenDepositVault.sol';
 import {NorenReputation, INorenCreditHistory} from '../src/NorenReputation.sol';
-import {RobinhoodMainnet as RH} from '../script/RobinhoodMainnet.sol';
+import {BaseMainnet as BM} from '../script/BaseMainnet.sol';
 
 /// @notice On-chain, private reputation: the attester records which kinds of proof a borrower passed
 /// (salted commitments only), NorenReputation derives the tier, and NorenCredit caps every new credit
 /// line's LTV at that tier (66 -> 70 -> 75 -> 80%). Fresh Robinhood mainnet fork, real NVDA and feeds.
-contract NorenPrivateReputationTest is RobinhoodBase {
+contract NorenPrivateReputationTest is BaseFork {
   using Math for uint256;
 
   NorenReputation internal rep;
@@ -28,7 +28,7 @@ contract NorenPrivateReputationTest is RobinhoodBase {
     vm.startPrank(owner);
     rep = new NorenReputation(owner, INorenCreditHistory(address(credit)), makeAddr('worldIdServer'));
     credit.setReputation(INorenReputationLtv(address(rep)));
-    nNVDA = new NorenDepositVault(owner, IERC20(RH.NVDA), oracle, liquidity, false, 'Noren NVDA deposit', 'nNVDA');
+    nNVDA = new NorenDepositVault(owner, IERC20(BM.NVDA), oracle, liquidity, false, 'Noren NVDA deposit', 'nNVDA');
     nNVDA.shipStrategy(NorenLiquidity.PegTerms(40, 60, 300, 0, 0, 0));
     nNVDA.setHarvesterAllowed(address(credit), true);
     credit.setShareCollateral(address(nNVDA), true);
@@ -48,7 +48,7 @@ contract NorenPrivateReputationTest is RobinhoodBase {
   }
 
   function _deposit(address who, uint256 amount) internal returns (uint256 shares) {
-    _fund(RH.NVDA, who, amount);
+    _fund(BM.NVDA, who, amount);
     vm.startPrank(who);
     nvda.approve(address(nNVDA), amount);
     shares = nNVDA.deposit(amount, who);
@@ -130,7 +130,7 @@ contract NorenPrivateReputationTest is RobinhoodBase {
   }
 
   function test_PrivRep_limitRisesWithCollateralAndWithAttestations() public {
-    uint256 shares = _deposit(customer, 4e18);
+    uint256 shares = _deposit(customer, 4e8);
     (uint256 base, uint256 value, uint16 ltv0) = lens.maxCreditLimit(customer, address(nNVDA), shares / 2);
     assertApproxEqAbs(ltv0, 6_600, 1, 'no reputation yet: 66% LTV');
     assertApproxEqAbs(base, value * 6_600 / 10_000 / 100, value / 1e6 + 1);

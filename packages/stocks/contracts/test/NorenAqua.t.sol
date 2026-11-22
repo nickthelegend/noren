@@ -5,38 +5,24 @@ import {console2} from 'forge-std/console2.sol';
 import {Math} from '@oz/utils/math/Math.sol';
 import {IERC20} from '@oz/token/ERC20/IERC20.sol';
 import {ReentrancyGuard} from '@oz/utils/ReentrancyGuard.sol';
-import {RobinhoodBase} from './RobinhoodBase.sol';
+import {IERC20Metadata} from '@oz/token/ERC20/extensions/IERC20Metadata.sol';
+import {BaseFork} from './BaseFork.sol';
 import {NorenAssetOracle} from '../src/NorenAssetOracle.sol';
 import {NorenCredit} from '../src/NorenCredit.sol';
 import {NorenGateway} from '../src/NorenGateway.sol';
 import {NorenLiquidity} from '../src/NorenLiquidity.sol';
 import {ISwapVMRouter, INorenLiquidityMaker} from '../src/interfaces/IAquaSwapVM.sol';
-import {IRobinhoodStockToken} from '../src/interfaces/IRobinhoodStockToken.sol';
-import {RobinhoodMainnet as RH} from '../script/RobinhoodMainnet.sol';
+import {BaseMainnet as BM} from '../script/BaseMainnet.sol';
 
-interface IV4Quoter {
-  struct PoolKey {
-    address currency0;
-    address currency1;
-    uint24 fee;
-    int24 tickSpacing;
-    address hooks;
-  }
-
-  struct QuoteExactSingleParams {
-    PoolKey poolKey;
-    bool zeroForOne;
-    uint128 exactAmount;
-    bytes hookData;
-  }
-
-  function quoteExactInputSingle(QuoteExactSingleParams memory params) external returns (uint256 amountOut, uint256 gasEstimate);
+/// @dev Aerodrome v2 pool (the venue that holds Coinbase stock pools on Base).
+interface IAerodromePool {
+  function getAmountOut(uint256 amountIn, address tokenIn) external view returns (uint256);
 }
 
 /// @notice Noren on 1inch Aqua + SwapVM, on a fresh Robinhood mainnet fork: the official Aqua
 /// registry at its real address, the modified SwapVM router redeployed against it, real USDC,
 /// WETH, Stock Tokens and Chainlink feeds. Every balance delta is a real ERC-20 transfer.
-contract NorenAquaTest is RobinhoodBase {
+contract NorenAquaTest is BaseFork {
   using Math for uint256;
 
   uint256 internal constant BPS = 10_000;
@@ -63,15 +49,15 @@ contract NorenAquaTest is RobinhoodBase {
   function _makerIn(address asset, uint256 usdcOut, uint256 bidBps) internal view returns (uint256) {
     NorenAssetOracle.Price memory p = oracle.price(asset);
     uint256 m = oracle.multiplier(asset);
-    uint256 usdcPx = oracle.price(RH.USDC).usd8;
-    return usdcOut.mulDiv(usdcPx * 1e18 * 1e18 * BPS, p.usd8 * m * 1e6 * (BPS - bidBps), Math.Rounding.Ceil);
+    uint256 usdcPx = oracle.price(BM.USDC).usd8;
+    return usdcOut.mulDiv(usdcPx * 1e18 * 10 ** IERC20Metadata(asset).decimals() * BPS, p.usd8 * m * 1e6 * (BPS - bidBps), Math.Rounding.Ceil);
   }
 
   function _makerOut(address asset, uint256 assetIn, uint256 bidBps) internal view returns (uint256) {
     NorenAssetOracle.Price memory p = oracle.price(asset);
     uint256 m = oracle.multiplier(asset);
-    uint256 usdcPx = oracle.price(RH.USDC).usd8;
-    return assetIn.mulDiv(p.usd8 * m * 1e6 * (BPS - bidBps), usdcPx * 1e18 * 1e18 * BPS);
+    uint256 usdcPx = oracle.price(BM.USDC).usd8;
+    return assetIn.mulDiv(p.usd8 * m * 1e6 * (BPS - bidBps), usdcPx * 1e18 * 10 ** IERC20Metadata(asset).decimals() * BPS);
   }
 
   function _valueUsdc(address asset, uint256 amount) internal view returns (uint256) {
@@ -79,17 +65,17 @@ contract NorenAquaTest is RobinhoodBase {
   }
 
   function _nvdaFor(uint256 usdcAmt, uint16 ratio) internal view returns (uint256 amt) {
-    (amt,) = oracle.assetForUsd8(RH.NVDA, oracle.usdcToUsd8(usdcAmt, Math.Rounding.Ceil) * ratio / 10_000, 0);
+    (amt,) = oracle.assetForUsd8(BM.NVDA, oracle.usdcToUsd8(usdcAmt, Math.Rounding.Ceil) * ratio / 10_000, 0);
     amt = amt * 10_100 / 10_000;
     if (_closed()) amt = amt * 10_600 / 10_000;
   }
 
   function _openPlan(bytes32 id, uint256 collateral) internal returns (uint256 planId) {
     _invoice(id, PRICE);
-    _fund(RH.NVDA, customer, collateral);
+    _fund(BM.NVDA, customer, collateral);
     vm.startPrank(customer);
     nvda.approve(address(credit), collateral);
-    planId = credit.openPlan(id, merchant, RH.NVDA, collateral);
+    planId = credit.openPlan(id, merchant, BM.NVDA, collateral);
     vm.stopPrank();
   }
 
@@ -100,16 +86,16 @@ contract NorenAquaTest is RobinhoodBase {
   // ------------------------------------------------------------ maker strategy setup
 
   function test_makerStrategySetup() public {
-    (ISwapVMRouter.Order memory o, bytes32 h) = liquidity.buildOrder(maker, RH.NVDA, _terms(50));
+    (ISwapVMRouter.Order memory o, bytes32 h) = liquidity.buildOrder(maker, BM.NVDA, _terms(50));
     assertEq(h, swapRouter.hash(o), 'Noren-built hash = SwapVM Aqua order hash');
     assertEq(o.traits, uint256(1) << 254, 'Aqua order, no hooks, maker is the receiver');
 
     // registering before shipping fails loudly
     vm.prank(maker);
     vm.expectRevert(abi.encodeWithSelector(NorenLiquidity.StrategyNotShipped.selector, h));
-    liquidity.register(RH.NVDA, _terms(50));
+    liquidity.register(BM.NVDA, _terms(50));
 
-    bytes32 shipped = _shipMaker(maker, RH.NVDA, 10_000e6, 50, 80, 0);
+    bytes32 shipped = _shipMaker(maker, BM.NVDA, 10_000e6, 50, 80, 0);
     assertEq(shipped, h);
     NorenLiquidity.Strategy memory s = liquidity.strategy(h);
     assertEq(s.maker, maker);
@@ -119,9 +105,9 @@ contract NorenAquaTest is RobinhoodBase {
     assertEq(u, 10_000e6, 'Aqua virtual USDC');
     assertEq(n, 0);
     assertEq(usdc.balanceOf(maker), 10_000e6, 'USDC never left the maker wallet');
-    assertEq(liquidity.strategiesFor(RH.NVDA).length, 1);
+    assertEq(liquidity.strategiesFor(BM.NVDA).length, 1);
     assertEq(liquidity.strategiesOf(maker)[0], h);
-    (uint248 raw, uint8 count) = aqua.rawBalances(maker, address(swapRouter), h, RH.USDC);
+    (uint248 raw, uint8 count) = aqua.rawBalances(maker, address(swapRouter), h, BM.USDC);
     assertEq(raw, 10_000e6);
     assertEq(count, 2);
   }
@@ -129,47 +115,47 @@ contract NorenAquaTest is RobinhoodBase {
   function test_spreadAboveCapCannotRegister() public {
     vm.expectRevert(abi.encodeWithSelector(NorenLiquidity.SpreadTooWide.selector, uint16(301), uint16(300)));
     vm.prank(maker);
-    liquidity.register(RH.NVDA, _terms(301));
+    liquidity.register(BM.NVDA, _terms(301));
   }
 
   function test_dockedStrategyCanBeRemovedByAnyone() public {
-    bytes32 h = _shipMaker(maker, RH.NVDA, 1_000e6, 50, 80, 0);
+    bytes32 h = _shipMaker(maker, BM.NVDA, 1_000e6, 50, 80, 0);
     vm.expectRevert(abi.encodeWithSelector(NorenLiquidity.NotRemovable.selector, h));
     liquidity.remove(h);
     address[] memory tokens = new address[](2);
-    tokens[0] = RH.USDC;
-    tokens[1] = RH.NVDA;
+    tokens[0] = BM.USDC;
+    tokens[1] = BM.NVDA;
     vm.prank(maker);
     aqua.dock(address(swapRouter), h, tokens);
     liquidity.remove(h);
-    assertEq(liquidity.strategiesFor(RH.NVDA).length, 0);
+    assertEq(liquidity.strategiesFor(BM.NVDA).length, 0);
   }
 
   // ------------------------------------------------------------ pay with stocks
 
   function test_payWithStockSwapsThroughMakerWithRealTransfers() public {
-    bytes32 h = _shipMaker(maker, RH.NVDA, 10_000e6, 50, 80, 0);
+    bytes32 h = _shipMaker(maker, BM.NVDA, 10_000e6, 50, 80, 0);
     bytes32 inv = keccak256('aqua-pay');
     _invoice(inv, 500e6);
-    uint256 expectedIn = _makerIn(RH.NVDA, 500e6, _bid(50));
-    (uint256 quoted,,, bytes32 route) = gateway.quoteRoute(merchant, inv, RH.NVDA);
+    uint256 expectedIn = _makerIn(BM.NVDA, 500e6, _bid(50));
+    (uint256 quoted,,, bytes32 route) = gateway.quoteRoute(merchant, inv, BM.NVDA);
     assertEq(route, h);
     assertEq(quoted, expectedIn);
 
-    _fund(RH.NVDA, customer, 5e18);
+    _fund(BM.NVDA, customer, 5e8);
     uint256 idle = vault.idleUsdc();
     uint256 vaultNvda = nvda.balanceOf(address(vault));
     vm.startPrank(customer);
     nvda.approve(address(gateway), quoted);
     vm.expectEmit(true, true, true, true, address(gateway));
     emit NorenGateway.InvoiceRoutedToMaker(merchant, inv, h, expectedIn);
-    gateway.pay(inv, merchant, RH.NVDA, quoted);
+    gateway.pay(inv, merchant, BM.NVDA, quoted);
     vm.stopPrank();
 
     assertEq(usdc.balanceOf(merchant), 500e6, 'merchant receives the full invoice');
     assertEq(usdc.balanceOf(maker), 10_000e6 - 500e6, 'maker paid it from its own wallet');
     assertEq(nvda.balanceOf(maker), expectedIn, 'maker received the stock');
-    assertEq(nvda.balanceOf(customer), 5e18 - expectedIn);
+    assertEq(nvda.balanceOf(customer), 5e8 - expectedIn);
     assertEq(vault.idleUsdc(), idle, 'vault liquidity untouched');
     assertEq(nvda.balanceOf(address(vault)), vaultNvda, 'vault holds no new inventory');
     assertEq(nvda.balanceOf(address(gateway)) + nvda.balanceOf(address(liquidity)) + nvda.balanceOf(address(swapRouter)), 0);
@@ -178,7 +164,7 @@ contract NorenAquaTest is RobinhoodBase {
     assertEq(n, expectedIn);
 
     // fee accrued to the maker: Chainlink value of the stock bought minus the USDC paid
-    uint256 fee = _valueUsdc(RH.NVDA, expectedIn) - 500e6;
+    uint256 fee = _valueUsdc(BM.NVDA, expectedIn) - 500e6;
     assertEq(liquidity.makerFeesUsdc(maker), fee);
     NorenLiquidity.Strategy memory s = liquidity.strategy(h);
     assertEq(s.fills, 1);
@@ -188,12 +174,12 @@ contract NorenAquaTest is RobinhoodBase {
   }
 
   function test_payWithEthSwapsThroughWethMakerAndRefundsExcess() public {
-    _shipMaker(maker, RH.WETH, 10_000e6, 30, 50, 0);
+    _shipMaker(maker, BM.WETH, 10_000e6, 30, 50, 0);
     bytes32 inv = keccak256('aqua-eth');
     _invoice(inv, 300e6);
     (uint256 quoted,,, bytes32 route) = gateway.quoteRoute(merchant, inv, address(0));
     assertTrue(route != bytes32(0));
-    assertEq(quoted, _makerIn(RH.WETH, 300e6, 30), 'ETH has no closed window');
+    assertEq(quoted, _makerIn(BM.WETH, 300e6, 30), 'ETH has no closed window');
     vm.deal(customer, 1 ether);
     vm.prank(customer);
     gateway.pay{value: 1 ether}(inv, merchant, address(0), 1 ether);
@@ -203,34 +189,34 @@ contract NorenAquaTest is RobinhoodBase {
   }
 
   function test_bestMakerWins() public {
-    _shipMaker(maker, RH.NVDA, 5_000e6, 80, 80, 0);
-    bytes32 cheap = _shipMaker(maker2, RH.NVDA, 5_000e6, 40, 80, 0);
-    (bytes32 h, uint256 ain) = liquidity.bestQuoteForUsdc(RH.NVDA, 250e6);
+    _shipMaker(maker, BM.NVDA, 5_000e6, 80, 80, 0);
+    bytes32 cheap = _shipMaker(maker2, BM.NVDA, 5_000e6, 40, 80, 0);
+    (bytes32 h, uint256 ain) = liquidity.bestQuoteForUsdc(BM.NVDA, 250e6);
     assertEq(h, cheap);
-    assertEq(ain, _makerIn(RH.NVDA, 250e6, _bid(40)));
+    assertEq(ain, _makerIn(BM.NVDA, 250e6, _bid(40)));
   }
 
   /// @notice A maker whose Aqua virtual balance exceeds its real wallet is skipped at quote time.
   /// With no other maker the payment falls back to the vault, and with the fallback off it fails loudly.
   function test_underfundedMakerSkippedThenVaultFallbackOrError() public {
-    bytes32 h = _shipMaker(maker, RH.NVDA, 10_000e6, 50, 80, 0);
+    bytes32 h = _shipMaker(maker, BM.NVDA, 10_000e6, 50, 80, 0);
     vm.prank(maker);
     usdc.transfer(maker2, 9_900e6); // keeps 100 USDC while promising 10,000
-    (bytes32 best,) = liquidity.bestQuoteForUsdc(RH.NVDA, 500e6);
+    (bytes32 best,) = liquidity.bestQuoteForUsdc(BM.NVDA, 500e6);
     assertEq(best, bytes32(0));
-    (bytes32 small,) = liquidity.bestQuoteForUsdc(RH.NVDA, 50e6);
+    (bytes32 small,) = liquidity.bestQuoteForUsdc(BM.NVDA, 50e6);
     assertEq(small, h, 'a fill the wallet can cover still quotes');
 
     bytes32 inv = keccak256('aqua-fallback');
     _invoice(inv, 500e6);
-    (uint256 quoted,,, bytes32 route) = gateway.quoteRoute(merchant, inv, RH.NVDA);
+    (uint256 quoted,,, bytes32 route) = gateway.quoteRoute(merchant, inv, BM.NVDA);
     assertEq(route, bytes32(0), 'vault route');
-    _fund(RH.NVDA, customer, quoted);
+    _fund(BM.NVDA, customer, quoted);
     vm.startPrank(customer);
     nvda.approve(address(gateway), quoted);
     vm.expectEmit(true, true, false, true, address(gateway));
     emit NorenGateway.InvoiceRoutedToVault(merchant, inv, quoted);
-    gateway.pay(inv, merchant, RH.NVDA, quoted);
+    gateway.pay(inv, merchant, BM.NVDA, quoted);
     vm.stopPrank();
     assertEq(usdc.balanceOf(merchant), 500e6);
 
@@ -238,8 +224,8 @@ contract NorenAquaTest is RobinhoodBase {
     _invoice(inv2, 500e6);
     vm.prank(owner);
     gateway.setLiquidity(liquidity, false);
-    vm.expectRevert(abi.encodeWithSelector(NorenGateway.NoMakerLiquidity.selector, RH.NVDA, uint256(500e6)));
-    gateway.quote(merchant, inv2, RH.NVDA);
+    vm.expectRevert(abi.encodeWithSelector(NorenGateway.NoMakerLiquidity.selector, BM.NVDA, uint256(500e6)));
+    gateway.quote(merchant, inv2, BM.NVDA);
   }
 
   // ------------------------------------------------------------ vault-backed maker (Aqua virtual balance)
@@ -249,19 +235,19 @@ contract NorenAquaTest is RobinhoodBase {
   function test_vaultIdleUsdcBacksAMakerStrategy() public {
     INorenLiquidityMaker.PegTerms memory t = INorenLiquidityMaker.PegTerms(40, 80, CLOSED_EXTRA, 0, 0, 0);
     vm.prank(owner);
-    bytes32 h = vault.shipAquaStrategy(INorenLiquidityMaker(address(liquidity)), RH.NVDA, t, 50_000e6);
+    bytes32 h = vault.shipAquaStrategy(INorenLiquidityMaker(address(liquidity)), BM.NVDA, t, 50_000e6);
     assertEq(liquidity.strategy(h).maker, address(vault));
     assertEq(vault.idleUsdc(), 100_000e6, 'no USDC moved at ship');
     uint256 navBefore = vault.totalAssets();
 
     bytes32 inv = keccak256('vault-maker');
     _invoice(inv, 500e6);
-    (uint256 quoted,,, bytes32 route) = gateway.quoteRoute(merchant, inv, RH.NVDA);
+    (uint256 quoted,,, bytes32 route) = gateway.quoteRoute(merchant, inv, BM.NVDA);
     assertEq(route, h);
-    _fund(RH.NVDA, customer, quoted);
+    _fund(BM.NVDA, customer, quoted);
     vm.startPrank(customer);
     nvda.approve(address(gateway), quoted);
-    gateway.pay(inv, merchant, RH.NVDA, quoted);
+    gateway.pay(inv, merchant, BM.NVDA, quoted);
     vm.stopPrank();
     assertEq(usdc.balanceOf(merchant), 500e6);
     assertEq(vault.idleUsdc(), 100_000e6 - 500e6, 'the fill pulled exactly the invoice from the vault');
@@ -277,14 +263,14 @@ contract NorenAquaTest is RobinhoodBase {
     uint256 shares = vault.convertToShares(99_300e6); // leaves ~200 USDC idle
     vm.prank(lp);
     vault.redeem(shares, lp, lp);
-    (bytes32 best,) = liquidity.bestQuoteForUsdc(RH.NVDA, 500e6);
+    (bytes32 best,) = liquidity.bestQuoteForUsdc(BM.NVDA, 500e6);
     assertEq(best, bytes32(0), 'virtual balance never outruns real vault liquidity');
 
     vm.prank(owner);
-    vault.dockAquaStrategy(INorenLiquidityMaker(address(liquidity)), h, RH.NVDA);
-    assertEq(liquidity.strategiesFor(RH.NVDA).length, 0);
+    vault.dockAquaStrategy(INorenLiquidityMaker(address(liquidity)), h, BM.NVDA);
+    assertEq(liquidity.strategiesFor(BM.NVDA).length, 0);
     vm.expectRevert();
-    vault.shipAquaStrategy(INorenLiquidityMaker(address(liquidity)), RH.NVDA, t, 1e6); // owner only
+    vault.shipAquaStrategy(INorenLiquidityMaker(address(liquidity)), BM.NVDA, t, 1e6); // owner only
   }
 
   // ------------------------------------------------------------ Pay in 3
@@ -302,24 +288,24 @@ contract NorenAquaTest is RobinhoodBase {
 
     // "your NVDA liquidates if NVDA < $X": X = debt * 110% / shares, the formula the SDK uses
     uint256 debtUsd8 = oracle.usdcToUsd8(PRICE, Math.Rounding.Ceil);
-    uint256 shares18 = col * oracle.multiplier(RH.NVDA) / 1e18;
-    uint256 liqPx = debtUsd8.mulDiv(11_000 * 1e18, BPS * shares18, Math.Rounding.Ceil);
-    uint256 px = oracle.price(RH.NVDA).usd8;
+    // Coinbase stocks have 8 decimals and the feed prices one raw token, so X = debt * 110% * 1e8 / col.
+    uint256 liqPx = debtUsd8.mulDiv(11_000 * 1e8, BPS * col, Math.Rounding.Ceil);
+    uint256 px = oracle.price(BM.NVDA).usd8;
     console2.log('NVDA price usd8', px);
     console2.log('liquidation price usd8', liqPx);
     assertLt(liqPx, px);
     // a multiplier move that puts the effective price 0.1% above X keeps it safe, 0.1% below liquidates
-    uint256 m = oracle.multiplier(RH.NVDA);
-    _setMultiplier(RH.NVDA, m.mulDiv(liqPx * 1001, px * 1000));
+    uint256 m = oracle.multiplier(BM.NVDA);
+    _setMultiplier(BM.NVDA, m.mulDiv(liqPx * 1001, px * 1000));
     (, bool under) = credit.planLiquidatable(planId);
     assertFalse(under);
-    _setMultiplier(RH.NVDA, m.mulDiv(liqPx * 999, px * 1000));
+    _setMultiplier(BM.NVDA, m.mulDiv(liqPx * 999, px * 1000));
     (, under) = credit.planLiquidatable(planId);
     assertTrue(under);
-    _setMultiplier(RH.NVDA, m);
+    _setMultiplier(BM.NVDA, m);
 
     // three on-time installments return the collateral
-    _fund(RH.USDC, customer, PRICE);
+    _fund(BM.USDC, customer, PRICE);
     vm.startPrank(customer);
     usdc.approve(address(credit), PRICE);
     for (uint8 k = 1; k <= 3; ++k) credit.repay(planId, 1);
@@ -331,11 +317,11 @@ contract NorenAquaTest is RobinhoodBase {
   // ------------------------------------------------------------ liquidation through SwapVM
 
   function test_missedPaymentsLiquidationSellsCollateralToMakerExactDeltas() public {
-    bytes32 h = _shipMaker(maker, RH.NVDA, 10_000e6, 50, 80, 0);
+    bytes32 h = _shipMaker(maker, BM.NVDA, 10_000e6, 50, 80, 0);
     _attest(customer, 2, 1_000e6, 14_000);
     uint256 col = _nvdaFor(PRICE, 14_000);
     uint256 planId = _openPlan(keccak256('liq'), col);
-    _fund(RH.USDC, customer, FIRST);
+    _fund(BM.USDC, customer, FIRST);
     vm.startPrank(customer);
     usdc.approve(address(credit), FIRST);
     credit.repay(planId, 1);
@@ -345,9 +331,9 @@ contract NorenAquaTest is RobinhoodBase {
     assertTrue(overdue);
 
     uint256 outstanding = PRICE - FIRST;
-    uint256 sold = _makerIn(RH.NVDA, outstanding, _bid(50));
+    uint256 sold = _makerIn(BM.NVDA, outstanding, _bid(50));
     uint256 debtUsd8 = oracle.usdcToUsd8(outstanding, Math.Rounding.Ceil);
-    uint256 bonus = col.mulDiv(debtUsd8 * 500 / BPS, oracle.valueUsd8(RH.NVDA, col));
+    uint256 bonus = col.mulDiv(debtUsd8 * 500 / BPS, oracle.valueUsd8(BM.NVDA, col));
     uint256 idle = vault.idleUsdc();
     uint256 makerUsdc = usdc.balanceOf(maker);
 
@@ -364,22 +350,22 @@ contract NorenAquaTest is RobinhoodBase {
     assertEq(nvda.balanceOf(address(credit)) + nvda.balanceOf(address(liquidity)), 0);
     assertEq(usdc.balanceOf(keeper), 0, 'keeper paid nothing');
     assertEq(credit.badDebtUsdc(), 0);
-    assertEq(liquidity.makerFeesUsdc(maker), _valueUsdc(RH.NVDA, sold) - outstanding);
+    assertEq(liquidity.makerFeesUsdc(maker), _valueUsdc(BM.NVDA, sold) - outstanding);
     assertEq(uint8(credit.plan(planId).status), uint8(NorenCredit.PlanStatus.Liquidated));
     assertEq(liquidity.strategy(h).fills, 1);
   }
 
   function test_underwaterLiquidationSellsAllAndRecordsBadDebt() public {
-    _shipMaker(maker, RH.NVDA, 10_000e6, 50, 80, 0);
+    _shipMaker(maker, BM.NVDA, 10_000e6, 50, 80, 0);
     _attest(customer, 2, 1_000e6, 14_000);
     uint256 col = _nvdaFor(PRICE, 14_000);
     uint256 planId = _openPlan(keccak256('liq-under'), col);
-    _setMultiplier(RH.NVDA, oracle.multiplier(RH.NVDA) * 70 / 100); // real corporate-action path
+    _setValueRatio(BM.NVDA, col, oracle.usdcToUsd8(PRICE, Math.Rounding.Ceil), 9_000); // underwater: worth 90% of the debt
     (, bool under) = credit.planLiquidatable(planId);
     assertTrue(under);
 
     uint256 bonus = col.mulDiv(500, BPS + 500);
-    uint256 out = _makerOut(RH.NVDA, col - bonus, _bid(50));
+    uint256 out = _makerOut(BM.NVDA, col - bonus, _bid(50));
     uint256 idle = vault.idleUsdc();
     vm.prank(keeper);
     uint256 proceeds = credit.liquidatePlanViaAqua(planId);
@@ -393,17 +379,17 @@ contract NorenAquaTest is RobinhoodBase {
   }
 
   function test_arcLineLiquidationThroughMakers() public {
-    _shipMaker(maker, RH.TSLA, 10_000e6, 50, 80, 0);
+    _shipMaker(maker, BM.TSLA, 10_000e6, 50, 80, 0);
     _attest(customer, 2, 2_000e6, 14_000);
-    (uint256 col,) = oracle.assetForUsd8(RH.TSLA, 500e6 * 100 * 14_000 / BPS, 800);
-    _fund(RH.TSLA, customer, col);
+    (uint256 col,) = oracle.assetForUsd8(BM.TSLA, 500e6 * 100 * 14_000 / BPS, 800);
+    _fund(BM.TSLA, customer, col);
     vm.startPrank(customer);
     tsla.approve(address(credit), col);
-    bytes32 lineId = credit.openCreditLine(RH.TSLA, col, 500e6, uint64(block.timestamp + 30 days));
+    bytes32 lineId = credit.openCreditLine(BM.TSLA, col, 500e6, uint64(block.timestamp + 30 days));
     vm.stopPrank();
     vm.prank(forwarder);
     credit.onReport('', abi.encode(lineId, uint256(500e6), uint256(0), uint64(block.timestamp)));
-    _setMultiplier(RH.TSLA, oracle.multiplier(RH.TSLA) * 72 / 100); // 151% * 0.72 = ~109% of the Arc debt
+    _setValueRatio(BM.TSLA, col, 500e8, 10_900); // TSLA falls until the collateral is worth 109% of the drawn debt
     (, bool under) = credit.lineLiquidatable(lineId);
     assertTrue(under);
 
@@ -413,7 +399,7 @@ contract NorenAquaTest is RobinhoodBase {
     uint256 proceeds = credit.liquidateLineViaAqua(lineId);
     assertEq(proceeds, debtUsdc);
     assertEq(vault.idleUsdc(), idle + debtUsdc, 'treasury receives the Arc debt in USDC');
-    assertEq(tsla.balanceOf(maker), _makerIn(RH.TSLA, debtUsdc, _bid(50)));
+    assertEq(tsla.balanceOf(maker), _makerIn(BM.TSLA, debtUsdc, _bid(50)));
     assertGt(tsla.balanceOf(keeper), 0);
     assertEq(tsla.balanceOf(customer), col - tsla.balanceOf(maker) - tsla.balanceOf(keeper));
     assertEq(uint8(credit.line(lineId).status), uint8(NorenCredit.LineStatus.Liquidated));
@@ -427,7 +413,7 @@ contract NorenAquaTest is RobinhoodBase {
   function test_wideSpreadMakerCannotBuyLiquidationsCheaply() public {
     vm.prank(owner);
     liquidity.setLimits(900, 300, 8); // let a 9% maker register
-    _shipMaker(maker, RH.NVDA, 10_000e6, 900, 80, 0);
+    _shipMaker(maker, BM.NVDA, 10_000e6, 900, 80, 0);
     _attest(customer, 2, 1_000e6, 14_000);
     uint256 planId = _openPlan(keccak256('liq-wide'), _nvdaFor(PRICE, 14_000));
     vm.warp(credit.dueAt(planId, 2) + GRACE + 1);
@@ -435,7 +421,7 @@ contract NorenAquaTest is RobinhoodBase {
     vm.expectPartialRevert(NorenLiquidity.LiquidationSlippage.selector);
     credit.liquidatePlanViaAqua(planId);
     // fallback: a liquidator brings USDC
-    _fund(RH.USDC, liquidator, PRICE);
+    _fund(BM.USDC, liquidator, PRICE);
     vm.startPrank(liquidator);
     usdc.approve(address(credit), PRICE);
     credit.liquidatePlan(planId);
@@ -446,16 +432,16 @@ contract NorenAquaTest is RobinhoodBase {
   /// @notice Stale oracle: once the Chainlink round is older than the maximum age, makers stop
   /// quoting, the vault refuses the asset, and the Aqua liquidation cannot run.
   function test_staleOracleStopsMakersVaultAndLiquidations() public {
-    _shipMaker(maker, RH.NVDA, 10_000e6, 50, 80, 0);
+    _shipMaker(maker, BM.NVDA, 10_000e6, 50, 80, 0);
     _attest(customer, 2, 1_000e6, 14_000);
     uint256 planId = _openPlan(keccak256('liq-stale'), _nvdaFor(PRICE, 14_000));
     vm.prank(merchant);
     gateway.createInvoice(keccak256('stale-pay'), 100e6, uint64(block.timestamp + 30 days));
     vm.warp(_nextAt(3, 15) + 7 days); // a Wednesday afternoon, well past the 25 h maximum age
-    (bytes32 h,) = liquidity.bestQuoteForUsdc(RH.NVDA, 100e6);
+    (bytes32 h,) = liquidity.bestQuoteForUsdc(BM.NVDA, 100e6);
     assertEq(h, bytes32(0), 'no maker quotes on a stale feed');
     vm.expectPartialRevert(NorenAssetOracle.StalePrice.selector);
-    gateway.quote(merchant, keccak256('stale-pay'), RH.NVDA);
+    gateway.quote(merchant, keccak256('stale-pay'), BM.NVDA);
     // the plan is overdue by now, but valuing its collateral needs a fresh price
     assertEq(credit.missedInstallments(planId), 3);
     vm.prank(keeper);
@@ -466,7 +452,7 @@ contract NorenAquaTest is RobinhoodBase {
   /// @notice Reentrancy: an ETH payer re-enters NorenGateway from its refund callback. The gateway's
   /// lock rejects it; the outer payment still completes once.
   function test_reentrantEthRefundCannotPayTwice() public {
-    _shipMaker(maker, RH.WETH, 10_000e6, 30, 50, 0);
+    _shipMaker(maker, BM.WETH, 10_000e6, 30, 50, 0);
     bytes32 a = keccak256('reenter-a');
     bytes32 b = keccak256('reenter-b');
     _invoice(a, 100e6);
@@ -483,48 +469,41 @@ contract NorenAquaTest is RobinhoodBase {
   /// @notice A maker cannot sneak a hooked order into Noren's routing: the registry only accepts the
   /// canonical hook-free order it builds itself.
   function test_hookedOrderCannotRegister() public {
-    (ISwapVMRouter.Order memory o, bytes32 canonical) = liquidity.buildOrder(maker, RH.NVDA, _terms(50));
+    (ISwapVMRouter.Order memory o, bytes32 canonical) = liquidity.buildOrder(maker, BM.NVDA, _terms(50));
     o.traits |= uint256(1) << 250; // hasPreTransferOutHook (hook target = maker)
     address[] memory tokens = new address[](2);
-    tokens[0] = RH.USDC;
-    tokens[1] = RH.NVDA;
+    tokens[0] = BM.USDC;
+    tokens[1] = BM.NVDA;
     uint256[] memory amounts = new uint256[](2);
     amounts[0] = 1_000e6;
-    _fund(RH.USDC, maker, 1_000e6);
+    _fund(BM.USDC, maker, 1_000e6);
     vm.startPrank(maker);
-    usdc.approve(RH.AQUA, type(uint256).max);
+    usdc.approve(BM.AQUA, type(uint256).max);
     aqua.ship(address(swapRouter), abi.encode(o), tokens, amounts);
     vm.expectRevert(abi.encodeWithSelector(NorenLiquidity.StrategyNotShipped.selector, canonical));
-    liquidity.register(RH.NVDA, _terms(50));
+    liquidity.register(BM.NVDA, _terms(50));
     vm.stopPrank();
   }
 
-  // ------------------------------------------------------------ best execution vs Uniswap v4
+  // ------------------------------------------------------------ best execution vs Aerodrome
 
-  /// @notice Logs the Aqua maker quote next to the live Uniswap v4 NVDA/USDC pool for a small and a
-  /// large sale. The maker price is pegged to Chainlink, so it does not move with size.
-  function test_bestExecutionAgainstUniswapV4() public {
-    _shipMaker(maker, RH.NVDA, 50_000e6, 50, 80, 0);
-    IV4Quoter.PoolKey memory key = IV4Quoter.PoolKey(RH.USDC, RH.NVDA, 3000, 60, address(0));
-    uint128[2] memory sizes = [uint128(1e18), uint128(50e18)];
-    uint256[2] memory makerOut;
-    uint256[2] memory v4Out;
+  /// @notice Logs the Aqua maker quote next to the live Aerodrome NVDAc/USDC pool for a small and a
+  /// large sale. The maker price is pegged to Chainlink, so it does not move with size; the Aerodrome
+  /// pool is real but nearly empty on Base today, so it returns almost nothing.
+  function test_bestExecutionAgainstAerodrome() public {
+    _shipMaker(maker, BM.NVDA, 50_000e6, 50, 80, 0);
+    uint128[2] memory sizes = [uint128(1e8), uint128(50e8)];
     for (uint256 i; i < 2; ++i) {
-      (, makerOut[i]) = liquidity.bestQuoteForAsset(RH.NVDA, sizes[i]);
-      try IV4Quoter(RH.V4_QUOTER).quoteExactInputSingle(IV4Quoter.QuoteExactSingleParams(key, false, sizes[i], '')) returns (
-        uint256 out, uint256
-      ) {
-        v4Out[i] = out;
-      } catch {}
-      uint256 fair = _valueUsdc(RH.NVDA, sizes[i]);
-      console2.log('NVDA sold (raw)', sizes[i]);
+      (, uint256 makerOut) = liquidity.bestQuoteForAsset(BM.NVDA, sizes[i]);
+      uint256 aeroOut = IAerodromePool(BM.AERODROME_NVDA_USDC).getAmountOut(sizes[i], BM.NVDA);
+      uint256 fair = _valueUsdc(BM.NVDA, sizes[i]);
+      console2.log('NVDA sold (raw, 8 decimals)', sizes[i]);
       console2.log('  Chainlink value USDC6', fair);
-      console2.log('  Aqua maker USDC6', makerOut[i]);
-      console2.log('  Uniswap v4 USDC6', v4Out[i]);
-      assertGt(makerOut[i], 0);
-      assertApproxEqRel(makerOut[i], fair * (BPS - _bid(50)) / BPS, 0.001e18, 'maker = Chainlink - spread at any size');
+      console2.log('  Aqua maker USDC6', makerOut);
+      console2.log('  Aerodrome pool USDC6', aeroOut);
+      assertApproxEqRel(makerOut, fair * (BPS - _bid(50)) / BPS, 0.001e18, 'maker = Chainlink - spread at any size');
+      assertGt(makerOut, aeroOut, 'the pegged maker beats the Aerodrome pool');
     }
-    if (v4Out[1] != 0) assertGt(makerOut[1], v4Out[1], 'at 50 NVDA the pegged maker beats the v4 pool');
   }
 }
 

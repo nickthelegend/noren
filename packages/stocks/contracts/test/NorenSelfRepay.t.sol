@@ -4,20 +4,20 @@ pragma solidity 0.8.28;
 import {Math} from '@oz/utils/math/Math.sol';
 import {IERC20} from '@oz/token/ERC20/IERC20.sol';
 import {ISwapVMRouter} from '../src/interfaces/IAquaSwapVM.sol';
-import {RobinhoodBase} from './RobinhoodBase.sol';
+import {BaseFork} from './BaseFork.sol';
 import {NorenLiquidity} from '../src/NorenLiquidity.sol';
 import {NorenDepositVault} from '../src/NorenDepositVault.sol';
 import {NorenReputation, INorenCreditHistory} from '../src/NorenReputation.sol';
 import {NorenBorrow} from '../src/NorenBorrow.sol';
 import {INorenVault, INorenReceivables} from '../src/interfaces/INorenVault.sol';
-import {RobinhoodMainnet as RH} from '../script/RobinhoodMainnet.sol';
+import {BaseMainnet as BM} from '../script/BaseMainnet.sol';
 
 /// @notice Loans that pay themselves down: the realised 1inch Aqua maker fees a borrower's locked
 /// nETH / nNVDA shares earn are harvested to repay the USDC loan (NorenBorrow.harvestToRepay).
 /// Fresh Robinhood mainnet fork: real WETH, USDC, NVDA, Chainlink feeds, the official Aqua registry
 /// and the Noren SwapVM router. Every fee comes from a real SwapVM fill: a trader buying from the
 /// vault's ask, or a shopper paying a merchant with ETH or NVDA through NorenGateway.
-contract NorenSelfRepayTest is RobinhoodBase {
+contract NorenSelfRepayTest is BaseFork {
   using Math for uint256;
 
   uint256 internal constant BPS = 10_000;
@@ -41,8 +41,8 @@ contract NorenSelfRepayTest is RobinhoodBase {
     rep.setBorrow(borrow);
     vault.setModule(address(borrow), true);
     vault.setCredit(borrow);
-    nETH = new NorenDepositVault(owner, IERC20(RH.WETH), oracle, liquidity, true, 'Noren ETH deposit', 'nETH');
-    nNVDA = new NorenDepositVault(owner, IERC20(RH.NVDA), oracle, liquidity, false, 'Noren NVDA deposit', 'nNVDA');
+    nETH = new NorenDepositVault(owner, IERC20(BM.WETH), oracle, liquidity, true, 'Noren ETH deposit', 'nETH');
+    nNVDA = new NorenDepositVault(owner, IERC20(BM.NVDA), oracle, liquidity, false, 'Noren NVDA deposit', 'nNVDA');
     nETH.shipStrategy(NorenLiquidity.PegTerms(25, 40, 0, 0, 0, 0));
     nNVDA.shipStrategy(NorenLiquidity.PegTerms(40, 60, 300, 0, 0, 0));
     nETH.setHarvester(address(borrow));
@@ -53,23 +53,23 @@ contract NorenSelfRepayTest is RobinhoodBase {
     // An independent maker buys liquidated collateral. Its asks are wider than the vaults', so the
     // vaults' asks fill; its bids (100 bps extra while US markets are closed) keep liquidations
     // inside the 3% guard.
-    _ship(maker, RH.WETH, 20_000e6, NorenLiquidity.PegTerms(30, 200, 0, 0, 0, 0));
-    _ship(maker, RH.NVDA, 20_000e6, NorenLiquidity.PegTerms(50, 400, 100, 0, 0, 0));
+    _ship(maker, BM.WETH, 20_000e6, NorenLiquidity.PegTerms(30, 200, 0, 0, 0, 0));
+    _ship(maker, BM.NVDA, 20_000e6, NorenLiquidity.PegTerms(50, 400, 100, 0, 0, 0));
   }
 
   // ------------------------------------------------------------ helpers
 
   function _ship(address m, address asset, uint256 usdcAmount, NorenLiquidity.PegTerms memory t) internal {
-    _fund(RH.USDC, m, usdcAmount);
+    _fund(BM.USDC, m, usdcAmount);
     (ISwapVMRouter.Order memory o,) = liquidity.buildOrder(m, asset, t);
     address[] memory tokens = new address[](2);
-    tokens[0] = RH.USDC;
+    tokens[0] = BM.USDC;
     tokens[1] = asset;
     uint256[] memory amounts = new uint256[](2);
     amounts[0] = usdcAmount;
     vm.startPrank(m);
-    usdc.approve(RH.AQUA, type(uint256).max);
-    IERC20(asset).approve(RH.AQUA, type(uint256).max);
+    usdc.approve(BM.AQUA, type(uint256).max);
+    IERC20(asset).approve(BM.AQUA, type(uint256).max);
     aqua.ship(address(swapRouter), abi.encode(o), tokens, amounts);
     liquidity.register(asset, t);
     vm.stopPrank();
@@ -82,7 +82,7 @@ contract NorenSelfRepayTest is RobinhoodBase {
   }
 
   function _depositNvda(address who, uint256 amount) internal returns (uint256 shares) {
-    _fund(RH.NVDA, who, amount);
+    _fund(BM.NVDA, who, amount);
     vm.startPrank(who);
     nvda.approve(address(nNVDA), amount);
     shares = nNVDA.deposit(amount, who);
@@ -100,7 +100,7 @@ contract NorenSelfRepayTest is RobinhoodBase {
   /// @dev A trader buys `amountOut` of `asset` from the best maker ask (the deposit vault's).
   function _buy(address asset, uint256 amountOut) internal returns (uint256 usdcIn, bytes32 h) {
     (, uint256 quoteIn) = liquidity.bestAskForAsset(asset, amountOut);
-    _fund(RH.USDC, buyer, quoteIn);
+    _fund(BM.USDC, buyer, quoteIn);
     vm.startPrank(buyer);
     usdc.approve(address(liquidity), quoteIn);
     (usdcIn, h) = liquidity.buyFromMakers(asset, amountOut, quoteIn, buyer);
@@ -118,10 +118,10 @@ contract NorenSelfRepayTest is RobinhoodBase {
   /// @dev A shopper pays a merchant invoice with NVDA (a stock payment) through NorenGateway.
   function _payWithNvda(bytes32 id, uint128 amountUsdc) internal returns (uint256 nvdaIn) {
     _invoice(id, amountUsdc);
-    _fund(RH.NVDA, customer, 2e18);
+    _fund(BM.NVDA, customer, 2e8);
     vm.startPrank(customer);
-    nvda.approve(address(gateway), 2e18);
-    nvdaIn = gateway.pay(id, merchant, RH.NVDA, 2e18);
+    nvda.approve(address(gateway), 2e8);
+    nvdaIn = gateway.pay(id, merchant, BM.NVDA, 2e8);
     vm.stopPrank();
   }
 
@@ -136,7 +136,7 @@ contract NorenSelfRepayTest is RobinhoodBase {
   /// @dev 1 ETH and 1 NVDA deposited and locked by alice, then a 500 USDC loan.
   function _ethAndNvdaLoan() internal returns (uint256 ethShares, uint256 nvdaShares) {
     _depositEth(alice, 1 ether);
-    _depositNvda(alice, 1e18);
+    _depositNvda(alice, 1e8);
     ethShares = _lockAll(alice, nETH);
     nvdaShares = _lockAll(alice, nNVDA);
     vm.prank(alice);
@@ -156,9 +156,9 @@ contract NorenSelfRepayTest is RobinhoodBase {
     uint256 ethValue0 = _valueUsdc(nETH, ethShares);
     uint256 nvdaValue0 = _valueUsdc(nNVDA, nvdaShares);
 
-    (uint256 paidEth, bytes32 hEth) = _buy(RH.WETH, 0.3 ether);
+    (uint256 paidEth, bytes32 hEth) = _buy(BM.WETH, 0.3 ether);
     assertEq(hEth, nETH.strategyHash(), 'the nETH vault ask filled');
-    (uint256 paidNvda, bytes32 hNvda) = _buy(RH.NVDA, 0.25e18);
+    (uint256 paidNvda, bytes32 hNvda) = _buy(BM.NVDA, 0.25e8);
     assertEq(hNvda, nNVDA.strategyHash(), 'the nNVDA vault ask filled');
     _payWithEth(keccak256('shop-eth'), 200e6);
     _payWithNvda(keccak256('shop-nvda'), 20e6);
@@ -235,7 +235,7 @@ contract NorenSelfRepayTest is RobinhoodBase {
   function test_keeperHarvestCannotStealFunds() public {
     _ethAndNvdaLoan();
     _depositEth(bob, 1 ether); // a second depositor who did not lock
-    _buy(RH.WETH, 0.4 ether);
+    _buy(BM.WETH, 0.4 ether);
     uint256 kUsdc = usdc.balanceOf(keeper);
     uint256 kEth = keeper.balance;
     uint256 bobShares = nETH.balanceOf(bob);
@@ -271,11 +271,11 @@ contract NorenSelfRepayTest is RobinhoodBase {
     borrow.borrow(300e6, alice);
     _depositEth(bob, 1 ether);
     (uint256 supply1) = nETH.totalSupply();
-    _buy(RH.WETH, 0.2 ether);
+    _buy(BM.WETH, 0.2 ether);
     (uint256 fee1,) = _fees(nETH);
     _depositEth(bob, 1 ether);
     uint256 supply2 = nETH.totalSupply();
-    _buy(RH.WETH, 0.2 ether);
+    _buy(BM.WETH, 0.2 ether);
     (uint256 fee2,) = _fees(nETH);
     (uint256 y,) = borrow.yieldOf(alice, nETH);
     uint256 expected = fee1.mulDiv(aliceShares, supply1) + (fee2 - fee1).mulDiv(aliceShares, supply2);
@@ -291,7 +291,7 @@ contract NorenSelfRepayTest is RobinhoodBase {
   /// Aqua maker; the debt drops by what the sale returned (at most 3% below Chainlink).
   function test_sellPathWhenTheVaultHoldsTooLittleUsdc() public {
     (uint256 ethShares,) = _ethAndNvdaLoan();
-    (uint256 paid,) = _buy(RH.WETH, 0.3 ether);
+    (uint256 paid,) = _buy(BM.WETH, 0.3 ether);
     // a shopper's ETH payment uses almost all of that USDC on the vault's bid
     _payWithEth(keccak256('drain'), uint128(paid - 1e6));
     uint256 held = usdc.balanceOf(address(nETH));
@@ -316,7 +316,7 @@ contract NorenSelfRepayTest is RobinhoodBase {
     uint256 shares = _lockAll(alice, nETH);
     vm.prank(alice);
     borrow.borrow(1e6, alice); // 1 USDC
-    _buy(RH.WETH, 0.4 ether); // about 3.6 USDC of fees
+    _buy(BM.WETH, 0.4 ether); // about 3.6 USDC of fees
     (uint256 y,) = borrow.yieldOf(alice, nETH);
     assertGt(y, 1e6);
     uint256 debt0 = borrow.debtOf(alice);
@@ -340,14 +340,14 @@ contract NorenSelfRepayTest is RobinhoodBase {
   /// earning, and their yield still repays the rest of the loan.
   function test_unhealthyPositionStillLiquidatesPartially() public {
     _depositEth(alice, 1 ether);
-    _depositNvda(alice, 10e18);
+    _depositNvda(alice, 10e8);
     uint256 ethShares = _lockAll(alice, nETH);
     _lockAll(alice, nNVDA);
     uint256 lim = borrow.borrowLimitUsdc(alice);
     vm.prank(alice);
     borrow.borrow(lim, alice);
-    _buy(RH.WETH, 0.3 ether);
-    _setMultiplier(RH.NVDA, oracle.multiplier(RH.NVDA) * 4 / 10); // a real uiMultiplier cut, 60%
+    _buy(BM.WETH, 0.3 ether);
+    _setMultiplier(BM.NVDA, oracle.multiplier(BM.NVDA) * 4 / 10); // a real uiMultiplier cut, 60%
     uint256 hf0 = borrow.healthFactor(alice);
     assertLt(hf0, 1e18, 'liquidatable');
 
@@ -370,7 +370,7 @@ contract NorenSelfRepayTest is RobinhoodBase {
     assertEq(borrow.debtOf(alice), debt1 - repaid);
 
     // the ETH shares keep earning, and their new fees keep paying the loan down
-    _buy(RH.WETH, 0.2 ether);
+    _buy(BM.WETH, 0.2 ether);
     (uint256 y,) = borrow.yieldOf(alice, nETH);
     assertGt(y, 0);
     uint256 debt2 = borrow.debtOf(alice);
@@ -383,13 +383,13 @@ contract NorenSelfRepayTest is RobinhoodBase {
   /// remaining (principal) share comes back and redeems for the deposit.
   function test_fullRepayReturnsTheCollateral() public {
     (uint256 ethShares, uint256 nvdaShares) = _ethAndNvdaLoan();
-    _buy(RH.WETH, 0.3 ether);
-    _buy(RH.NVDA, 0.25e18);
+    _buy(BM.WETH, 0.3 ether);
+    _buy(BM.NVDA, 0.25e8);
     vm.prank(keeper);
     uint256 byYield = borrow.harvestToRepay(alice);
     assertGt(byYield, 0);
     uint256 rest = borrow.debtOf(alice);
-    _fund(RH.USDC, alice, rest);
+    _fund(BM.USDC, alice, rest);
     vm.startPrank(alice);
     usdc.approve(address(borrow), rest);
     borrow.repay(alice, type(uint256).max);
@@ -408,8 +408,8 @@ contract NorenSelfRepayTest is RobinhoodBase {
     // above it only by rounding (1e10 wei is about $0.00002).
     assertGe(nETH.convertToAssets(lockedEth), 1 ether - 1e9);
     assertApproxEqAbs(nETH.convertToAssets(lockedEth), 1 ether, 1e10);
-    assertGe(nNVDA.convertToAssets(lockedNvda), 1e18 - 1e9);
-    assertApproxEqAbs(nNVDA.convertToAssets(lockedNvda), 1e18, 1e10);
+    assertGe(nNVDA.convertToAssets(lockedNvda), 1e8 - 1);
+    assertApproxEqAbs(nNVDA.convertToAssets(lockedNvda), 1e8, 1);
     vm.prank(alice);
     (uint256 a, uint256 u) = nETH.redeemInKind(lockedEth, alice, alice);
     assertGt(a, 0);

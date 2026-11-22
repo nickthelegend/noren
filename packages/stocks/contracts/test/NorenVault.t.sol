@@ -2,11 +2,11 @@
 pragma solidity 0.8.28;
 
 import {Math} from '@oz/utils/math/Math.sol';
-import {RobinhoodBase} from './RobinhoodBase.sol';
+import {BaseFork} from './BaseFork.sol';
 import {NorenVault} from '../src/NorenVault.sol';
-import {RobinhoodMainnet as RH} from '../script/RobinhoodMainnet.sol';
+import {BaseMainnet as BM} from '../script/BaseMainnet.sol';
 
-contract NorenVaultTest is RobinhoodBase {
+contract NorenVaultTest is BaseFork {
   function test_lpDepositAndRedeemAtPar() public view {
     assertEq(vault.totalAssets(), 100_000e6);
     assertEq(vault.convertToAssets(vault.balanceOf(lp)), 100_000e6);
@@ -14,9 +14,9 @@ contract NorenVaultTest is RobinhoodBase {
   }
 
   function test_depositWithUsdcPermit() public {
-    _fund(RH.USDC, customer, 1_000e6);
+    _fund(BM.USDC, customer, 1_000e6);
     uint256 deadline = block.timestamp + 1 hours;
-    (uint8 v, bytes32 r, bytes32 s) = _permitSig(customerKey, RH.USDC, address(vault), 1_000e6, deadline);
+    (uint8 v, bytes32 r, bytes32 s) = _permitSig(customerKey, BM.USDC, address(vault), 1_000e6, deadline);
     vm.prank(customer);
     uint256 shares = vault.depositWithPermit(1_000e6, customer, deadline, v, r, s);
     assertGt(shares, 0);
@@ -35,15 +35,15 @@ contract NorenVaultTest is RobinhoodBase {
   }
 
   function test_navCountsStockInventoryAtOraclePrice() public {
-    _fund(RH.NVDA, address(vault), 10e18);
-    uint256 inv = oracle.usd8ToUsdc(oracle.valueUsd8(RH.NVDA, 10e18), Math.Rounding.Floor);
+    _fund(BM.NVDA, address(vault), 10e8);
+    uint256 inv = oracle.usd8ToUsdc(oracle.valueUsd8(BM.NVDA, 10e8), Math.Rounding.Floor);
     assertEq(vault.inventoryUsdc(), inv);
     assertEq(vault.totalAssets(), 100_000e6 + inv);
   }
 
   function test_withdrawLimitedToIdleUsdc() public {
     // Pay out 60k so only 40k USDC is idle while the rest is stock inventory.
-    _fund(RH.NVDA, address(vault), 400e18);
+    _fund(BM.NVDA, address(vault), 400e8);
     vm.prank(address(gateway));
     vault.disburse(merchant, 60_000e6);
     assertEq(vault.maxWithdraw(lp), 40_000e6);
@@ -56,24 +56,24 @@ contract NorenVaultTest is RobinhoodBase {
 
   function test_buyInventoryAtOraclePlusSpread() public {
     _requireMarketOpen();
-    _fund(RH.NVDA, address(vault), 5e18);
-    uint256 usd8 = oracle.valueUsd8(RH.NVDA, 2e18);
+    _fund(BM.NVDA, address(vault), 5e8);
+    uint256 usd8 = oracle.valueUsd8(BM.NVDA, 2e8);
     uint256 expected = oracle.usd8ToUsdc(Math.mulDiv(usd8, 10_050, 10_000, Math.Rounding.Ceil), Math.Rounding.Ceil);
-    _fund(RH.USDC, customer, expected);
+    _fund(BM.USDC, customer, expected);
     vm.startPrank(customer);
     usdc.approve(address(vault), expected);
     vm.expectRevert(abi.encodeWithSelector(NorenVault.Slippage.selector, expected, expected - 1));
-    vault.buyInventory(RH.NVDA, 2e18, expected - 1);
-    uint256 paid = vault.buyInventory(RH.NVDA, 2e18, expected);
+    vault.buyInventory(BM.NVDA, 2e8, expected - 1);
+    uint256 paid = vault.buyInventory(BM.NVDA, 2e8, expected);
     vm.stopPrank();
     assertEq(paid, expected);
-    assertEq(nvda.balanceOf(customer), 2e18);
-    assertEq(nvda.balanceOf(address(vault)), 3e18);
+    assertEq(nvda.balanceOf(customer), 2e8);
+    assertEq(nvda.balanceOf(address(vault)), 3e8);
   }
 
   function test_cannotBuyUsdcAsInventory() public {
-    vm.expectRevert(abi.encodeWithSelector(NorenVault.NotInventory.selector, RH.USDC));
-    vault.buyInventory(RH.USDC, 1e6, 1e6);
+    vm.expectRevert(abi.encodeWithSelector(NorenVault.NotInventory.selector, BM.USDC));
+    vault.buyInventory(BM.USDC, 1e6, 1e6);
   }
 
   function test_adminOnly() public {

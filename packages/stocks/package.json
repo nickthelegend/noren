@@ -8,11 +8,9 @@
     "./underwriter": "./underwriter/src/index.ts"
   },
   "scripts": {
-    "build:contracts": "cd contracts && forge build",
+    "build:contracts": "cd contracts && base-forge build",
     "abi": "tsx scripts/gen-abi.ts",
     "fork": "sh scripts/fork.sh",
-    "snapshot": "sh scripts/fork-snapshot.sh",
-    "chain": "sh scripts/serve-snapshot.sh",
     "test:contracts": "sh scripts/test-fork.sh",
     "deploy:fork": "sh scripts/deploy-fork.sh",
     "underwriter": "tsx underwriter/src/server.ts",

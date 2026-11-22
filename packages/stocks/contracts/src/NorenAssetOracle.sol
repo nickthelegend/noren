@@ -5,29 +5,36 @@ import {Ownable, Ownable2Step} from '@oz/access/Ownable2Step.sol';
 import {IERC20Metadata} from '@oz/token/ERC20/extensions/IERC20Metadata.sol';
 import {Math} from '@oz/utils/math/Math.sol';
 import {IAggregatorV3} from './interfaces/IAggregatorV3.sol';
-import {IRobinhoodStockToken, IRobinhoodRegistry} from './interfaces/IRobinhoodStockToken.sol';
+import {IB20Asset, IB20PolicyRegistry} from './interfaces/IB20Asset.sol';
 
 /// @title NorenAssetOracle
-/// @notice Prices Noren assets from Chainlink Data Feeds on Robinhood Chain with the Data Feeds
+/// @notice Prices Noren assets from Chainlink Data Feeds on Base with the Data Feeds
 /// safety rules: feed decimals() read live on every call, answer > 0, a complete round,
 /// no future timestamps, and a per-asset maximum age. Stock feeds stop while US markets are
 /// closed, so stock assets get a longer maximum age inside the weekend/holiday window and a
-/// haircut on new risk taken during that window. Stock Token amounts are converted to shares
-/// with the token's live uiMultiplier().
+/// haircut on new risk taken during that window. Stocks are Coinbase tokenized stocks (Base B20
+/// Asset tokens). Their Chainlink tokenized-equity feeds report the total-return value of one token
+/// (share price x the token's multiplier), so a raw token amount is valued as amount x answer; the
+/// token's multiplier() is read only for display (shares per token) and pause/policy checks.
 contract NorenAssetOracle is Ownable2Step {
   using Math for uint256;
 
   uint256 internal constant BPS = 10_000;
   uint256 internal constant USD8 = 1e8;
-  /// @dev Monday 06:00 UTC: the closed window ends 6 h after Robinhood 24/5 trading resumes.
+  /// @dev Monday 06:00 UTC: the closed window ends 6 h after 24/5 trading resumes (Sunday 20:00 ET).
   uint256 internal constant MONDAY_REOPEN_BUFFER = 6 hours;
+  /// @dev B20 precompiles: the PolicyRegistry, the TRANSFER pausable feature and the transfer policy scopes.
+  address internal constant B20_POLICY_REGISTRY = 0x8453000000000000000000000000000000000002;
+  uint8 internal constant B20_TRANSFER = 0;
+  bytes32 internal constant TRANSFER_SENDER_POLICY = keccak256('TRANSFER_SENDER_POLICY');
+  bytes32 internal constant TRANSFER_RECEIVER_POLICY = keccak256('TRANSFER_RECEIVER_POLICY');
 
   struct AssetConfig {
     address feed;
     uint32 maxAgeOpen;
     uint32 maxAgeClosed;
-    bool marketHours; // true for Stock Tokens (24/5); false for 24/7 assets (ETH, USDC)
-    bool applyUiMultiplier; // true for Stock Tokens
+    bool marketHours; // true for stocks (24/5 feeds); false for 24/7 assets (ETH, USDC)
+    bool b20Asset; // true for Coinbase stocks: B20 pause and transfer-policy checks
     bool enabled;
   }
 
@@ -46,14 +53,13 @@ contract NorenAssetOracle is Ownable2Step {
   uint16 public usdcDepegBps = 200;
   /// @notice Extra haircut applied to Stock Token value for new risk taken while markets are closed.
   uint16 public closedHaircutBps = 500;
-  /// @notice Chainlink L2 Sequencer Uptime feed for Robinhood Chain (an Arbitrum Orbit L2); zero =
-  /// not checked. Chainlink's feed directory lists no uptime feed for Robinhood Chain yet (checked
-  /// Nov 6 2026), so this stays unset until one is published.
+  /// @notice Chainlink L2 Sequencer Uptime feed (Base: 0xBCF85224fc0756B9Fa45aA7892530B47e10b6433, set by
+  /// the deploy script); zero = not checked.
   address public sequencerUptimeFeed;
   /// @notice Seconds after the sequencer comes back up before prices are trusted again.
   uint32 public sequencerGracePeriod;
 
-  event AssetConfigured(address indexed asset, address indexed feed, uint32 maxAgeOpen, uint32 maxAgeClosed, bool marketHours, bool applyUiMultiplier);
+  event AssetConfigured(address indexed asset, address indexed feed, uint32 maxAgeOpen, uint32 maxAgeClosed, bool marketHours, bool b20Asset);
   event AssetDisabled(address indexed asset);
   event HolidaySet(uint256 indexed utcDay, bool closed);
   event RiskParamsSet(uint16 usdcDepegBps, uint16 closedHaircutBps);
@@ -78,7 +84,7 @@ contract NorenAssetOracle is Ownable2Step {
 
   // ---------------------------------------------------------------- admin
 
-  function setAsset(address asset, address feed, uint32 maxAgeOpen, uint32 maxAgeClosed, bool marketHours, bool applyUiMultiplier)
+  function setAsset(address asset, address feed, uint32 maxAgeOpen, uint32 maxAgeClosed, bool marketHours, bool b20Asset)
     external
     onlyOwner
   {
@@ -86,10 +92,10 @@ contract NorenAssetOracle is Ownable2Step {
     // Probe the feed so a wrong address fails at configuration time, not at checkout.
     IAggregatorV3(feed).decimals();
     IAggregatorV3(feed).latestRoundData();
-    if (applyUiMultiplier) IRobinhoodStockToken(asset).uiMultiplier();
+    if (b20Asset) IB20Asset(asset).multiplier(); // a B20 Asset token, not a plain ERC-20
     if (assetConfig[asset].feed == address(0)) _assets.push(asset);
-    assetConfig[asset] = AssetConfig(feed, maxAgeOpen, maxAgeClosed, marketHours, applyUiMultiplier, true);
-    emit AssetConfigured(asset, feed, maxAgeOpen, maxAgeClosed, marketHours, applyUiMultiplier);
+    assetConfig[asset] = AssetConfig(feed, maxAgeOpen, maxAgeClosed, marketHours, b20Asset, true);
+    emit AssetConfigured(asset, feed, maxAgeOpen, maxAgeClosed, marketHours, b20Asset);
   }
 
   function disableAsset(address asset) external onlyOwner {
@@ -172,9 +178,15 @@ contract NorenAssetOracle is Ownable2Step {
     if (usd8 < USD8 - band || usd8 > USD8 + band) revert UsdcDepeg(usd8);
   }
 
-  /// @notice 1e18-scaled shares per raw token unit (1e18 for non-stock assets).
-  function multiplier(address asset) public view returns (uint256) {
-    return assetConfig[asset].applyUiMultiplier ? IRobinhoodStockToken(asset).uiMultiplier() : 1e18;
+  /// @notice 1e18-scaled multiplier applied to raw amounts when valuing them. Always 1e18 on Base: the
+  /// Coinbase tokenized-equity feeds already price one raw token including its multiplier.
+  function multiplier(address) public pure returns (uint256) {
+    return 1e18;
+  }
+
+  /// @notice 1e18-scaled shares per raw token (the B20 multiplier) for display; 1e18 for non-stock assets.
+  function sharesPerToken(address asset) external view returns (uint256) {
+    return assetConfig[asset].b20Asset ? IB20Asset(asset).multiplier() : 1e18;
   }
 
   /// @notice USD value (8 decimals) of `amount` raw units of `asset`, rounded down.
@@ -212,16 +224,15 @@ contract NorenAssetOracle is Ownable2Step {
     return usd8.mulDiv(1e6, usdcPrice(), r);
   }
 
-  /// @notice Reverts with a readable error if a Stock Token is paused or either party is
-  /// on Robinhood's blocklist, instead of letting the token revert with no reason.
+  /// @notice Reverts with a readable error if a B20 stock's transfers are paused or either party fails
+  /// the token's transfer policy (the issuer's blocklist), instead of letting the token revert.
   function checkTransferable(address asset, address from, address to) external view {
-    if (!assetConfig[asset].applyUiMultiplier) return;
-    IRobinhoodStockToken t = IRobinhoodStockToken(asset);
-    if (t.paused() || t.tokenPaused()) revert AssetPaused(asset);
-    IRobinhoodRegistry reg = IRobinhoodRegistry(t.ACCESS_CONTROLLED_REGISTRY());
-    if (reg.paused()) revert AssetPaused(asset);
-    if (from != address(0) && reg.isBlocked(from)) revert AccountBlocked(asset, from);
-    if (to != address(0) && reg.isBlocked(to)) revert AccountBlocked(asset, to);
+    if (!assetConfig[asset].b20Asset) return;
+    IB20Asset t = IB20Asset(asset);
+    if (t.isPaused(B20_TRANSFER)) revert AssetPaused(asset);
+    IB20PolicyRegistry reg = IB20PolicyRegistry(B20_POLICY_REGISTRY);
+    if (from != address(0) && !reg.isAuthorized(t.policyId(TRANSFER_SENDER_POLICY), from)) revert AccountBlocked(asset, from);
+    if (to != address(0) && !reg.isAuthorized(t.policyId(TRANSFER_RECEIVER_POLICY), to)) revert AccountBlocked(asset, to);
   }
 
   /// @dev Chainlink L2 sequencer check: answer 0 = up; prices are refused while it is down and for

@@ -2,32 +2,32 @@
 pragma solidity 0.8.28;
 
 import {IERC20} from '@oz/token/ERC20/IERC20.sol';
-import {RobinhoodBase} from './RobinhoodBase.sol';
+import {BaseFork} from './BaseFork.sol';
 import {NorenGateway} from '../src/NorenGateway.sol';
 import {NorenLiquidity} from '../src/NorenLiquidity.sol';
 import {ISwapVMRouter} from '../src/interfaces/IAquaSwapVM.sol';
-import {RobinhoodMainnet as RH} from '../script/RobinhoodMainnet.sol';
+import {BaseMainnet as BM} from '../script/BaseMainnet.sol';
 
 /// @notice "Pay with stocks or crypto" for every asset the checkout lists, on a fresh Robinhood mainnet fork:
 /// the 8 Stock Tokens with Chainlink feeds, native ETH and USDC. Spreads match script/Deploy.s.sol and the
 /// makers match script/SeedMakers.s.sol, so each stock and ETH payment is filled by its own 1inch Aqua maker
 /// and the merchant receives the invoice in real USDC.
-contract NorenPayEveryAssetTest is RobinhoodBase {
+contract NorenPayEveryAssetTest is BaseFork {
   uint128 internal constant AMOUNT = 25e6; // 25 USDC
   address internal makerWallet = makeAddr('seedMaker');
 
   function setUp() public override {
     super.setUp();
-    address[9] memory assets = [RH.NVDA, RH.TSLA, RH.AAPL, RH.SPY, RH.MSFT, RH.AMZN, RH.GOOGL, RH.META, RH.WETH];
+    address[9] memory assets = [BM.NVDA, BM.TSLA, BM.AAPL, BM.MSTR, BM.MSFT, BM.AMZN, BM.GOOGL, BM.META, BM.WETH];
     vm.startPrank(owner);
     for (uint256 i; i < 8; ++i) gateway.setSpread(assets[i], 50);
     vm.stopPrank();
-    _fund(RH.USDC, makerWallet, 9 * 10_000e6);
+    _fund(BM.USDC, makerWallet, 9 * 10_000e6);
     vm.startPrank(makerWallet);
-    usdc.approve(RH.AQUA, type(uint256).max);
+    usdc.approve(BM.AQUA, type(uint256).max);
     for (uint256 i; i < assets.length; ++i) {
-      IERC20(assets[i]).approve(RH.AQUA, type(uint256).max);
-      bool isWeth = assets[i] == RH.WETH;
+      IERC20(assets[i]).approve(BM.AQUA, type(uint256).max);
+      bool isWeth = assets[i] == BM.WETH;
       NorenLiquidity.PegTerms memory t = NorenLiquidity.PegTerms({
         bidSpreadBps: isWeth ? 30 : 50,
         askSpreadBps: isWeth ? 50 : 80,
@@ -38,7 +38,7 @@ contract NorenPayEveryAssetTest is RobinhoodBase {
       });
       (ISwapVMRouter.Order memory o,) = liquidity.buildOrder(makerWallet, assets[i], t);
       address[] memory tokens = new address[](2);
-      tokens[0] = RH.USDC;
+      tokens[0] = BM.USDC;
       tokens[1] = assets[i];
       uint256[] memory amounts = new uint256[](2);
       amounts[0] = 10_000e6;
@@ -51,7 +51,7 @@ contract NorenPayEveryAssetTest is RobinhoodBase {
   function _payToken(address asset, bytes32 inv) internal {
     _invoice(inv, AMOUNT);
     (uint256 q,,, bytes32 strategy) = gateway.quoteRoute(merchant, inv, asset);
-    if (asset != RH.USDC) assertTrue(strategy != bytes32(0), 'filled by an Aqua maker');
+    if (asset != BM.USDC) assertTrue(strategy != bytes32(0), 'filled by an Aqua maker');
     _fund(asset, customer, q);
     uint256 before = usdc.balanceOf(merchant);
     vm.startPrank(customer);
@@ -66,12 +66,12 @@ contract NorenPayEveryAssetTest is RobinhoodBase {
   }
 
   function test_payWithEveryStockToken() public {
-    address[8] memory stocks = [RH.SPY, RH.MSFT, RH.AMZN, RH.GOOGL, RH.META, RH.TSLA, RH.AAPL, RH.NVDA];
+    address[8] memory stocks = [BM.MSTR, BM.MSFT, BM.AMZN, BM.GOOGL, BM.META, BM.TSLA, BM.AAPL, BM.NVDA];
     for (uint256 i; i < stocks.length; ++i) _payToken(stocks[i], keccak256(abi.encode('stock', i)));
   }
 
   function test_payWithUsdc() public {
-    _payToken(RH.USDC, keccak256('usdc'));
+    _payToken(BM.USDC, keccak256('usdc'));
   }
 
   function test_payWithNativeEth() public {
@@ -84,6 +84,6 @@ contract NorenPayEveryAssetTest is RobinhoodBase {
     vm.prank(customer);
     gateway.pay{value: q}(inv, merchant, address(0), q);
     assertEq(usdc.balanceOf(merchant) - before, AMOUNT);
-    assertEq(gateway.invoice(merchant, inv).asset, RH.WETH);
+    assertEq(gateway.invoice(merchant, inv).asset, BM.WETH);
   }
 }
