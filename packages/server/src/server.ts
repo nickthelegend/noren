@@ -3,18 +3,18 @@ import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { createHmac, randomBytes } from 'node:crypto';
 import { createPublicClient, createWalletClient, http, decodeErrorResult, encodeFunctionData, parseAbi, parseEventLogs, toHex, erc20Abi, type Address, type Hex } from 'viem';
-const makerFillAbi = parseAbi(['event MakerFill(bytes32 indexed strategyHash, address indexed maker, address indexed asset, address taker, uint256 assetIn, uint256 usdgOut, uint256 oracleValueUsdg, uint256 feeUsdg)']);
+const makerFillAbi = parseAbi(['event MakerFill(bytes32 indexed strategyHash, address indexed maker, address indexed asset, address taker, uint256 assetIn, uint256 usdcOut, uint256 oracleValueUsdc, uint256 feeUsdc)']);
 import { privateKeyToAccount } from 'viem/accounts';
-import { checkoutAbi, encodeInvoiceData, invoiceMatches, jsonBigints, localFork, parseInvoice, poolAbi, usdcAbi, type Deployment, type Invoice } from '@noren/core';
-import { CURRENCIES, DEFAULT_PRICE_RPC, quoteUsdc, type UsdcQuote } from '@noren/core/pricing';
-import { assertRobinhoodFork, creditDrawProblem, ensureUniswapOnFork, gatewayAbi, robinhoodFaucet, watchCreditDraws, watchStockPayments } from './credit.ts';
+import { BASE_CHAIN_ID, checkoutAbi, encodeInvoiceData, invoiceMatches, jsonBigints, localFork, parseInvoice, poolAbi, usdcAbi, type Deployment, type Invoice } from '@noren/core';
+import { CURRENCIES, DEFAULT_PRICE_RPC, feedAbi, quoteUsdc, type UsdcQuote } from '@noren/core/pricing';
+import { BASE_STOCKS, assertBaseFork, creditDrawProblem, gatewayAbi, stockFaucet, watchCreditDraws, watchStockPayments } from './credit.ts';
 import { AuthState } from './auth.ts';
 import { createPrivyVerifier } from './privy.ts';
 import { createPrivateRelay, type PrivateRelayOptions } from './private.ts';
 import { findStoreBySecret, mayAct, newSecretKey, publicStore, validName, validPayout, validateRedirect, validateMetadata, type Principal, type Store } from './stores.ts';
 
 export type DraftInvoice = Pick<Invoice, 'invoiceId' | 'merchant' | 'amount' | 'expiry'> & Partial<Pick<Invoice, 'refundPrecommitment' | 'receiptCommitment'>>;
-export type RecordRow = { invoice: DraftInvoice; status: 'draft' | 'open' | 'paid' | 'refunded'; quote?: UsdcQuote; paymentTx?: Hex; refundTx?: Hex; refundAmount?: bigint; createdAt?: number; boundAt?: number; paidAt?: number; refundedAt?: number; description?: string; successUrl?: string; cancelUrl?: string; metadata?: Record<string, string>; paymentGasUsed?: string; refundGasUsed?: string; paymentBlock?: string; method?: 'private' | 'credit' | 'stocks' | 'usdc'; creditLineId?: Hex; rateCheck?: RateCheck; stock?: { asset: Address; assetIn: string; usdgOut: string; priceUsd8: string; chainId: number; route?: 'aqua-maker' | 'vault'; maker?: Address; strategyHash?: Hex; makerFeeUsdg?: string } };
+export type RecordRow = { invoice: DraftInvoice; status: 'draft' | 'open' | 'paid' | 'refunded'; quote?: UsdcQuote; paymentTx?: Hex; refundTx?: Hex; refundAmount?: bigint; createdAt?: number; boundAt?: number; paidAt?: number; refundedAt?: number; description?: string; successUrl?: string; cancelUrl?: string; metadata?: Record<string, string>; paymentGasUsed?: string; refundGasUsed?: string; paymentBlock?: string; method?: 'private' | 'credit' | 'stocks' | 'usdc'; creditLineId?: Hex; rateCheck?: RateCheck; stock?: { asset: Address; assetIn: string; usdcOut: string; priceUsd8: string; chainId: number; route?: 'aqua-maker' | 'vault'; maker?: Address; strategyHash?: Hex; makerFeeUsdc?: string } };
 type Endpoint = { id: string; merchant: string; url: string; createdAt: number; secret: string };
 type Delivery = { endpointId: string; url: string; attempt: number; status: number | null; ok: boolean; ms: number; error?: string; at: number };
 type MerchantEvent = { id: string; merchant: string; type: string; created: number; data: { invoiceId: Hex; amount: string; status: string; method: string | null; description: string | null; metadata: Record<string, string> | null; paymentTx: Hex | null; refundTx: Hex | null; refundAmount: string | null; quote: UsdcQuote | null }; deliveries: Delivery[] };
@@ -40,18 +40,18 @@ export function readableError(error: any): string {
   return raw.includes('Setup required') ? raw : 'Transaction rejected: ' + raw.slice(0, 180);
 }
 export type ServerOptions = { /** Privy app ID for "Sign in with Privy" (defaults to PRIVY_APP_ID); tokens are checked against Privy's public JWKS, no app secret. */ privyAppId?: string; deployment: Deployment; rpcUrl: string; priceRpcUrl?: string; merchantKey?: Hex; localUnlockedMerchant?: Address; refundToken?: string; merchantToken?: string; dataFile: string; aspTree?: () => bigint[][]; dev?: { aspUrl: string; merchantToken: string; faucetUsdc?: bigint; faucetGas?: bigint }; credit?: CreditOptions;
-  /** Hosted demo on the public Arc testnet: GET /config without dev endpoints, gas for new stores from a capped hot key, and the Robinhood snapshot faucet. */
-  hosted?: { aspUrl: string; robinhoodRpcPublic?: string; storeFunderKey?: Hex; storeGasWei?: bigint; maxStores?: number; robinhoodFaucet?: boolean };
+  /** Hosted demo (a Base fork node the operator runs): GET /config without dev endpoints, gas for new stores from a capped key, and the stock faucet. */
+  hosted?: { aspUrl: string; stocksRpcPublic?: string; storeFunderKey?: Hex; storeGasWei?: bigint; maxStores?: number; stockFaucet?: boolean };
   /** Extra route handlers mounted before Noren's own (World ID's createWorldIdHandler). Return true when handled. */
   mounts?: ((req: any, res: any) => Promise<boolean>)[];
   /** "Send privately": relay Kohaku withdrawals to any address (GET /private/relayer, POST /private/send). */
   privateRelay?: Omit<PrivateRelayOptions, 'deployment' | 'rpcUrl'> };
-/** Pay later: NorenCreditLine on this Arc chain, plus what the web app needs to reach the Robinhood side. */
-/** NorenRateOracle on Arc re-checks a fiat quote at the same Chainlink rounds (rates written by the CRE pricing workflow). */
-export type RateCheck = { oracle: Address; verified: boolean; detail: string };
-export type CreditOptions = { liquidity?: Address; rateOracle?: Address; bridgeLog?: () => unknown[]; creditLine?: Address; fromBlock?: bigint; robinhoodRpc?: string; gateway?: Address; robinhoodFromBlock?: bigint; public?: Record<string, unknown> };
+/** Pay later and pay with stocks: NorenCreditLine and the stock contracts, all on Base. */
+/** A fiat quote re-checked at its own Chainlink rounds on Base (getRoundData), so anyone can verify the USDC amount. */
+export type RateCheck = { feeds: Address[]; verified: boolean; detail: string };
+export type CreditOptions = { liquidity?: Address; rateOracle?: Address; bridgeLog?: () => unknown[]; creditLine?: Address; fromBlock?: bigint; stocksRpc?: string; gateway?: Address; stocksFromBlock?: bigint; public?: Record<string, unknown> };
 const loopback = (url: string) => { try { const u = new URL(url); return (u.protocol === 'http:' || u.protocol === 'https:') && ['localhost', '127.0.0.1'].includes(u.hostname); } catch { return false; } };
-export async function assertLocalFork(rpcUrl: string, expectedChain = 5042002) {
+export async function assertLocalFork(rpcUrl: string, expectedChain = BASE_CHAIN_ID) {
   if (!loopback(rpcUrl)) throw new Error('Setup required: dev endpoints require a loopback RPC');
   const rpc = async (method: string) => { const r = await fetch(rpcUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: [] }) }); const j = await r.json(); if (j.error) throw new Error(j.error.message); return j.result; };
   const chain = Number(BigInt(await rpc('eth_chainId')));
@@ -91,7 +91,7 @@ export function createMerchantServer(options: ServerOptions): Server {
   const publicClient: any = createPublicClient({ chain, transport: http(options.rpcUrl), cacheTime: 0 });
   const privy = createPrivyVerifier(options.privyAppId ?? process.env.PRIVY_APP_ID ?? undefined);
   const auth = new AuthState(publicClient, options.deployment.chainId, ['localhost:5190', '127.0.0.1:5190', ...(process.env.NOREN_SIWE_DOMAINS ?? '').split(',').map(s => s.trim()).filter(Boolean)]);
-  if (options.dev && (!loopback(options.rpcUrl) || options.deployment.chainId !== 5042002)) throw new Error('Setup required: dev endpoints require loopback RPC and fork chain 5042002');
+  if (options.dev && (!loopback(options.rpcUrl) || options.deployment.chainId !== BASE_CHAIN_ID)) throw new Error(`Setup required: dev endpoints require loopback RPC and fork chain ${BASE_CHAIN_ID}`);
   const devReady = options.dev ? assertLocalFork(options.rpcUrl) : Promise.resolve();
   void devReady.catch(() => {});
   const faucetUsed = new Set<string>();
@@ -125,9 +125,9 @@ export function createMerchantServer(options: ServerOptions): Server {
     const receipt = await publicClient.getTransactionReceipt({ hash: draw.txHash }); row.paymentGasUsed = receipt.gasUsed.toString();
     await save(); emit('paid', row); publish('payment.succeeded', row, row.paidAt);
   } }) : undefined;
-  // Pay with stock: the invoice is mirrored on NorenGateway (Robinhood) and settles when its InvoicePaid log appears.
-  const rh = options.credit?.robinhoodRpc ? createPublicClient({ transport: http(options.credit.robinhoodRpc), cacheTime: 0 }) as any : undefined;
-  // A restarted dev stack starts from a fresh Arc fork: stores persisted in data/ lose their on-chain registration.
+  // Pay with stock: the invoice is mirrored on NorenGateway (same Base chain) and settles when its InvoicePaid log appears.
+  const rh = options.credit?.stocksRpc ? createPublicClient({ transport: http(options.credit.stocksRpc), cacheTime: 0 }) as any : undefined;
+  // A restarted dev stack starts from a fresh Base fork: stores persisted in data/ lose their on-chain registration.
   // Re-register each one from its own merchant account (local fork only; on a real network registration persists).
   if (options.dev) void ready.then(async () => {
     await devReady;
@@ -140,60 +140,63 @@ export function createMerchantServer(options: ServerOptions): Server {
         const hash = await relayer.writeContract({ address: options.deployment.checkout, abi: checkoutAbi, functionName: 'registerMerchant', args: [store.payout] });
         if ((await publicClient.waitForTransactionReceipt({ hash })).status !== 'success') throw new Error(`registerMerchant reverted: ${hash}`);
         store.registerTx = hash; await saveStores();
-        console.log(`Store "${store.name}" re-registered on the fresh Arc fork (${hash})`);
+        console.log(`Store "${store.name}" re-registered on the fresh Base fork (${hash})`);
       } catch (e: any) { console.error(`Setup required: store "${store.name}" could not be re-registered on this fork: ${String(e?.message ?? e).slice(0, 160)}`); }
     }
   });
-  if (options.dev && options.credit?.robinhoodRpc) void ensureUniswapOnFork(options.credit.robinhoodRpc).then(() => console.log('Uniswap v4 Universal Router + Permit2 code copied from Robinhood mainnet onto the fork')).catch(e => console.error(`Setup required: Uniswap fork code: ${e.message}`));
-  const stockWatch = rh && options.credit?.gateway ? watchStockPayments({ rpcUrl: options.credit.robinhoodRpc!, gateway: options.credit.gateway, fromBlock: options.credit.robinhoodFromBlock, onError: e => console.error('Stock watcher:', e.message), onPaid: async p => {
+  const stockWatch = rh && options.credit?.gateway ? watchStockPayments({ rpcUrl: options.credit.stocksRpc!, gateway: options.credit.gateway, fromBlock: options.credit.stocksFromBlock, onError: e => console.error('Stock watcher:', e.message), onPaid: async p => {
     await ready;
     const row = rows.get(p.invoiceId.toLowerCase());
     if (!row || row.invoice.merchant.toLowerCase() !== p.merchant.toLowerCase() || (row.status !== 'draft' && row.status !== 'open')) { console.warn(`Stock payment ${p.txHash} not applied: ${row ? `invoice is ${row.status} or belongs to another merchant` : 'unknown invoice'}`); return; }
     row.status = 'paid'; row.method = 'stocks'; row.paymentTx = p.txHash; row.paidAt = p.timestamp; row.paymentBlock = p.blockNumber.toString();
-    row.stock = { asset: p.asset, assetIn: p.assetIn.toString(), usdgOut: p.usdgOut.toString(), priceUsd8: p.priceUsd8.toString(), chainId: Number(await rh.getChainId()) };
+    row.stock = { asset: p.asset, assetIn: p.assetIn.toString(), usdcOut: p.usdcOut.toString(), priceUsd8: p.priceUsd8.toString(), chainId: Number(await rh.getChainId()) };
     const receipt = await rh.getTransactionReceipt({ hash: p.txHash }); row.paymentGasUsed = receipt.gasUsed.toString();
     // NorenLiquidity emits MakerFill when a 1inch Aqua maker (SwapVM, Chainlink-pegged) took the stock instead of the vault.
     const fills = options.credit?.liquidity ? parseEventLogs({ abi: makerFillAbi, logs: receipt.logs.filter((l: any) => l.address.toLowerCase() === options.credit!.liquidity!.toLowerCase()) }) as any[] : [];
-    if (row.stock) Object.assign(row.stock, fills.length ? { route: 'aqua-maker', maker: fills[0].args.maker, strategyHash: fills[0].args.strategyHash, makerFeeUsdg: fills[0].args.feeUsdg.toString() } : { route: 'vault' });
+    if (row.stock) Object.assign(row.stock, fills.length ? { route: 'aqua-maker', maker: fills[0].args.maker, strategyHash: fills[0].args.strategyHash, makerFeeUsdc: fills[0].args.feeUsdc.toString() } : { route: 'vault' });
     await save(); emit('paid', row); publish('payment.succeeded', row, row.paidAt);
   } }) : undefined;
-  /** Mirrors a Noren invoice onto NorenGateway as the merchant (USDC and USDG both have 6 decimals). Idempotent. */
-  /** verifyQuote on NorenRateOracle at the quote's own round IDs. Never blocks the invoice: the result is recorded either way. */
-  async function verifyOnArc(oracle: Address, q: UsdcQuote): Promise<RateCheck> {
-    const abi = parseAbi(['function verifyQuote(string currency, uint256 fiatAmount, uint80 fiatUsdRoundId, uint80 usdcUsdRoundId, uint256 usdcAmount) view returns (bool)', 'error UnknownRounds(bytes3 currency, uint80 fiatUsdRoundId, uint80 usdcUsdRoundId)']);
+  /** Mirrors a Noren invoice onto NorenGateway as the merchant (both settle in Base USDC, 6 decimals). Idempotent. */
+  /** Re-reads the quote's own Chainlink rounds on Base (getRoundData) and recomputes the USDC amount. Never blocks the
+   *  invoice: the result is recorded either way. */
+  async function verifyOnBase(q: UsdcQuote): Promise<RateCheck> {
+    const feeds = [q.fiatUsd.feed, q.usdcUsd.feed].filter(Boolean) as Address[];
     try {
-      const ok = await publicClient.readContract({ address: oracle, abi, functionName: 'verifyQuote', args: [q.currency, q.fiatAmount, BigInt(q.fiatUsd.roundId), BigInt(q.usdcUsd.roundId), q.usdcAmount] });
-      return { oracle, verified: !!ok, detail: ok ? `NorenRateOracle gives the same ${q.usdcAmount} USDC units at these rounds` : 'NorenRateOracle computes a different amount at these rounds' };
-    } catch (e: any) {
-      const unknown = /UnknownRounds/.test(String(e?.message ?? e));
-      return { oracle, verified: false, detail: unknown ? 'NorenRateOracle has not recorded these Chainlink rounds yet (the CRE pricing workflow writes them)' : `verifyQuote failed: ${String(e?.shortMessage ?? e?.message ?? e).slice(0, 120)}` };
-    }
+      const priceClient: any = createPublicClient({ transport: http(options.priceRpcUrl ?? process.env.NOREN_PRICE_RPC ?? DEFAULT_PRICE_RPC), cacheTime: 0 });
+      const round = async (feed: Address | null, id: bigint, fallback: bigint) => feed ? BigInt((await priceClient.readContract({ address: feed, abi: feedAbi, functionName: 'getRoundData', args: [id] }))[1]) : fallback;
+      const [fiat, usdc] = await Promise.all([round(q.fiatUsd.feed, BigInt(q.fiatUsd.roundId), 1n), round(q.usdcUsd.feed, BigInt(q.usdcUsd.roundId), 1n)]);
+      const minor = CURRENCIES.find(c => c.code === q.currency)!.decimals;
+      const num = q.fiatAmount * fiat * 1_000_000n * 10n ** BigInt(q.usdcUsd.decimals), den = usdc * 10n ** BigInt(minor + q.fiatUsd.decimals);
+      const recomputed = (num + den - 1n) / den;
+      return recomputed === q.usdcAmount
+        ? { feeds, verified: true, detail: `Chainlink on Base gives the same ${q.usdcAmount} USDC units at rounds ${q.fiatUsd.roundId} / ${q.usdcUsd.roundId}` }
+        : { feeds, verified: false, detail: `Chainlink on Base gives ${recomputed} USDC units at these rounds, not ${q.usdcAmount}` };
+    } catch (e: any) { return { feeds, verified: false, detail: `getRoundData failed: ${String(e?.shortMessage ?? e?.message ?? e).slice(0, 120)}` }; }
   }
   const mirroring = new Map<string, Promise<unknown>>();
   /** One mirror per invoice at a time: a second request waits for the first instead of racing it into InvoiceExists. */
   function mirrorOnce(row: RecordRow) {
     const key = row.invoice.invoiceId.toLowerCase();
-    const p = (mirroring.get(key) ?? Promise.resolve()).catch(() => {}).then(() => mirrorOnRobinhood(row));
+    const p = (mirroring.get(key) ?? Promise.resolve()).catch(() => {}).then(() => mirrorOnGateway(row));
     mirroring.set(key, p); return p;
   }
-  async function mirrorOnRobinhood(row: RecordRow) {
-    if (!rh || !options.credit?.gateway) throw new Error('Setup required: NorenGateway is not deployed on the Robinhood fork (pnpm dev:all with packages/stocks)');
+  async function mirrorOnGateway(row: RecordRow) {
+    if (!rh || !options.credit?.gateway) throw new Error('Setup required: NorenGateway is not deployed on the Base fork (pnpm dev:all with packages/stocks)');
     const merchant = row.invoice.merchant;
     const gateway = options.credit.gateway, id = row.invoice.invoiceId;
     const existing = await rh.readContract({ address: gateway, abi: gatewayAbi, functionName: 'invoice', args: [merchant, id] });
     if (existing.status === 0) {
       const data = encodeFunctionData({ abi: gatewayAbi, functionName: 'createInvoice', args: [id, row.invoice.amount, row.invoice.expiry] });
       let hash: Hex;
-      // On the dev fork the merchant is an Anvil account. Anvil's built-in signer keeps the fork's original chain id after
-      // anvil_setChainId (dev:all serves Robinhood as 46630 for CRE), so send as an impersonated account instead.
-      if (options.localUnlockedMerchant || stores.some(s => s.merchant.toLowerCase() === merchant.toLowerCase())) { await assertRobinhoodFork(options.credit.robinhoodRpc!); await rh.request({ method: 'anvil_impersonateAccount', params: [merchant] }); await rh.request({ method: 'anvil_setBalance', params: [merchant, toHex(10n ** 18n)] }); hash = await rh.request({ method: 'eth_sendTransaction', params: [{ from: merchant, to: gateway, data }] }); }
-      else hash = await createWalletClient({ account: merchantAccount(merchant) as any, transport: http(options.credit.robinhoodRpc!) }).sendTransaction({ to: gateway, data, chain: null } as any);
+      // On the dev fork the merchant is an Anvil account or a store's relayer: send as an impersonated account.
+      if (options.localUnlockedMerchant || stores.some(s => s.merchant.toLowerCase() === merchant.toLowerCase())) { await assertBaseFork(options.credit.stocksRpc!); await rh.request({ method: 'anvil_impersonateAccount', params: [merchant] }); await rh.request({ method: 'anvil_setBalance', params: [merchant, toHex(10n ** 18n)] }); hash = await rh.request({ method: 'eth_sendTransaction', params: [{ from: merchant, to: gateway, data }] }); }
+      else hash = await createWalletClient({ account: merchantAccount(merchant) as any, transport: http(options.credit.stocksRpc!) }).sendTransaction({ to: gateway, data, chain: null } as any);
       const receipt = await rh.waitForTransactionReceipt({ hash });
       if (receipt.status !== 'success') throw new Error(`NorenGateway.createInvoice reverted: ${hash}`);
     }
-    return { gateway, merchant, invoiceId: id, amountUsdg: row.invoice.amount.toString(), expiry: row.invoice.expiry.toString() };
+    return { gateway, merchant, invoiceId: id, amountUsdc: row.invoice.amount.toString(), expiry: row.invoice.expiry.toString() };
   }
-  // On the dev stack (a loopback Arc fork, checked by assertLocalFork) the relayer is Anvil's published dev account #9.
+  // On the dev stack (a loopback Base fork, checked by assertLocalFork) the relayer is Anvil's published dev account #9.
   const relayConfig = options.privateRelay ?? (options.dev ? { relayerKey: ANVIL_DEV_KEY_9 } : undefined);
   const privateRelay = relayConfig ? createPrivateRelay({ deployment: options.deployment, rpcUrl: options.rpcUrl, ...relayConfig }) : undefined;
   const server = createHttpServer(async (req, res) => {
@@ -220,16 +223,16 @@ export function createMerchantServer(options: ServerOptions): Server {
         const b = await body(req), name = validName(b.name), payout = validPayout(b.payout);
         const relayerKey = `0x${randomBytes(32).toString('hex')}` as Hex, merchant = privateKeyToAccount(relayerKey).address;
         if (options.hosted?.storeFunderKey && !options.dev) {
-          // Hosted demo: a hot testnet key sends each new store's relayer a little Arc gas (native USDC), capped per owner and in total.
+          // Hosted demo: a capped key sends each new store's relayer a little Base gas (ETH), capped per owner and in total.
           const owned = stores.filter(s => s.owner.toLowerCase() === p.address.toLowerCase()).length;
           if (owned >= 2) throw new Error('StoreLimit: this demo funds at most 2 stores per wallet');
           if (stores.length >= (options.hosted.maxStores ?? 25)) throw new Error('Setup required: the hosted demo has funded its maximum number of stores; run Noren locally (pnpm dev:all)');
           const funder: any = createWalletClient({ chain, account: privateKeyToAccount(options.hosted.storeFunderKey), transport: http(options.rpcUrl) });
-          const gasTx = await funder.sendTransaction({ to: merchant, value: options.hosted.storeGasWei ?? 50_000_000_000_000_000n });
+          const gasTx = await funder.sendTransaction({ to: merchant, value: options.hosted.storeGasWei ?? 200_000_000_000_000n });
           if ((await publicClient.waitForTransactionReceipt({ hash: gasTx })).status !== 'success') throw new Error(`Store gas transfer reverted: ${gasTx}`);
         } else {
           try { await assertLocalFork(options.rpcUrl, options.deployment.chainId); await publicClient.request({ method: 'anvil_setBalance', params: [merchant, toHex(10n ** 18n)] }); }
-          catch { throw new Error(`Setup required: fund the store's merchant account ${merchant} with Arc gas`); }
+          catch { throw new Error(`Setup required: fund the store's merchant account ${merchant} with Base gas (ETH)`); }
         }
         const relayer: any = createWalletClient({ chain, account: privateKeyToAccount(relayerKey), transport: http(options.rpcUrl) });
         const registerTx = await relayer.writeContract({ address: options.deployment.checkout, abi: checkoutAbi, functionName: 'registerMerchant', args: [payout] });
@@ -249,8 +252,8 @@ export function createMerchantServer(options: ServerOptions): Server {
         if (req.method === 'DELETE' && storeRoute[2]) { const key = store.keys.find(k => k.id === storeRoute[2]); if (!key) return send(res, 404, { error: 'Key not found' }); key.revokedAt = Math.floor(Date.now() / 1000); await saveStores(); return send(res, 200, { revoked: true }); }
         return send(res, 405, { error: 'Method not allowed' });
       }
-      if (req.method === 'GET' && path === '/config' && options.hosted && !options.dev) return send(res, 200, { chainId: options.deployment.chainId, rpcUrl: options.rpcUrl, aspUrl: options.hosted.aspUrl, deployment: options.deployment, merchant: merchantAddress, hosted: true, credit: options.credit ? { creditLine: options.credit.creditLine ?? null, robinhoodRpc: options.hosted.robinhoodRpcPublic ?? null, gateway: options.credit.gateway ?? null, ...options.credit.public } : null });
-      if (req.method === 'GET' && path === '/config' && options.dev) return send(res, 200, { chainId: options.deployment.chainId, rpcUrl: options.rpcUrl, aspUrl: options.dev.aspUrl, deployment: options.deployment, merchant: merchantAddress, credit: options.credit ? { creditLine: options.credit.creditLine ?? null, robinhoodRpc: options.credit.robinhoodRpc ?? null, gateway: options.credit.gateway ?? null, ...options.credit.public } : null });
+      if (req.method === 'GET' && path === '/config' && options.hosted && !options.dev) return send(res, 200, { chainId: options.deployment.chainId, rpcUrl: options.rpcUrl, aspUrl: options.hosted.aspUrl, deployment: options.deployment, merchant: merchantAddress, hosted: true, credit: options.credit ? { creditLine: options.credit.creditLine ?? null, stocksRpc: options.hosted.stocksRpcPublic ?? null, gateway: options.credit.gateway ?? null, ...options.credit.public } : null });
+      if (req.method === 'GET' && path === '/config' && options.dev) return send(res, 200, { chainId: options.deployment.chainId, rpcUrl: options.rpcUrl, aspUrl: options.dev.aspUrl, deployment: options.deployment, merchant: merchantAddress, credit: options.credit ? { creditLine: options.credit.creditLine ?? null, stocksRpc: options.credit.stocksRpc ?? null, gateway: options.credit.gateway ?? null, ...options.credit.public } : null });
       if (req.method === 'GET' && path === '/credit/bridge') { if (!options.credit?.bridgeLog) throw new Error('Setup required: the CRE credit bridge relay is not running (pnpm dev:all with packages/cre-bridge)'); return send(res, 200, options.credit.bridgeLog()); }
       if (req.method === 'GET' && path === '/pricing/currencies') return send(res, 200, CURRENCIES);
       if (req.method === 'GET' && path === '/pricing/quote') {
@@ -269,19 +272,25 @@ export function createMerchantServer(options: ServerOptions): Server {
           await publicClient.request({ method: 'anvil_setBalance', params: [address, toHex(gas)] });
           const gasTx = await publicClient.request({ method: 'eth_sendTransaction', params: [{ from: merchantAddress, to: address, value: '0x1' }] }) as Hex;
           const gasReceipt = await publicClient.waitForTransactionReceipt({ hash: gasTx }); if (gasReceipt.status !== 'success') throw new Error('Faucet gas transfer reverted');
-          const mintData = encodeFunctionData({ abi: [{ type: 'function', name: 'mint', stateMutability: 'nonpayable', inputs: [{ name: 'to', type: 'address' }, { name: 'value', type: 'uint256' }], outputs: [] }], functionName: 'mint', args: [address as Address, options.dev.faucetUsdc ?? 50_000_000n] });
-          const hash = await publicClient.request({ method: 'eth_sendTransaction', params: [{ from: merchantAddress, to: options.deployment.usdc, data: mintData }] }) as Hex;
-          const receipt = await publicClient.waitForTransactionReceipt({ hash }); if (receipt.status !== 'success') throw new Error('Faucet mint reverted');
+          // Real Base USDC, moved from a real holder (the Uniswap v4 PoolManager) by impersonation: fork only (assertLocalFork).
+          const holder = BASE_STOCKS.holders.USDC;
+          await publicClient.request({ method: 'anvil_impersonateAccount', params: [holder] });
+          let hash: Hex;
+          try {
+            await publicClient.request({ method: 'anvil_setBalance', params: [holder, toHex(10n ** 18n)] });
+            hash = await publicClient.request({ method: 'eth_sendTransaction', params: [{ from: holder, to: options.deployment.usdc, data: encodeFunctionData({ abi: erc20Abi, functionName: 'transfer', args: [address as Address, options.dev.faucetUsdc ?? 50_000_000n] }) }] }) as Hex;
+          } finally { await publicClient.request({ method: 'anvil_stopImpersonatingAccount', params: [holder] }); }
+          const receipt = await publicClient.waitForTransactionReceipt({ hash }); if (receipt.status !== 'success') throw new Error('Faucet USDC transfer reverted');
           return send(res, 200, { gasTx, usdcTx: hash });
         } catch (e) { faucetUsed.delete(target); throw e; }
       }
-      if (req.method === 'POST' && path === '/dev/robinhood-faucet' && (options.dev || options.hosted?.robinhoodFaucet)) {
-        if (!options.credit?.robinhoodRpc) throw new Error('Setup required: start the Robinhood fork with pnpm dev:all');
+      if (req.method === 'POST' && path === '/dev/stock-faucet' && (options.dev || options.hosted?.stockFaucet)) {
+        if (!options.credit?.stocksRpc) throw new Error('Setup required: deploy the stock contracts on the Base fork with pnpm dev:all');
         const address = (await body(req)).address as string;
         if (!/^0x[0-9a-fA-F]{40}$/.test(address)) throw new Error('Invalid faucet address');
-        const target = 'rh:' + address.toLowerCase(); if (faucetUsed.has(target)) return send(res, 429, { error: 'Robinhood faucet already used for this address' });
+        const target = 'stocks:' + address.toLowerCase(); if (faucetUsed.has(target)) return send(res, 429, { error: 'Stock faucet already used for this address' });
         faucetUsed.add(target);
-        try { return send(res, 200, await robinhoodFaucet(options.credit.robinhoodRpc, address as Address)); } catch (e) { faucetUsed.delete(target); throw e; }
+        try { return send(res, 200, await stockFaucet(options.credit.stocksRpc, address as Address)); } catch (e) { faucetUsed.delete(target); throw e; }
       }
       if (req.method === 'GET' && path === '/events') { res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' }); res.write(': connected\n\n'); listeners.add(res); req.on('close', () => listeners.delete(res)); return; }
       if (req.method === 'GET' && path === '/asp/tree' && options.aspTree) return send(res, 200, options.aspTree());
@@ -312,7 +321,7 @@ export function createMerchantServer(options: ServerOptions): Server {
         if (expiry <= now || expiry > now + 30n * 24n * 3600n) throw new Error('Invalid amount or expiry');
         if (b.refundPrecommitment !== undefined || b.receiptCommitment !== undefined) throw new Error('Create a draft with amount and expiry only; customer binds commitments');
         const quote = fiat ? await quoteUsdc({ currency: b.currency, fiatAmount: BigInt(b.fiatAmount), rpcUrl: options.priceRpcUrl ?? process.env.NOREN_PRICE_RPC ?? DEFAULT_PRICE_RPC }) : undefined;
-        const rateCheck = quote && options.credit?.rateOracle ? await verifyOnArc(options.credit.rateOracle, quote) : undefined;
+        const rateCheck = quote ? await verifyOnBase(quote) : undefined;
         const amount = quote?.usdcAmount ?? BigInt(b.amount);
         if (amount <= 0n) throw new Error('Invalid amount or expiry');
         const invoice: DraftInvoice = { invoiceId: `0x${randomBytes(32).toString('hex')}` as Hex, merchant: create[1] as Address, amount, expiry };
@@ -321,11 +330,11 @@ export function createMerchantServer(options: ServerOptions): Server {
         const row: RecordRow = { invoice, status: 'draft', createdAt: Number(now), ...(quote ? { quote } : {}), ...(rateCheck ? { rateCheck } : {}), ...(b.description === undefined ? {} : { description: b.description.trim() }), ...(successUrl ? { successUrl } : {}), ...(cancelUrl ? { cancelUrl } : {}), ...(metadata ? { metadata } : {}) }; rows.set(invoice.invoiceId.toLowerCase(), row); await save(); emit('invoice_created', row); publish('invoice.created', row, Number(now));
         return send(res, 201, { invoice, ...(quote ? { quote } : {}), ...(successUrl ? { successUrl } : {}), ...(cancelUrl ? { cancelUrl } : {}), ...(metadata ? { metadata } : {}), paymentLinkPayload: { invoiceId: invoice.invoiceId, checkout: options.deployment.checkout } });
       }
-      const match = /^\/invoices\/(0x[0-9a-fA-F]{64})(?:\/(bind|pay|pay-usdc|refund|robinhood))?$/.exec(path);
+      const match = /^\/invoices\/(0x[0-9a-fA-F]{64})(?:\/(bind|pay|pay-usdc|refund|stocks))?$/.exec(path);
       if (!match) return send(res, 404, { error: 'Not found' });
       const row = rows.get(match[1].toLowerCase()); if (!row) return send(res, 404, { error: 'Invoice not found' });
       if (req.method === 'GET' && !match[2]) return send(res, 200, { ...row, merchantName: profiles.get(row.invoice.merchant.toLowerCase()) ?? null, status: ['draft', 'open'].includes(row.status) && (await publicClient.getBlock()).timestamp > row.invoice.expiry ? 'expired' : row.status });
-      if (req.method === 'POST' && match[2] === 'robinhood') {
+      if (req.method === 'POST' && match[2] === "stocks") {
         if (row.status !== 'draft' && row.status !== 'open') throw new Error(`InvoiceNotOpen: invoice is ${row.status}`);
         if ((await publicClient.getBlock()).timestamp > row.invoice.expiry) throw new Error('Expired: invoice has expired');
         return send(res, 200, await mirrorOnce(row));
@@ -347,7 +356,7 @@ export function createMerchantServer(options: ServerOptions): Server {
         if (usedTxHashes.has(txKey) || pendingTxHashes.has(txKey)) throw new Error('TxAlreadyUsed: transaction already paid an invoice');
         pendingTxHashes.add(txKey);
         try {
-          const receipt = await publicClient.getTransactionReceipt({ hash: txHash }).catch(() => { throw new Error('TransferNotFound: transaction receipt not found on Arc'); });
+          const receipt = await publicClient.getTransactionReceipt({ hash: txHash }).catch(() => { throw new Error('TransferNotFound: transaction receipt not found on Base'); });
           if (receipt.status !== 'success') throw new Error('TransferNotFound: transaction reverted');
           const block = await publicClient.getBlock({ blockNumber: receipt.blockNumber });
           if (Number(block.timestamp) < (row.createdAt ?? 0) || block.timestamp > row.invoice.expiry) throw new Error('Expired: transfer was outside the invoice window');
