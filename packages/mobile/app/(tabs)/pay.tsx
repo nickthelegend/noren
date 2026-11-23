@@ -13,9 +13,9 @@ import { claimKeyFrom, giftIdFrom, invoiceIdFrom, linkKeyFrom, linkKind, stockin
 import { bps, duration, short } from "../../src/lib/format";
 
 const TOUR = [
+  { id: "pay.ways", title: "Four ways to pay", body: "Every Noren checkout takes your stocks, USDC or credit, and can hide you from the shop." },
   { id: "pay.link", title: "Paste or scan", body: "Any Noren checkout link opens here." },
   { id: "pay.scan", title: "Scan a QR", body: "Checkout, send and gift QR codes all work." },
-  { id: "pay.ways", title: "Four ways to pay", body: "Every Noren checkout takes your stocks, USDC or credit, and can hide you from the shop." },
   { id: "pay.protected", title: "Every payment protected", body: "Merchants with Noren protection refund in days, or their bond does." },
 ];
 
