@@ -4,7 +4,10 @@
  *   POST /reputation/attest-repayment {address}  the server reads the wallet's repayments on-chain (NorenCredit.history:
  *        3 on-time installments, or NorenBorrow.record: a fully repaid loan) and, if they are there, records an
  *        ONCHAIN_REPAYMENT attestation (kind 5)
- * plus recordWorldId(), which dev:all calls after the World ID server verified a proof (kind 0, the nullifier as proofId).
+ *   GET  /reputation/coinbase?address=0x…        the wallet's Coinbase Verifications on Base (Verified Account, country)
+ *   POST /reputation/coinbase-verified {address} a valid Coinbase Verified Account makes the wallet a verified human on
+ *        NorenReputation (verifyHuman, the attestation uid as nullifier) and records a private attestation (kind 0);
+ *        a Verified Country of US is refused (Noren does not serve US users)
  * Every record uses reclaim-onchain.ts: one fixed public weight per kind, a salted commitment, the salt kept here.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -12,6 +15,8 @@ import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { createPublicClient, encodeAbiParameters, http, keccak256, parseAbi, parseAbiItem, type Address, type Hex } from 'viem';
 import { KIND, newSalt, recordKind, type KindName, type OnchainRecord, type OnchainTarget } from './reclaim-onchain.ts';
+import { coinbaseVerification } from './coinbase-verify.ts';
+import { recordVerifiedHuman as recordVerifiedHumanOnchain } from '../../stocks/sdk/src/earn.ts';
 
 export type AttestationTarget = OnchainTarget & { credit: Address; borrow?: Address; fromBlock?: bigint };
 type Row = { address: string; kind: KindName; proofId: string; salt: Hex; onchain: OnchainRecord; at: number };
@@ -41,9 +46,22 @@ export async function attest(target: OnchainTarget | undefined, storeFile: strin
   return onchain;
 }
 
-/** World ID: the nullifier (already the only thing Noren keeps) is the proof ID behind the commitment. */
-export const recordWorldId = (target: OnchainTarget | undefined, storeFile: string, address: Address, nullifierHash: string) =>
-  attest(target, storeFile, address, 'worldId', nullifierHash);
+/** Coinbase Verified Account: the EAS attestation uid is the proof ID behind the commitment (and the nullifier). */
+export const recordVerifiedHuman = (target: OnchainTarget | undefined, storeFile: string, address: Address, uid: string) =>
+  attest(target, storeFile, address, 'verifiedHuman', uid);
+
+/** A valid Coinbase Verified Account on Base -> NorenReputation.verifyHuman + a private attestation. US-verified wallets are refused. */
+export async function attestCoinbaseVerified(t: AttestationTarget, storeFile: string, address: Address) {
+  const v = await coinbaseVerification(t.rpcUrl, address);
+  if (v.country === 'US') return { status: 403, body: { error: 'Noren is not available to users in the United States (Coinbase Verified Country: US)', country: v.country } };
+  if (!v.verifiedAccount) return { status: 409, body: { verified: false, reason: v.reason ?? 'No Coinbase Verified Account attestation on Base for this wallet. Verify at coinbase.com/onchain-verify, then try again.' } };
+  const pub: any = createPublicClient({ transport: http(t.rpcUrl), cacheTime: 0 });
+  const already = await pub.readContract({ address: t.reputation, abi: parseAbi(['function nullifierOf(address) view returns (bytes32)']), functionName: 'nullifierOf', args: [address] }).catch(() => '0x0') as Hex;
+  let tx: Hex | undefined;
+  if (BigInt(already) === 0n) tx = (await recordVerifiedHumanOnchain({ publicClient: pub, addresses: { reputation: t.reputation, rpcUrl: t.rpcUrl } as any, account: address, nullifier: v.verifiedAccount.uid })).tx as Hex;
+  const onchain = await recordVerifiedHuman(t, storeFile, address, v.verifiedAccount.uid);
+  return { status: 200, body: { verified: true, uid: v.verifiedAccount.uid, country: v.country, verifyHumanTx: tx ?? null, attestation: onchain } };
+}
 
 /** Repayments the attester read on-chain: 3 on-time Pay-in-3 installments or a fully repaid NorenBorrow loan. */
 export async function attestRepayment(t: AttestationTarget, storeFile: string, address: Address): Promise<OnchainRecord & { onTime?: number; repaidLoans?: number }> {
@@ -67,7 +85,7 @@ export async function attestationsFor(t: OnchainTarget & { fromBlock?: bigint },
   return logs.map((l) => ({ kind: Number(l.args.kind), kindName: KIND_NAMES.find((k) => KIND[k] === Number(l.args.kind)) ?? `kind ${l.args.kind}`, tx: l.transactionHash as Hex, commitment: l.args.commitment as Hex }));
 }
 
-const ORIGINS = new Set(['http://localhost:5190', 'http://127.0.0.1:5190']);
+const ORIGINS = { has: (o: string) => /^http:\/\/(localhost|127\.0\.0\.1):\d{2,5}$/.test(o) }; // any loopback port (dev)
 function send(req: IncomingMessage, res: ServerResponse, status: number, value: unknown) {
   const headers: Record<string, string> = { 'content-type': 'application/json' };
   if (req.headers.origin && ORIGINS.has(req.headers.origin)) Object.assign(headers, { 'access-control-allow-origin': req.headers.origin, 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type' });
@@ -86,6 +104,18 @@ export function createAttestationHandler({ target, storeFile }: { target: Attest
         const a = url.searchParams.get('address');
         if (!isAddress(a)) return send(req, res, 400, { error: 'address must be a 0x address' }), true;
         return send(req, res, 200, { attestations: await attestationsFor(target, a) }), true;
+      }
+      if (req.method === 'GET' && url.pathname === '/reputation/coinbase') {
+        const a = url.searchParams.get('address');
+        if (!isAddress(a)) return send(req, res, 400, { error: 'address must be a 0x address' }), true;
+        return send(req, res, 200, await coinbaseVerification(target.rpcUrl, a)), true;
+      }
+      if (req.method === 'POST' && url.pathname === '/reputation/coinbase-verified') {
+        let s = ''; for await (const c of req) { s += c; if (s.length > 2000) throw new Error('Request too large'); }
+        const { address } = s ? JSON.parse(s) : {};
+        if (!isAddress(address)) return send(req, res, 400, { error: 'address must be a 0x address' }), true;
+        const r = await attestCoinbaseVerified(target, storeFile, address);
+        return send(req, res, r.status, r.body), true;
       }
       if (req.method === 'POST' && url.pathname === '/reputation/attest-repayment') {
         let s = ''; for await (const c of req) { s += c; if (s.length > 2000) throw new Error('Request too large'); }

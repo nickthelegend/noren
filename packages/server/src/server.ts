@@ -50,6 +50,8 @@ export type ServerOptions = { /** Privy app ID for "Sign in with Privy" (default
 /** A fiat quote re-checked at its own Chainlink rounds on Base (getRoundData), so anyone can verify the USDC amount. */
 export type RateCheck = { feeds: Address[]; verified: boolean; detail: string };
 export type CreditOptions = { liquidity?: Address; rateOracle?: Address; bridgeLog?: () => unknown[]; creditLine?: Address; fromBlock?: bigint; stocksRpc?: string; gateway?: Address; stocksFromBlock?: bigint; public?: Record<string, unknown> };
+/** Dev mode answers the web app on any loopback port (5190 by default; 5191 when another checkout holds 5190). */
+const devOrigin = (o?: string) => !!o && /^http:\/\/(localhost|127\.0\.0\.1):\d{2,5}$/.test(o);
 const loopback = (url: string) => { try { const u = new URL(url); return (u.protocol === 'http:' || u.protocol === 'https:') && ['localhost', '127.0.0.1'].includes(u.hostname); } catch { return false; } };
 export async function assertLocalFork(rpcUrl: string, expectedChain = BASE_CHAIN_ID) {
   if (!loopback(rpcUrl)) throw new Error('Setup required: dev endpoints require a loopback RPC');
@@ -90,7 +92,7 @@ export function createMerchantServer(options: ServerOptions): Server {
   const chain = localFork(options.rpcUrl);
   const publicClient: any = createPublicClient({ chain, transport: http(options.rpcUrl), cacheTime: 0 });
   const privy = createPrivyVerifier(options.privyAppId ?? process.env.PRIVY_APP_ID ?? undefined);
-  const auth = new AuthState(publicClient, options.deployment.chainId, ['localhost:5190', '127.0.0.1:5190', ...(process.env.NOREN_SIWE_DOMAINS ?? '').split(',').map(s => s.trim()).filter(Boolean)]);
+  const auth = new AuthState(publicClient, options.deployment.chainId, ['localhost:5190', '127.0.0.1:5190', 'localhost:5191', '127.0.0.1:5191', ...(process.env.NOREN_SIWE_DOMAINS ?? '').split(',').map(s => s.trim()).filter(Boolean)]);
   if (options.dev && (!loopback(options.rpcUrl) || options.deployment.chainId !== BASE_CHAIN_ID)) throw new Error(`Setup required: dev endpoints require loopback RPC and fork chain ${BASE_CHAIN_ID}`);
   const devReady = options.dev ? assertLocalFork(options.rpcUrl) : Promise.resolve();
   void devReady.catch(() => {});
@@ -204,8 +206,8 @@ export function createMerchantServer(options: ServerOptions): Server {
       await ready; await devReady;
       const url = new URL(req.url ?? '/', 'http://localhost');
       const path = url.pathname;
-      if (options.dev && req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-origin': req.headers.origin === 'http://localhost:5190' || req.headers.origin === 'http://127.0.0.1:5190' ? req.headers.origin : '', 'access-control-allow-methods': 'GET, POST, PATCH, DELETE, OPTIONS', 'access-control-allow-headers': 'content-type, authorization' }); res.end(); return; }
-      if (options.dev) { const origin = req.headers.origin; if (origin === 'http://localhost:5190' || origin === 'http://127.0.0.1:5190') res.setHeader('access-control-allow-origin', origin); }
+      if (options.dev && req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-origin': devOrigin(req.headers.origin) ? req.headers.origin : '', 'access-control-allow-methods': 'GET, POST, PATCH, DELETE, OPTIONS', 'access-control-allow-headers': 'content-type, authorization' }); res.end(); return; }
+      if (options.dev) { const origin = req.headers.origin; if (devOrigin(origin)) res.setHeader('access-control-allow-origin', origin); }
       (req as any).norenMerchantAllowed = (address: string) => mayAct(principal(req), address, stores);
       (req as any).norenAuthenticated = () => !!principal(req);
       for (const mount of options.mounts ?? []) if (await mount(req, res)) return;

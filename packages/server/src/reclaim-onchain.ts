@@ -20,7 +20,7 @@ import { privateKeyToAccount } from 'viem/accounts';
 import type { ReclaimGroup } from './reclaim-providers.ts';
 
 /** NorenReputation attestation kinds (KIND_* constants). */
-export const KIND = { worldId: 0, creditScore: 1, kyc: 2, balance: 3, identity: 4, onchainRepayment: 5 } as const;
+export const KIND = { verifiedHuman: 0, creditScore: 1, kyc: 2, balance: 3, identity: 4, onchainRepayment: 5 } as const;
 export type KindName = keyof typeof KIND;
 export const GROUP_KIND: Record<ReclaimGroup, KindName> = { 'credit-score': 'creditScore', kyc: 'kyc', balance: 'balance', identity: 'identity' };
 /** One fixed public weight for every kind (bps of MAX_KIND_POINTS): reveals nothing beyond the kind. */
