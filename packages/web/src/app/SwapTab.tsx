@@ -1,18 +1,15 @@
 /**
- * Swap: best price via Uniswap v4; Noren's 1inch Aqua maker fills only when its Chainlink-pegged quote beats it.
- * Three markets: USDC → EURC on the public Arc testnet (ArcSwap, real transactions), Stock Tokens, ETH and USDG on
- * the Robinhood Chain fork, and "Cross-chain", which sells a Stock Token on Robinhood for USDC on Arc from an Arc
- * Aqua maker (XChainSwap, fork demo). Swaps are public.
+ * Swap on Base: best price via Uniswap v4; Noren's 1inch Aqua maker fills only when its Chainlink-pegged quote beats it.
+ * Coinbase stocks, ETH and USDC, on a fork of Base mainnet in dev. Swaps are public.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
 import { msgOf } from "../ui";
+import { NET_LABEL } from "../network";
 import type { Wallet } from "./NorenApp";
 import { swapper, type RouteMiss, type RouteQuote, type SwapQuote } from "./swap";
-import { TOKENS, USDG_TOKEN, fmtUnits, parseAmount, tokenBy, type Token } from "./tokens";
+import { TOKENS, USDC_TOKEN, fmtUnits, parseAmount, tokenBy, type Token } from "./tokens";
 import { Band, Card, Result, Spin, TokenButton, shortHex } from "./kit";
-import { XChainSwap } from "./XChainSwap";
-import { ArcSwap } from "./ArcSwap";
 import { TxLink } from "../tx";
 import { Mark } from "../logos";
 
@@ -22,7 +19,7 @@ export const SWAPVM_ATTRIBUTION = "Powered by SwapVM — © Degensoft Ltd 2025";
 export function SwapTab({ w }: { w: Wallet }) {
   const sw = useMemo(() => swapper(w.cfg, w.oc), [w.cfg, w.oc]);
   const [tin, setTin] = useState<Token>(tokenBy("NVDA"));
-  const [tout, setTout] = useState<Token>(USDG_TOKEN);
+  const [tout, setTout] = useState<Token>(USDC_TOKEN);
   const [amount, setAmount] = useState("0.5");
   const [slip, setSlip] = useState(50);
   const [q, setQ] = useState<SwapQuote | null>(null);
@@ -30,23 +27,22 @@ export function SwapTab({ w }: { w: Wallet }) {
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
-  const [market, setMarket] = useState<"arc" | "rh" | "xc">("arc");
-  const xc = market === "xc";
+  const market = "base" as const;
   const seq = useRef(0);
   const amountIn = useMemo(() => parseAmount(amount, tin.decimals), [amount, tin.decimals]);
 
   const balances = useMemo(() => {
     const h = w.hold; if (!h) return undefined;
-    const b: Record<string, bigint> = { USDG: h.usdg, ETH: h.eth };
+    const b: Record<string, bigint> = { USDC: h.usdc, ETH: h.eth };
     for (const s of h.stocks) b[s.sym] = s.balance;
     return b;
   }, [w.hold]);
   const have = balances?.[tin.sym];
   const insufficient = !!amountIn && have !== undefined && amountIn > have;
 
-  // One side is always USDG: Aqua makers and the v4 pools both pair every asset with USDG.
-  const pickIn = (t: Token) => { setTin(t); if (t.sym === "USDG" && tout.sym === "USDG") setTout(tokenBy("NVDA")); else if (t.sym !== "USDG") setTout(USDG_TOKEN); };
-  const pickOut = (t: Token) => { setTout(t); if (t.sym === "USDG" && tin.sym === "USDG") setTin(tokenBy("NVDA")); else if (t.sym !== "USDG") setTin(USDG_TOKEN); };
+  // One side is always USDC: Aqua makers and the v4 pools both pair every asset with USDC.
+  const pickIn = (t: Token) => { setTin(t); if (t.sym === "USDC" && tout.sym === "USDC") setTout(tokenBy("NVDA")); else if (t.sym !== "USDC") setTout(USDC_TOKEN); };
+  const pickOut = (t: Token) => { setTout(t); if (t.sym === "USDC" && tin.sym === "USDC") setTin(tokenBy("NVDA")); else if (t.sym !== "USDC") setTin(USDC_TOKEN); };
   const flip = () => { setTin(tout); setTout(tin); setAmount(""); setQ(null); };
 
   useEffect(() => {
@@ -81,11 +77,8 @@ export function SwapTab({ w }: { w: Wallet }) {
   return (
     <div className="nk-col">
       <section className="nk-card" aria-label="Swap">
-        <div className="nk-card-h"><div><b>Swap</b><p>Best price via Uniswap v4; Noren's Aqua maker fills when it beats it.</p></div>{market === "arc" ? <span className="nk-pill live"><Mark id="ARC" size={16} />Arc testnet</span> : xc ? <span className="nk-pill fork"><Mark id="ROBINHOOD" size={16} />→<Mark id="ARC" size={16} />fork demo</span> : <span className={`nk-pill ${q?.marketClosed ? "warn" : "fork"}`}>{q?.marketClosed ? "US market closed" : <><Mark id="ROBINHOOD" size={16} />Robinhood fork</>}</span>}</div>
-        <div className="nk-band nk-markets" role="tablist" aria-label="Market">
-          {([["arc", "USDC → EURC on Arc"], ["rh", "Stocks on Robinhood"], ["xc", "Stock → USDC on Arc"]] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={market === k} aria-pressed={market === k} onClick={() => setMarket(k)}>{l}</button>)}
-        </div>
-        {market === "arc" ? <ArcSwap /> : xc ? <XChainSwap w={w} /> : <>
+        <div className="nk-card-h"><div><b>Swap</b><p>Best price via Uniswap v4; Noren's Aqua maker fills when it beats it.</p></div><span className="nk-pill fork"><Mark id="BASE" size={16} />{NET_LABEL}</span></div>
+        <>
         <div className="nk-box">
           <label htmlFor="nk-in"><span>You pay</span></label>
           <div className="nk-row">
@@ -93,7 +86,7 @@ export function SwapTab({ w }: { w: Wallet }) {
             <TokenButton t={tin} onPick={pickIn} exclude={undefined} balances={balances} label="You pay" />
           </div>
           <div className="nk-sub">
-            <span>{fairUnit && tout.sym === "USDG" ? `≈ $${fmtUnits(fairUnit, 6, 2)} at Chainlink` : fairUnit && tin.sym === "USDG" ? `≈ ${fmtUnits(fairUnit, tout.decimals, 5)} ${tout.sym} at Chainlink` : " "}</span>
+            <span>{fairUnit && tout.sym === "USDC" ? `≈ $${fmtUnits(fairUnit, 6, 2)} at Chainlink` : fairUnit && tin.sym === "USDC" ? `≈ ${fmtUnits(fairUnit, tout.decimals, 5)} ${tout.sym} at Chainlink` : " "}</span>
             <span>Balance {have !== undefined ? <button type="button" onClick={() => setAmount(String(Number(have) / 10 ** tin.decimals))}>{fmtUnits(have, tin.decimals, 4)}</button> : "–"}</span>
           </div>
         </div>
@@ -120,11 +113,11 @@ export function SwapTab({ w }: { w: Wallet }) {
         <button className="nk-cta" disabled={busy || !amountIn || !best || insufficient || stale} onClick={swap}>
           {busy ? <><Spin /> {done?.step ?? "Swapping…"}</> : !amountIn ? "Enter an amount" : insufficient ? `Not enough ${tin.sym}` : loading && !q ? "Finding the best price…" : !best ? "No route can fill this" : stale ? "Refreshing the quote…" : `Swap on ${best.id === "aqua" ? "1inch Aqua" : "Uniswap v4"}`}
         </button>
-        {insufficient && <p className="nk-fine">Short on {tin.sym}? Your wallet menu (top right) has a test faucet for NVDA and USDG; ETH comes with it for gas.</p>}
-        </>}
+        {insufficient && <p className="nk-fine">Short on {tin.sym}? Your wallet menu (top right) has a test faucet for NVDA and USDC; ETH comes with it for gas.</p>}
+        </>
       </section>
 
-      <AnimatePresence mode="popLayout">{market === "rh" && done && <SwapDone key={done.id} d={done} />}</AnimatePresence>
+      <AnimatePresence mode="popLayout">{market === "base" && done && <SwapDone key={done.id} d={done} />}</AnimatePresence>
     </div>
   );
 }
@@ -153,8 +146,8 @@ function SwapDone({ d }: { d: Done }) {
   return (
     <Result
       tone={pending ? "" : d.error ? "bad" : "good"}
-      tag={`${venue} · Robinhood fork`}
-      link={d.hash ? <TxLink chain="robinhood" hash={d.hash} n={8} /> : undefined}
+      tag={`${venue} · ${NET_LABEL}`}
+      link={d.hash ? <TxLink chain="base" hash={d.hash} n={8} /> : undefined}
       title={pending ? d.step ?? "Swapping…" : d.error ? "Swap did not complete" : `Received ${fmtUnits(d.received ?? 0n, d.tout.decimals, d.tout.decimals === 6 ? 2 : 6)} ${d.tout.sym}`}
       body={d.error ? d.error : pending ? `Selling ${fmtUnits(d.amountIn, d.tin.decimals, 5)} ${d.tin.sym}` : undefined}
       kv={[["Quoted", `${fmtUnits(d.route.out, d.tout.decimals, 5)} ${d.tout.sym}`], ["Received", d.received !== undefined ? `${fmtUnits(d.received, d.tout.decimals, 5)} ${d.tout.sym}` : pending ? "…" : "—"], ["Gas", d.gasWei !== undefined ? `${(Number(d.gasWei) / 1e18).toLocaleString("en-US", { maximumFractionDigits: 7 })} ETH` : "…"]]}

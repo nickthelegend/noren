@@ -1,7 +1,7 @@
 /**
  * "This money is 1inch Aqua liquidity": the maker address, its strategies, the Aqua balances they allocate (the tokens
  * stay in the maker's own contract) and the trading fees it has realised, all read from NorenLiquidity and its
- * MakerFill / MakerSale logs on the Robinhood fork. Used by Earn (deposit vaults) and Borrow (the lender pool).
+ * MakerFill / MakerSale logs on the Base fork. Used by Earn (deposit vaults) and Borrow (the lender pool).
  */
 import { useEffect, useState, type ReactNode } from "react";
 import type { Address } from "viem";
@@ -49,7 +49,7 @@ export function AquaMakerPanel({ w, maker, title, sub, jobs }: { w: Wallet; make
         {err ? <SetupCard title="Can't read the Aqua maker" text={err} /> : !m ? <Skel rows={2} /> : (
           <>
             <div className="nk-stats">
-              <div className="nk-stat"><small>Trading fees realised</small><b className={m.feesUsdg > 0n ? "ok" : ""}>{fmtUnits(m.feesUsdg, 6, 4)} USDG</b></div>
+              <div className="nk-stat"><small>Trading fees realised</small><b className={m.feesUsdc > 0n ? "ok" : ""}>{fmtUnits(m.feesUsdc, 6, 4)} USDC</b></div>
               <div className="nk-stat"><small>Fills</small><b>{m.strategies.reduce((n, s) => n + s.fills, 0)}</b></div>
             </div>
             {m.strategies.length === 0 ? <p className="nk-fine">This maker hasn't shipped an Aqua strategy yet, so it earns nothing from fills.</p> : (
@@ -58,11 +58,11 @@ export function AquaMakerPanel({ w, maker, title, sub, jobs }: { w: Wallet; make
                   <li key={s.hash}>
                     <Mark id={symOf(s.asset)} size={28} />
                     <div>
-                      <b>{symOf(s.asset)} ⇄ USDG · {s.active ? "live" : "docked"}</b>
+                      <b>{symOf(s.asset)} ⇄ USDC · {s.active ? "live" : "docked"}</b>
                       <small>Buys at Chainlink −{(s.bidBps / 100).toFixed(2)}%{s.askBps && s.askBps < 65535 ? ` · sells at +${(s.askBps / 100).toFixed(2)}%` : " · buy-only"} · strategy <span className="nk-mono">{shortHex(s.hash, 6)}</span></small>
-                      <small>Aqua allocation: {fmtUnits(s.aquaAsset, decOf(s.asset), 4)} {symOf(s.asset)} + {fmtUnits(s.aquaUsdg, 6, 2)} USDG, still in the maker's contract</small>
+                      <small>Aqua allocation: {fmtUnits(s.aquaAsset, decOf(s.asset), 4)} {symOf(s.asset)} + {fmtUnits(s.aquaUsdc, 6, 2)} USDC, still in the maker's contract</small>
                     </div>
-                    <div className="r"><b className={s.feesUsdg > 0n ? "ok-t" : ""}>{fmtUnits(s.feesUsdg, 6, 4)}</b><small>fees · {s.fills} fill{s.fills === 1 ? "" : "s"}</small></div>
+                    <div className="r"><b className={s.feesUsdc > 0n ? "ok-t" : ""}>{fmtUnits(s.feesUsdc, 6, 4)}</b><small>fees · {s.fills} fill{s.fills === 1 ? "" : "s"}</small></div>
                   </li>
                 ))}
               </ul>
@@ -73,8 +73,8 @@ export function AquaMakerPanel({ w, maker, title, sub, jobs }: { w: Wallet; make
                 <ul className="nk-items">
                   {m.fills.slice(0, 6).map((f) => (
                     <li key={`${f.tx}-${f.kind}`}>
-                      <div><b>{f.kind === "buy" ? "Bought" : "Sold"} {fmtUnits(f.amount, decOf(f.asset), 5)} {symOf(f.asset)} for {fmtUnits(f.usdg, 6, 2)} USDG</b><small>fee {fmtUnits(f.feeUsdg, 6, 4)} USDG vs Chainlink · taker {shortHex(f.taker, 4)}</small></div>
-                      <div className="r"><TxLink chain="robinhood" hash={f.tx} n={4} /></div>
+                      <div><b>{f.kind === "buy" ? "Bought" : "Sold"} {fmtUnits(f.amount, decOf(f.asset), 5)} {symOf(f.asset)} for {fmtUnits(f.usdc, 6, 2)} USDC</b><small>fee {fmtUnits(f.feeUsdc, 6, 4)} USDC vs Chainlink · taker {shortHex(f.taker, 4)}</small></div>
+                      <div className="r"><TxLink chain="base" hash={f.tx} n={4} /></div>
                     </li>
                   ))}
                 </ul>

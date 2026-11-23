@@ -1,5 +1,5 @@
 /**
- * Hosted checkout, "Pay with USDC": a plain wallet payment on Arc. The customer's wallet sends USDC straight to the
+ * Hosted checkout, "Pay with USDC": a plain wallet payment on Base. The customer's wallet sends USDC straight to the
  * merchant's registered payout address; the Noren server checks that transfer on-chain (payee, exact amount, timing,
  * one tx per invoice) and marks the invoice paid. Simple, but public: the merchant sees the payer's address.
  */
@@ -45,7 +45,7 @@ export function UsdcPay({ cfg, view, shop, onPaid }: { cfg: Config; view: Invoic
       const res = await fetch(`${SERVER}/invoices/${view.invoice.invoiceId}/pay-usdc`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ txHash: h }) });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(res.status === 404 ? "Setup required: this Noren server can't verify direct USDC payments yet (restart pnpm dev:all on the app-dex branch)" : j.error ?? `HTTP ${res.status}`);
-      setNote({ t: <>Paid {usdc(amount)} USDC to {shop} (tx <TxLink chain="arc" cfg={cfg} hash={h} />), verified on Arc.</> });
+      setNote({ t: <>Paid {usdc(amount)} USDC to {shop} (tx <TxLink chain="base" cfg={cfg} hash={h} />), verified on Base.</> });
       onPaid();
     } catch (e) { setNote({ t: msgOf(e), bad: true }); } finally { setBusy(null); load(); }
   };
@@ -54,12 +54,12 @@ export function UsdcPay({ cfg, view, shop, onPaid }: { cfg: Config; view: Invoic
   return (
     <div className="co-credit">
       <div className="co-bal">
-        <div><span>Wallet on Arc</span><b>{bal === null ? <span className="skel-t sm" /> : usdc(bal)}<em className="lg-row"><Mark id="USDC" size={16} />USDC</em></b><small className="faint mono">{addr ? short(addr, 6) : "…"}</small></div>
+        <div><span>Wallet on Base</span><b>{bal === null ? <span className="skel-t sm" /> : usdc(bal)}<em className="lg-row"><Mark id="USDC" size={16} />USDC</em></b><small className="faint mono">{addr ? short(addr, 6) : "…"}</small></div>
         <div><span>Pays to</span><b className="mono sm">{payout ? short(payout, 4) : "…"}</b><small className="faint">{shop}'s payout address</small></div>
       </div>
       {bal !== null && !enough && !tx && (
         <button className="btn line full" disabled={!!busy} onClick={async () => { setBusy("faucet"); setNote(null); try { await api.faucet(addr!); await load(); } catch (e) { setNote({ t: msgOf(e), bad: true }); } finally { setBusy(null); } }}>
-          {busy === "faucet" ? <><span className="spin" /> Sending…</> : "Get test USDC on Arc"}
+          {busy === "faucet" ? <><span className="spin" /> Sending…</> : "Get test USDC on Base"}
         </button>
       )}
       <div className="co-privacy light">
@@ -68,9 +68,9 @@ export function UsdcPay({ cfg, view, shop, onPaid }: { cfg: Config; view: Invoic
       </div>
       {note && <p className={note.bad ? "err" : "note"} role="status">{note.t}</p>}
       <button className="btn ink full xl" disabled={!!busy || !!tx || !enough || !payout} onClick={pay}>
-        {busy === "pay" ? <><span className="spin" /> Sending USDC…</> : busy === "verify" ? <><span className="spin" /> Verifying on Arc…</> : !payout ? `${shop} has no payout address` : !enough ? "Not enough USDC" : <><Mark id="USDC" size={20} /> Pay {usdc(amount)} USDC</>}
+        {busy === "pay" ? <><span className="spin" /> Sending USDC…</> : busy === "verify" ? <><span className="spin" /> Verifying on Base…</> : !payout ? `${shop} has no payout address` : !enough ? "Not enough USDC" : <><Mark id="USDC" size={20} /> Pay {usdc(amount)} USDC</>}
       </button>
-      <p className="faint sm center">USDC.transfer on Arc, signed by your test key in this browser.</p>
+      <p className="faint sm center">USDC.transfer on Base, signed by your test key in this browser.</p>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 /**
- * Credit: your reputation (the history underwriter's score from real Robinhood Chain history, signed with EIP-712),
- * your credit limit (NorenCredit's terms on-chain), "Raise your limit" tasks (World ID, on-time repayment, a Reclaim
+ * Credit: your reputation (the history underwriter's score from real Base history, signed with EIP-712),
+ * your credit limit (NorenCredit's terms on-chain), "Raise your limit" tasks (Coinbase Verification, on-time repayment, a Reclaim
  * zkTLS proof, collateral) with the limit before and after each, and milestones.
  */
 import { useEffect, useMemo, useState } from "react";
@@ -37,9 +37,9 @@ export function CreditTab({ w }: { w: Wallet }) {
   return (
     <div className="nk-col">
       <div className="nk-hero" aria-label="Your credit limit">
-        <small>Credit limit · NorenCredit on Robinhood Chain</small>
-        <b>{terms ? <><i>$</i>{usdc(terms.limitUsdg)}</> : posErr ? "–" : "…"}</b>
-        <p>{posErr ? posErr : !terms ? "Reading your terms…" : terms.tier === 0 ? "No tier yet. Your first credit line applies the underwriter's signed attestation." : `Tier ${terms.tier} · ${(terms.ratioBps / 100).toFixed(0)}% collateral · ${usdc(terms.availableUsdg)} USDG available`}</p>
+        <small>Credit limit · NorenCredit on Base</small>
+        <b>{terms ? <><i>$</i>{usdc(terms.limitUsdc)}</> : posErr ? "–" : "…"}</b>
+        <p>{posErr ? posErr : !terms ? "Reading your terms…" : terms.tier === 0 ? "No tier yet. Your first credit line applies the underwriter's signed attestation." : `Tier ${terms.tier} · ${(terms.ratioBps / 100).toFixed(0)}% collateral · ${usdc(terms.availableUsdc)} USDC available`}</p>
       </div>
 
       <StockCreditFlow w={w} nonce={verified} go={jump} />
@@ -48,7 +48,7 @@ export function CreditTab({ w }: { w: Wallet }) {
 
       <div id="nk-line"><CreditLineCard w={w} /></div>
 
-      <Card title="Reputation" sub="Scored from this wallet's real Robinhood Chain history, signed with EIP-712 and checked on-chain by NorenCredit" pill={u ? <span className="nk-pill">{u.tier}</span> : undefined}>
+      <Card title="Reputation" sub="Scored from this wallet's real Base history, signed with EIP-712 and checked on-chain by NorenCredit" pill={u ? <span className="nk-pill">{u.tier}</span> : undefined}>
         <div className="nk-pad">
           {uErr ? <SetupCard title="The history underwriter isn't reachable" text={uErr} code="pnpm dev:all" /> : !u ? <Skel rows={3} /> : <Score u={u} />}
           {h && (
@@ -86,7 +86,7 @@ function Ladder({ w, nonce }: { w: Wallet; nonce: number }) {
   const [e, setE] = useState<string | null>(null);
   useEffect(() => { if (!rep || !borrow) return; let on = true; readLadder(w, rep, borrow).then((x) => on && (setL(x), setE(null))).catch((x) => on && setE(msgOf(x))); return () => { on = false; }; }, [w.tick, nonce, rep, borrow]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!rep || !borrow) return null;
-  const base = l?.steps[0].capUsdg ?? 0n;
+  const base = l?.steps[0].capUsdc ?? 0n;
   return (
     <Card title="Your credit limit grows with reputation" sub="Your deposits at each tier's loan-to-value, read live from NorenBorrow" pill={l ? <span className="nk-pill">{l.points.toString()} pts</span> : undefined}>
       <div className="nk-pad">
@@ -96,12 +96,12 @@ function Ladder({ w, nonce }: { w: Wallet; nonce: number }) {
               <li key={s.tier} data-done={s.reached}>
                 <span className="nk-check">{s.reached ? "✓" : s.tier + 1}</span>
                 <div><b>{s.label}</b><small>{(s.ltvBps / 100).toFixed(0)}% LTV{s.tier > 0 ? ` · ${s.minPoints} points` : ""}{s.tier === l.tier ? " · you are here" : ""}</small></div>
-                <span className="r"><b>${fmtUnits(s.capUsdg, 6, 2)}</b><small>{s.tier > 0 && base > 0n ? `+${((Number(s.capUsdg - base) / Number(base)) * 100).toFixed(1)}%` : "USDG"}</small></span>
+                <span className="r"><b>${fmtUnits(s.capUsdc, 6, 2)}</b><small>{s.tier > 0 && base > 0n ? `+${((Number(s.capUsdc - base) / Number(base)) * 100).toFixed(1)}%` : "USDC"}</small></span>
               </li>
             ))}
           </ul>
         )}
-        <p className="nk-fine">Without World ID the limit stops at 70%. On this snapshot a loan counts as a repaid-loan milestone after 15 minutes (production: a day).</p>
+        <p className="nk-fine">Without a Coinbase Verification the limit stops at 70%. On this fork a loan counts as a repaid-loan milestone after 15 minutes (production: a day).</p>
       </div>
     </Card>
   );
@@ -147,7 +147,7 @@ function AiDecision({ actions }: { actions: ReturnType<typeof creditActions> }) 
     <>
       <dl className="nk-rows">
         <dt>Decision</dt><dd className={r.status === "approved" ? "ok" : "bad"}>{r.status === "approved" ? `Approved · tier ${r.tier}` : "Declined"}</dd>
-        {r.status === "approved" && <><dt>Limit · collateral</dt><dd>{r.limitUsdg} USDG · {(r.collateralRatioBps ?? 0) / 100}%</dd></>}
+        {r.status === "approved" && <><dt>Limit · collateral</dt><dd>{r.limitUsdc} USDC · {(r.collateralRatioBps ?? 0) / 100}%</dd></>}
         <dt>Why</dt><dd>{r.rationale}</dd>
         <dt>0G request</dt><dd className="nk-mono" title={r.requestId}>{r.requestId}</dd>
         <dt>Sealed (TEE)</dt><dd className={r.independent === "verified" || r.teeVerified === true ? "ok" : ""}>{r.independent === "verified" ? `verified independently (${r.verifiability ?? "TeeML"})` : r.teeVerified === true ? "verified by the 0G Router" : r.teeVerified === false ? "not verified" : "not checked"}</dd>

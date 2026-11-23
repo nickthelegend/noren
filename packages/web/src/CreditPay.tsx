@@ -1,5 +1,5 @@
 /**
- * The hosted checkout's third method: pay a Noren invoice later, from a credit line on Arc.
+ * The hosted checkout's third method: pay a Noren invoice later, from a credit line on Base.
  * The browser calls NorenCreditLine.payInvoice; the merchant server sees the Drawn log and marks the invoice paid.
  */
 import { useCallback, useEffect, useState } from "react";
@@ -39,10 +39,10 @@ export function CreditPay({ cfg, view, shop, onPaid }: { cfg: Config; view: Invo
   const parts = n ? Array.from({ length: n }, (_, i) => (i === n - 1 ? amount - (amount / BigInt(n)) * BigInt(n - 1) : amount / BigInt(n))) : [];
 
   if (err) return <div className="co-setup"><span className="eyebrow">Setup required</span><p>{err.replace(/^Setup required:\s*/, "")}</p></div>;
-  if (!lines) return <div className="co-setup quiet"><span className="spin xs" /> Reading your credit line on Robinhood and Arc…</div>;
+  if (!lines) return <div className="co-setup quiet"><span className="spin xs" /> Reading your credit line on Base…</div>;
   if (!line) return (
     <div className="co-credit-empty">
-      <p><b>You don't have a credit line yet.</b> Lock Stock Tokens on Robinhood Chain to open a credit line. It reaches Arc through a Chainlink CRE workflow in a few seconds.</p>
+      <p><b>You don't have a credit line yet.</b> Lock Coinbase stocks to open a credit line. It is ready to spend in a few seconds.</p>
       <a className="btn line full" href="#/app">Open a credit line in the Noren app <Icon.arrow /></a>
     </div>
   );
@@ -53,7 +53,7 @@ export function CreditPay({ cfg, view, shop, onPaid }: { cfg: Config; view: Invo
       const payout = await payoutOf(cfg.rpcUrl, cfg.deployment.checkout, view.invoice.merchant);
       const to = (/^0x0{40}$/.test(payout) ? view.invoice.merchant : payout) as `0x${string}`;
       const r = await tk!.payInvoice(line.lineId, to, amount, view.invoice.invoiceId);
-      setTx(r.hash); setNote({ t: <>Paid from your credit line (tx <TxLink chain="arc" cfg={cfg} hash={r.hash} />). Waiting for {shop} to see it…</> });
+      setTx(r.hash); setNote({ t: <>Paid from your credit line (tx <TxLink chain="base" cfg={cfg} hash={r.hash} />). Waiting for {shop} to see it…</> });
       onPaid();
     } catch (e) { setNote({ t: msgOf(e), bad: true }); } finally { setBusy(null); load(); }
   };
@@ -75,18 +75,18 @@ export function CreditPay({ cfg, view, shop, onPaid }: { cfg: Config; view: Invo
       </ol>}
       <div className="co-privacy light">
         <Icon.layers />
-        <p><b>Not private.</b> A credit payment is tied to your credit line, and the line to your Robinhood wallet. {shop} is paid in full now; you repay the pool in USDC.</p>
+        <p><b>Not private.</b> A credit payment is tied to your credit line, and the line to your wallet on Base. {shop} is paid in full now; you repay the pool in USDC.</p>
       </div>
       {needGas && (
         <button className="btn line full" disabled={!!busy} onClick={async () => { setBusy("gas"); try { await api.faucet(tk!.address); await load(); } catch (e) { setNote({ t: msgOf(e), bad: true }); } finally { setBusy(null); } }}>
-          {busy === "gas" ? <><span className="spin" /> Sending…</> : "Get test gas on Arc"}
+          {busy === "gas" ? <><span className="spin" /> Sending…</> : "Get test gas on Base"}
         </button>
       )}
       {note && <p className={note.bad ? "err" : "note"} role="status">{note.t}</p>}
       <button className="btn kaki full xl" disabled={!!busy || !!tx || available < amount || needGas} onClick={pay}>
         {busy === "pay" ? <><span className="spin" /> Paying from your line…</> : available < amount ? `Not enough credit (${usdc(available)} USDC)` : <><Icon.layers /> Use {usdc(amount)} USDC of my credit</>}
       </button>
-      <p className="faint sm center">NorenCreditLine.payInvoice on Arc, signed by your test key in this browser.</p>
+      <p className="faint sm center">NorenCreditLine.payInvoice on Base, signed by your test key in this browser.</p>
     </div>
   );
 }

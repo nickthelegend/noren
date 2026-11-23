@@ -15,5 +15,5 @@ export function useReputation(w: Wallet, nonce: number): { items: Milestone[] | 
     readReputation(w, addr).then((r) => on && (setItems(r), setError(null))).catch((e) => on && setError(msgOf(e)));
     return () => { on = false; };
   }, [addr, w.tick, nonce]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { items, error, source: addr ? "NorenReputation on Robinhood Chain: each milestone raises your LTV tier" : "NorenReputation on Robinhood Chain" };
+  return { items, error, source: addr ? "NorenReputation on Base: each milestone raises your LTV tier" : "NorenReputation on Base" };
 }

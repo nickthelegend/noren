@@ -10,31 +10,28 @@ const S = (file: string, name: string, bg?: string, pad?: number): Spec => ({ fi
 
 export const LOGOS: Record<string, Spec> = {
   // tokens
-  USDC: S("usdc.svg", "USDC"), EURC: S("eurc.svg", "EURC"), USDT: S("usdt.svg", "Tether USDt"), USDG: S("usdg.svg", "Global Dollar"),
+  USDC: S("usdc.svg", "USDC"), EURC: S("eurc.svg", "EURC"), USDT: S("usdt.svg", "Tether USDt"),
   ETH: S("eth.svg", "Ether", "#eceefb", 0.17), WETH: S("eth.svg", "Wrapped Ether", "#eceefb", 0.17),
-  // Stock Tokens: each company's own logo
+  // Coinbase tokenized stocks: each company's own logo (MSTR has no file yet, so it shows its initials)
   NVDA: S("nvda.svg", "NVIDIA", "#fff", 0.09), TSLA: S("tsla.png", "Tesla", "#171a20", 0.24), AAPL: S("aapl.svg", "Apple", "#fff", 0.2),
-  SPY: S("spy.svg", "State Street SPDR S&P 500", "#fff", 0.17), MSFT: S("msft.svg", "Microsoft", "#fff", 0.25), GOOGL: S("googl.png", "Alphabet (Google)", "#fff", 0.16),
+  MSFT: S("msft.svg", "Microsoft", "#fff", 0.25), GOOGL: S("googl.png", "Alphabet (Google)", "#fff", 0.16),
   AMZN: S("amzn.png", "Amazon"), META: S("meta.png", "Meta", "#fff", 0.13),
   // chains
-  ARC: S("arc.svg", "Arc"), ROBINHOOD: S("robinhood-chain.png", "Robinhood Chain"), BASE: S("base.svg", "Base"), ARBITRUM: S("arbitrum.svg", "Arbitrum", "#fff", 0.06),
+  BASE: S("base.svg", "Base"), ARBITRUM: S("arbitrum.svg", "Arbitrum", "#fff", 0.06),
   // protocols
   CHAINLINK: S("chainlink.svg", "Chainlink", "#fff", 0.18), "1INCH": S("1inch.svg", "1inch", "#fff", 0.12), UNISWAP: S("uniswap.svg", "Uniswap", "#fff", 0.07),
-  WORLD: S("world.svg", "World", "#fff", 0.13), "0G": S("0g.svg", "0G", "#0b0b0f", 0.2), CIRCLE: S("circle.svg", "Circle", "#fff", 0.04),
+  CIRCLE: S("circle.svg", "Circle", "#fff", 0.04),
   RELAY: S("relay.svg", "Relay", "#fff", 0.12), ACROSS: S("across.svg", "Across"), KOHAKU: S("kohaku.png", "Kohaku (Ethereum Foundation)", "#fff", 0.04),
 };
 
-/** Logo key for a symbol or name as the UI writes it ("Uniswap v4", "1inch Aqua", "Robinhood Chain", "Arc testnet"…). */
+/** Logo key for a symbol or name as the UI writes it ("Uniswap v4", "1inch Aqua", "Base", "Aerodrome"…). */
 export function logoKey(s: string): string | undefined {
   const u = s.toUpperCase();
   if (LOGOS[u]) return u;
-  if (/^ROBINHOOD/.test(u)) return "ROBINHOOD";
-  if (/^ARC\b/.test(u)) return "ARC";
+  if (/^BASE\b/.test(u)) return "BASE";
   if (/1INCH|AQUA/.test(u)) return "1INCH";
   if (/UNISWAP/.test(u)) return "UNISWAP";
   if (/CHAINLINK|\bCRE\b/.test(u)) return "CHAINLINK";
-  if (/WORLD/.test(u)) return "WORLD";
-  if (/^0G\b/.test(u)) return "0G";
   if (/KOHAKU|PRIVACY POOL/.test(u)) return "KOHAKU";
   if (/^RELAY/.test(u)) return "RELAY";
   if (/^ACROSS/.test(u)) return "ACROSS";

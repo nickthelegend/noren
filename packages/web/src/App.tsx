@@ -42,7 +42,7 @@ function Site() {
       <footer className="site-foot">
         <div className="site-brand"><Logo /><span>Noren</span></div>
         <p>Private payments for EVM. Built on the Ethereum Foundation's Kohaku and 0xbow's Privacy Pools. MIT licensed.</p>
-        <p className="faint">{HOSTED ? "Test mode: Arc testnet and a Robinhood Chain mainnet snapshot. No real funds." : "Test networks only. Running on an Arc testnet fork until the public deployment is funded."}</p>
+        <p className="faint">{HOSTED ? "Test mode: a fork of Base mainnet. No real funds." : "Test mode: a local fork of Base mainnet. No real money moves."}</p>
       </footer>
     </div>
   );

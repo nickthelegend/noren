@@ -104,7 +104,7 @@ async function startShop() {
   // Async: the Noren server runs in this process, so a synchronous child calling it would deadlock.
   if (!/^NOREN_SECRET_KEY=/m.test(env) || !env.includes(`NOREN_SERVER=${server}`)) await new Promise<void>((ok, fail) => { const c = spawn('pnpm', ['connect:local'], { cwd: dir, stdio: ['ignore', 'inherit', 'inherit'], env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', NOREN_SERVER: server } }); c.on('exit', (code) => (code === 0 ? ok() : fail(new Error(`pnpm connect:local exited ${code}`)))); });
   if (!existsSync(resolve(dir, 'dist/index.html'))) execFileSync('pnpm', ['build'], { cwd: dir, stdio: 'ignore' });
-  const shop = spawn('pnpm', ['start'], { cwd: dir, stdio: ['ignore', 'inherit', 'inherit'], env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', SHOP_PORT: '8780', NOREN_SERVER: server } }); // the server URL only; no Noren keys passed on
+  const shop = spawn('pnpm', ['start'], { cwd: dir, stdio: ['ignore', 'inherit', 'inherit'], env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', SHOP_PORT: '8780', NOREN_SERVER: server, NOREN_CHECKOUT_URL: `http://localhost:${process.env.NOREN_WEB_PORT ?? 5190}` } }); // the server URL only; no Noren keys passed on
   onStop(() => { shop.kill('SIGINT'); });
   console.log('Demo shop Aubelle: http://127.0.0.1:8780 (pays through this Noren server)');
 }

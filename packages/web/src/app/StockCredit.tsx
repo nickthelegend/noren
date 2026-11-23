@@ -4,7 +4,7 @@
  *   ladder. Every percentage is read live from NorenReputation.tierTable(0..3) and this wallet's breakdownOf; the
  *   unlock rules shown are the contract's own (minPoints, needsHuman, needsRepayment). Nothing is hard-coded.
  * - StockCreditFlow (Credit tab): the five steps from a deposit to a line that pays itself down, each with live state.
- *   Today the deposit backs NorenBorrow (USDG) and the World ID starter line; locked shares' Aqua fees pay a loan down
+ *   Today the deposit backs NorenBorrow (USDC); locked shares' Aqua fees pay a loan down
  *   with harvestToRepay. Step 5 says so until NorenCredit takes share collateral (contracts-audit branch).
  */
 import { useEffect, useState } from "react";
@@ -17,7 +17,7 @@ import { fmtUnits } from "./tokens";
 import { Skel } from "./kit";
 
 type Tier = { ltvBps: number; minPoints: number; needsHuman: boolean; needsRepayment: boolean };
-export type LtvState = { tiers: Tier[]; tier: number; ltvBps: number; points: bigint; human: boolean; totalUsd6: bigint; securedUsdg: bigint; starterUsdc: bigint };
+export type LtvState = { tiers: Tier[]; tier: number; ltvBps: number; points: bigint; human: boolean; totalUsd6: bigint; securedUsdc: bigint; starterUsdc: bigint };
 
 export function useLtv(w: Wallet, nonce = 0) {
   const rep = w.oc.credit?.reputation as Address | undefined;
@@ -26,14 +26,14 @@ export function useLtv(w: Wallet, nonce = 0) {
   useEffect(() => {
     if (!rep) { setErr("Setup required: NorenReputation isn't deployed on this stack (pnpm dev:all)"); return; }
     let on = true;
-    const { pub } = w.oc.robinhood();
+    const { pub } = w.oc.base();
     Promise.all([
       Promise.all([0, 1, 2, 3].map((t) => pub.readContract({ address: rep, abi: reputationAbi, functionName: "tierTable", args: [t] }))),
       pub.readContract({ address: rep, abi: reputationAbi, functionName: "breakdownOf", args: [w.oc.address] }),
       pub.readContract({ address: rep, abi: reputationAbi, functionName: "creditLimitOf", args: [w.oc.address] }),
     ]).then(([tt, b, l]: any) => on && (setErr(null), setS({
       tiers: tt.map((t: any) => ({ ltvBps: Number(t.ltvBps), minPoints: Number(t.minPoints), needsHuman: t.needsHuman, needsRepayment: t.needsRepayment })),
-      tier: Number(b.tier), ltvBps: Number(b.ltvBps), points: b.points, human: b.verifiedHuman, totalUsd6: l[0], securedUsdg: l[1], starterUsdc: l[2],
+      tier: Number(b.tier), ltvBps: Number(b.ltvBps), points: b.points, human: b.verifiedHuman, totalUsd6: l[0], securedUsdc: l[1], starterUsdc: l[2],
     }))).catch((e) => on && setErr(msgOf(e)));
     return () => { on = false; };
   }, [rep, w.tick, nonce]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -41,7 +41,7 @@ export function useLtv(w: Wallet, nonce = 0) {
 }
 
 const pct = (bps: number) => `${(bps / 100).toFixed(0)}%`;
-const unlock = (t: Tier, i: number) => i === 0 ? "Any deposit" : [t.minPoints ? `${t.minPoints} points` : "", t.needsHuman ? "World ID" : "", t.needsRepayment ? "a repayment milestone" : ""].filter(Boolean).join(" + ");
+const unlock = (t: Tier, i: number) => i === 0 ? "Any deposit" : [t.minPoints ? `${t.minPoints} points` : "", t.needsHuman ? "Coinbase Verification" : "", t.needsRepayment ? "a repayment milestone" : ""].filter(Boolean).join(" + ");
 
 /** The pitch, the $100-of-NVDA example and the ladder, all from the contract. */
 export function StockLtv({ w, compact }: { w: Wallet; compact?: boolean }) {
@@ -76,7 +76,7 @@ export function StockLtv({ w, compact }: { w: Wallet; compact?: boolean }) {
               ))}
             </ol>
           )}
-          <p className="nk-fine" style={{ margin: "10px 2px 0" }}>Read live from NorenReputation on Robinhood Chain: tier {s.tier}, {s.points.toString()} points, your LTV {pct(s.ltvBps)}. Prices are Chainlink's; below the liquidation point the collateral is sold to 1inch Aqua makers.</p>
+          <p className="nk-fine" style={{ margin: "10px 2px 0" }}>Read live from NorenReputation on Base: tier {s.tier}, {s.points.toString()} points, your LTV {pct(s.ltvBps)}. Prices are Chainlink's; below the liquidation point the collateral is sold to 1inch Aqua makers.</p>
         </>
       )}
     </section>
@@ -88,11 +88,11 @@ export function StockCreditFlow({ w, nonce, go }: { w: Wallet; nonce: number; go
   const { s, err } = useLtv(w, nonce);
   const hi = s?.tiers[s.tiers.length - 1].ltvBps;
   // The same deposits at the top tier's LTV (scaled from the contract's own secured capacity at today's LTV).
-  const topSecured = s && hi && s.ltvBps ? (s.securedUsdg * BigInt(hi)) / BigInt(s.ltvBps) : 0n;
+  const topSecured = s && hi && s.ltvBps ? (s.securedUsdc * BigInt(hi)) / BigInt(s.ltvBps) : 0n;
   const steps = s ? [
-    { k: "Deposit NVDA into the Aqua pool", d: s.securedUsdg > 0n ? `Your deposits back $${fmtUnits(s.securedUsdg, 6, 2)} at ${pct(s.ltvBps)}` : "Earn: NVDA, TSLA, AAPL or ETH; it stays yours and earns trading fees", on: s.securedUsdg > 0n, act: ["Deposit", "#/app/earn"] },
+    { k: "Deposit NVDA into the Aqua pool", d: s.securedUsdc > 0n ? `Your deposits back $${fmtUnits(s.securedUsdc, 6, 2)} at ${pct(s.ltvBps)}` : "Earn: NVDA, TSLA, AAPL or ETH; it stays yours and earns trading fees", on: s.securedUsdc > 0n, act: ["Deposit", "#/app/earn"] },
     { k: `Credit limit: $${fmtUnits(s.totalUsd6, 6, 2)} (${pct(s.ltvBps)})`, d: s.tier >= s.tiers.length - 1 ? `Top tier reached: ${pct(hi!)} LTV` : `Complete the tasks below → up to ${pct(hi!)}${topSecured > 0n ? ` ($${fmtUnits(topSecured + s.starterUsdc, 6, 2)})` : ""}`, on: s.totalUsd6 > 0n, act: ["Raise it", "#nk-raise"] },
-    { k: "Open the credit line", d: "Lock collateral on NorenCredit; Chainlink CRE carries the limit to Arc", on: false, act: ["Open", "#nk-line"] },
+    { k: "Open the credit line", d: "Lock collateral on NorenCredit; the credit relay makes the limit spendable", on: false, act: ["Open", "#nk-line"] },
     { k: "Spend with Pay later", d: "Pay in 3, or Pay later, privately, at any Noren checkout", on: false, act: ["Pay", "#/app/pay"] },
     { k: "Your NVDA's fees pay the line down", d: "Locked shares stay Aqua liquidity; their trading fees repay what you owe (harvestToRepay on loans today)", on: false, act: ["See fees", "#/app/borrow"] },
   ] : [];

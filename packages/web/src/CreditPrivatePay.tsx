@@ -41,11 +41,11 @@ export function CreditPrivatePay({ cfg, view, shop, wallet, bal, payStep, proofS
 
   const amount = BigInt(view.invoice.amount);
   if (err) return <div className="co-setup"><span className="eyebrow">Setup required</span><p>{err.replace(/^Setup required:\s*/, "")}</p></div>;
-  if (!lines || !pool) return <div className="co-setup quiet"><span className="spin xs" /> Reading your credit line on Robinhood and Arc…</div>;
+  if (!lines || !pool) return <div className="co-setup quiet"><span className="spin xs" /> Reading your credit line on Base…</div>;
   const line = lines.filter((l) => !l.closed).at(-1);
   if (!line) return (
     <div className="co-credit-empty">
-      <p><b>You don't have a credit line yet.</b> Lock Stock Tokens on Robinhood Chain to open a credit line. It reaches Arc through a Chainlink CRE workflow in a few seconds.</p>
+      <p><b>You don't have a credit line yet.</b> Lock Coinbase stocks to open a credit line. It is ready to spend in a few seconds.</p>
       <a className="btn line full" href="#/app">Open a credit line in the Noren app <Icon.arrow /></a>
     </div>
   );
@@ -109,10 +109,10 @@ export function CreditPrivatePay({ cfg, view, shop, wallet, bal, payStep, proofS
       </ol>
       {needGas && (
         <button className="btn line full" disabled={working} onClick={async () => { setBusy("gas"); try { await api.faucet(tk!.address); await load(); } catch (e) { setNote({ t: msgOf(e), bad: true }); } finally { setBusy(null); } }}>
-          {busy === "gas" ? <><span className="spin" /> Sending…</> : "Get test gas on Arc"}
+          {busy === "gas" ? <><span className="spin" /> Sending…</> : "Get test gas on Base"}
         </button>
       )}
-      {drawTx && <p className="note sm">Drawn into your private balance: tx <TxLink chain="arc" cfg={cfg} hash={drawTx} /></p>}
+      {drawTx && <p className="note sm">Drawn into your private balance: tx <TxLink chain="base" cfg={cfg} hash={drawTx} /></p>}
       {note && <p className={note.bad ? "err" : "note"} role="status">{note.t}</p>}
       <button className="btn ink full xl" disabled={!wallet || working || needGas || (!funded && available < draw) || (view.status !== "open" && view.status !== "draft")} onClick={go}>
         {phase === "drawing" ? <><span className="spin" /> Drawing on your line…</> : phase === "screening" ? <><span className="spin" /> Compliance check…</> : phase === "paying" ? <><span className="spin" /> {payStep === "proving" ? "Proving on this device…" : payStep === "relaying" ? `${shop} is relaying…` : "Binding invoice…"}</>

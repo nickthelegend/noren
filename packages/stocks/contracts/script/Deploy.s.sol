@@ -117,6 +117,8 @@ contract Deploy is Script {
       owner, IERC20(BM.USDC), oracle, INorenVault(address(vault)), INorenReceivables(address(credit)), reputation, liquidity
     );
     reputation.setBorrow(borrow);
+    // No unsecured starter line on Base: the ETHGlobal build granted it on Arc through a CRE workflow; nothing grants it here.
+    reputation.setStarter(0);
     vault.setModule(address(borrow), true);
     vault.setCredit(borrow); // lender-pool NAV = Pay-in-3 receivables + loans
     address[4] memory assets = [BM.WETH, BM.NVDA, BM.TSLA, BM.AAPL];

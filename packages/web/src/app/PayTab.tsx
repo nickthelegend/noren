@@ -31,7 +31,7 @@ export function PayTab({ w }: { w: Wallet }) {
   return (
     <div className="nk-col">
       <div className="nk-hero" aria-label="Private balance">
-        <small className="lg-row"><Mark id="KOHAKU" size={16} />Private balance · Kohaku privacy pool on Arc</small>
+        <small className="lg-row"><Mark id="KOHAKU" size={16} />Private balance · Kohaku privacy pool on Base</small>
         <b><i>$</i>{priv ? usdc(priv.approved) : privErr ? "–" : "…"}</b>
         <p>{privErr ? `Couldn't read the pool: ${privErr}` : priv && priv.pending > 0n ? `+${usdc(priv.pending)} USDC being screened by the ASP` : "Pay any Noren checkout from here and the merchant never learns your wallet."}{w.arcUsdc !== null ? ` · Public Arc wallet: ${usdc(w.arcUsdc)} USDC` : ""}</p>
       </div>
@@ -117,7 +117,7 @@ function SendPrivately({ w, spendable }: { w: Wallet; spendable: bigint | null }
       setBusy("relaying");
       const r = await fetch(`${SERVER}/private/send`, { method: "POST", headers: { "content-type": "application/json" }, body: jsonBigints(p) });
       const j = await r.json(); if (!r.ok) throw new Error(j.error ?? `relay failed (${r.status})`);
-      setNote({ t: <>Sent {usdc(j.received)} USDC to <span className="nk-mono">{shortHex(to, 6)}</span> from the pool (proof {secs.toFixed(1)} s on this device). Tx <TxLink chain="arc" cfg={w.cfg} hash={j.tx as Hex} />. Your address is not in it.</> });
+      setNote({ t: <>Sent {usdc(j.received)} USDC to <span className="nk-mono">{shortHex(to, 6)}</span> from the pool (proof {secs.toFixed(1)} s on this device). Tx <TxLink chain="base" cfg={w.cfg} hash={j.tx as Hex} />. Your address is not in it.</> });
       setAmt(""); w.refresh();
     } catch (e) { setNote({ t: msgOf(e), bad: true }); } finally { setBusy(null); }
   };
@@ -127,7 +127,7 @@ function SendPrivately({ w, spendable }: { w: Wallet; spendable: bigint | null }
         <div className="nk-box">
           <label htmlFor="nk-send-to">To</label>
           <div className="nk-row"><input id="nk-send-to" className="nk-mono" placeholder="0x… a shop or a friend" value={to} onChange={(e) => setTo(e.target.value.trim())} autoComplete="off" spellCheck={false} /></div>
-          <div className="nk-sub"><span>{to && !okTo ? "That isn't an address" : "Any address on Arc"}</span><span /></div>
+          <div className="nk-sub"><span>{to && !okTo ? "That isn't an address" : "Any address on Base"}</span><span /></div>
         </div>
         <div className="nk-box">
           <label htmlFor="nk-send-amt">Amount</label>
@@ -151,22 +151,22 @@ function Plans({ w }: { w: Wallet }) {
   const plans = pos?.plans.filter((p) => Number(p.plan.status) === 1) ?? [];
   const pay = async (planId: bigint) => {
     setBusy(String(planId)); setNote(null);
-    try { const r = await rhSdk(w).repay({ planId, count: 1 }); setNote({ t: <>Paid {usdc(r.amountUsdg)} USDG on Robinhood (tx <TxLink chain="robinhood" hash={r.hash} />).</> }); w.refresh(); }
+    try { const r = await rhSdk(w).repay({ planId, count: 1 }); setNote({ t: <>Paid {usdc(r.amountUsdc)} USDC on Base (tx <TxLink chain="base" hash={r.hash} />).</> }); w.refresh(); }
     catch (e) { setNote({ t: msgOf(e), bad: true }); } finally { setBusy(null); }
   };
   return (
-    <Card title="Pay in 3" sub="Plans on NorenCredit: stock locked at the Chainlink price, three USDG installments" pill={<span className="nk-pill">{plans.length} open</span>}>
+    <Card title="Pay in 3" sub="Plans on NorenCredit: stock locked at the Chainlink price, three USDC installments" pill={<span className="nk-pill">{plans.length} open</span>}>
       <div className="nk-pad">
-        {err ? <SetupCard title="NorenCredit isn't reachable" text={err} /> : !pos ? <Skel rows={2} /> : !plans.length ? <Empty title="No Pay-in-3 plans on Robinhood Chain" text="A plan locks stock on NorenCredit for a Robinhood Chain merchant (SDK openPlan); when one is open, its Dutch-auction liquidation status shows here. “Pay in 3” at a Noren checkout on Arc draws on your credit line instead (Credit tab)." /> : plans.map((p) => (
+        {err ? <SetupCard title="NorenCredit isn't reachable" text={err} /> : !pos ? <Skel rows={2} /> : !plans.length ? <Empty title="No Pay-in-3 plans yet" text="A plan locks stock on NorenCredit for a Noren merchant (Pay in 3 at checkout, or the SDK openPlan); when one is open, its Dutch-auction liquidation status shows here. “Pay in 3” at a Noren checkout on Base draws on your credit line instead (Credit tab)." /> : plans.map((p) => (
           <div key={String(p.planId)} className="nk-box" style={{ marginBottom: 6 }}>
             <span className="nk-l"><span>Plan #{String(p.planId)} · {p.liquidation?.sharesText} {p.liquidation?.symbol} locked</span><span>{Number(p.plan.paid)}/3 paid</span></span>
             <div className="nk-meter"><i className={p.liquidatable.overdue || p.liquidatable.undercollateralised ? "bad" : ""} style={{ width: `${(Number(p.plan.paid) / 3) * 100}%` }} /></div>
             <ul className="nk-items" style={{ marginTop: 10 }}>
-              {p.liquidation?.schedule.map((s) => <li key={s.installment} data-done={s.paid}><span className="nk-check">{s.paid ? "✓" : s.installment}</span><div><b>{usdc(s.amountUsdg)} USDG</b><small>{s.paid ? "Paid" : `Due ${day(s.dueAt)}`}</small></div></li>)}
+              {p.liquidation?.schedule.map((s) => <li key={s.installment} data-done={s.paid}><span className="nk-check">{s.paid ? "✓" : s.installment}</span><div><b>{usdc(s.amountUsdc)} USDC</b><small>{s.paid ? "Paid" : `Due ${day(s.dueAt)}`}</small></div></li>)}
             </ul>
             {p.liquidation && <p className="nk-fine">{p.liquidation.message}</p>}
             <DutchStatus w={w} planId={p.planId} />
-            <button className="nk-cta" disabled={!!busy || !p.nextAmount} onClick={() => pay(p.planId)}>{busy === String(p.planId) ? <><Spin /> Paying…</> : `Pay installment ${Number(p.plan.paid) + 1} · ${usdc(p.nextAmount)} USDG`}</button>
+            <button className="nk-cta" disabled={!!busy || !p.nextAmount} onClick={() => pay(p.planId)}>{busy === String(p.planId) ? <><Spin /> Paying…</> : `Pay installment ${Number(p.plan.paid) + 1} · ${usdc(p.nextAmount)} USDC`}</button>
           </div>
         ))}
         {note && <div className={note.bad ? "nk-err" : "nk-note"} role="status">{note.t}</div>}

@@ -33,13 +33,13 @@ function TokenSheet({ current, exclude, balances, only, onClose, onPick }: { cur
     <motion.div className="nk-modal" role="dialog" aria-modal="true" aria-label="Select a token" onMouseDown={(e) => e.target === e.currentTarget && onClose()} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <motion.div className="nk-sheet" {...pop}>
         <div className="nk-sheet-h"><b>Select a token</b><button className="nk-x" onClick={onClose} aria-label="Close">×</button></div>
-        <input ref={input} className="nk-search" placeholder="Search NVDA, ETH, USDG…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search tokens" />
+        <input ref={input} className="nk-search" placeholder="Search NVDA, ETH, USDC…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search tokens" />
         <ul className="nk-list" role="listbox" aria-label="Tokens">
           {list.map((t) => (
             <li key={t.sym}>
               <button role="option" aria-selected={t.sym === current} disabled={t.sym === exclude} onClick={() => onPick(t)}>
                 <Coin t={t} lg />
-                <span><b>{t.sym}</b><small>{t.name}{t.kind === "stock" ? " · Stock Token" : ""}</small></span>
+                <span><b>{t.sym}</b><small>{t.name}{t.kind === "stock" ? " · Coinbase stock" : ""}</small></span>
                 <span className="r">{balances?.[t.sym] !== undefined ? <><b>{fmtUnits(balances[t.sym], t.decimals, 4)}</b><small>balance</small></> : null}</span>
               </button>
             </li>

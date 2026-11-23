@@ -1,11 +1,11 @@
 /** Talks to the Noren merchant server (packages/server). Every call is real; errors surface as readable messages. */
 /** The Noren server: VITE_NOREN_API (hosted), else the older VITE_NOREN_SERVER, else the local dev server. */
 export const SERVER = ((import.meta.env.VITE_NOREN_API || import.meta.env.VITE_NOREN_SERVER) as string | undefined)?.replace(/\/+$/, "") || "http://127.0.0.1:8790";
-/** Robinhood RPC for the app (hosted: a VPS-hosted mainnet snapshot). When set it wins over the server's /config. */
-export const RH_RPC = (import.meta.env.VITE_NOREN_RH_RPC as string | undefined)?.trim() || null;
+/** A Base RPC for the app's stock and credit reads (hosted builds). When set it wins over the server's /config. */
+export const BASE_RPC = (import.meta.env.VITE_NOREN_BASE_RPC as string | undefined)?.trim() || null;
 const withRhRpc = (c: Config): Config => {
-  const credit = (c as unknown as { credit?: { robinhoodRpc?: string | null } | null }).credit;
-  return RH_RPC && credit ? ({ ...c, credit: { ...credit, robinhoodRpc: RH_RPC } } as Config) : c;
+  const credit = (c as unknown as { credit?: { stocksRpc?: string | null } | null }).credit;
+  return BASE_RPC && credit ? ({ ...c, credit: { ...credit, stocksRpc: BASE_RPC } } as Config) : c;
 };
 
 export type Config = {
@@ -18,20 +18,12 @@ export type InvoiceView = {
   description?: string; merchantName?: string | null;
   createdAt?: number | string; boundAt?: number | string; paidAt?: number | string; refundedAt?: number | string;
   paymentTx?: string; refundTx?: string; refundAmount?: string; paymentGasUsed?: string; refundGasUsed?: string; paymentBlock?: string;
-  /** How the customer paid: the private pool, a credit line (backed by stock on Robinhood Chain, bridged by Chainlink CRE), or stocks. */
+  /** How the customer paid: the private pool, a credit line (backed by Coinbase stocks on Base), stocks, or USDC. */
   method?: "private" | "credit" | "stocks" | "usdc"; creditLineId?: `0x${string}`;
-  /** NorenRateOracle.verifyQuote at the quote's rounds (rates written on Arc by the CRE pricing workflow). */
-  rateCheck?: { oracle: `0x${string}`; verified: boolean; detail: string };
-  stock?: { asset: `0x${string}`; assetIn: string; usdgOut: string; priceUsd8: string; chainId: number; route?: "aqua-maker" | "vault"; maker?: `0x${string}`; strategyHash?: `0x${string}`; makerFeeUsdg?: string };
+  /** The fiat quote re-checked at its own Chainlink rounds on Base (getRoundData). */
+  rateCheck?: { feeds: `0x${string}`[]; verified: boolean; detail: string };
+  stock?: { asset: `0x${string}`; assetIn: string; usdcOut: string; priceUsd8: string; chainId: number; route?: "aqua-maker" | "vault"; maker?: `0x${string}`; strategyHash?: `0x${string}`; makerFeeUsdc?: string };
   [k: string]: unknown;
-};
-export type Settlement = {
-  id: string; amountUsdg6: string; arcRecipient: string; requestTx: string; requestedAt: number;
-  quotes?: { relay?: string; across?: string }; cre?: { written?: string; ms: number; decision?: string; error?: string };
-  status: "requested" | "approved" | "rejected" | "executed" | "failed";
-  approved?: { minOutUsdc6: string; quotedOutUsdc6: string; usdgUsd8: string; usdcUsd8: string };
-  deposit?: { route: "relay"; tx: string; target: string; quotedOutUsdc6: string; relayRequestId?: string; feeUsd?: string; gasUsed: string };
-  fill: string; error?: string;
 };
 export type Webhook = { id: string; url: string; createdAt?: number | string; secret?: string };
 export type Delivery = { endpointId: string; url: string; attempt: number; status: number | null; ok: boolean; ms?: number; error?: string; at?: number | string };
@@ -53,11 +45,10 @@ async function call<T>(path: string, init?: RequestInit & { token?: string }): P
 
 export const api = {
   config: () => call<Config>("/config").then(withRhRpc),
-  settlements: (merchant: string, token: string) => call<{ desk: string; usdg: string; relay: boolean; settlements: Settlement[] }>(`/merchants/${merchant}/settlements`, { token }),
-  settle: (merchant: string, amountUsdg6: bigint, token: string) => call<{ requestTx: string }>(`/merchants/${merchant}/settlements`, { method: "POST", token, body: JSON.stringify({ amountUsdg6: amountUsdg6.toString() }) }),
-  bridgeLog: () => call<{ source: string; written?: string; event: string; ms: number; handler: number; skipped?: string; error?: string }[]>("/credit/bridge"),
-  mirrorOnRobinhood: (id: string) => call<{ gateway: `0x${string}`; merchant: `0x${string}`; invoiceId: `0x${string}`; amountUsdg: string; expiry: string }>(`/invoices/${id}/robinhood`, { method: "POST" }),
-  robinhoodFaucet: (address: string) => call<Record<string, string>>("/dev/robinhood-faucet", { method: "POST", body: JSON.stringify({ address }) }),
+  /** The credit relay's log (NorenCredit <-> NorenCreditLine reports, newest first). */
+  bridgeLog: () => call<{ at: number; direction: "credit->line" | "line->credit"; event: string; lineId: string; tx: string; summary: string }[]>("/credit/bridge"),
+  mirrorOnGateway: (id: string) => call<{ gateway: `0x${string}`; merchant: `0x${string}`; invoiceId: `0x${string}`; amountUsdc: string; expiry: string }>(`/invoices/${id}/stocks`, { method: "POST" }),
+  stockFaucet: (address: string) => call<Record<string, string>>("/dev/stock-faucet", { method: "POST", body: JSON.stringify({ address }) }),
   faucet: (address: string) => call<{ hashes?: string[] }>("/dev/faucet", { method: "POST", body: JSON.stringify({ address }) }),
   listInvoices: (merchant: string) => call<InvoiceView[]>(`/merchants/${merchant}/invoices`),
   createInvoice: (merchant: string, amount: bigint, expiry: bigint, token: string, description?: string) =>

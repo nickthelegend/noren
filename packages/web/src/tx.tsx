@@ -1,11 +1,10 @@
 /**
  * One link for every transaction Noren shows, and the in-app page for transactions on a local fork.
- * - Arc testnet (live): https://explorer.testnet.arc.io/tx/<hash>
- * - Robinhood Chain mainnet reads: https://robinhoodchain.blockscout.com/tx/<hash>
- * - Local forks have no public explorer, so the link opens #/tx/<chain>/<hash> in a new tab: this page reads the receipt
- *   from that fork's RPC and decodes Noren, Aqua, Kohaku and ERC-20 events.
+ * - Base mainnet: https://basescan.org/tx/<hash>
+ * - A local fork of Base has no public explorer, so the link opens #/tx/base/<hash> in a new tab: this page reads the
+ *   receipt from the fork's RPC and decodes Noren, Aqua, Kohaku and ERC-20 events.
  */
-import { HOSTED } from "./network";
+import { EXPLORER, MAINNET, NET_LABEL } from "./network";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPublicClient, decodeEventLog, erc20Abi, formatUnits, http, parseAbi, toEventSelector, type Abi, type Address, type Hex, type Log } from "viem";
 import { api, short, type Config } from "./api";
@@ -18,22 +17,16 @@ import { PERMIT2, UNIVERSAL_ROUTER, V4_QUOTER } from "./app/swap";
 import { privateKeyToAccount } from "viem/accounts";
 import { activeAccount, activeMode } from "./signer";
 
-export type TxChain = "arc" | "robinhood" | "arc-live" | "robinhood-mainnet";
-export const ARC_EXPLORER = "https://explorer.testnet.arc.io";
-export const ROBINHOOD_EXPLORER = "https://robinhoodchain.blockscout.com";
+export type TxChain = "base";
 
-/** Where a transaction opens. `cfg` decides whether "arc" is the local fork or a real network. */
-export function txHref(chain: TxChain, hash: string, cfg?: Config | null) {
-  if (chain === "arc-live" || (chain === "arc" && cfg && !isFork(cfg))) return { href: `${ARC_EXPLORER}/tx/${hash}`, local: false, where: "Arc testnet explorer" };
-  if (chain === "robinhood-mainnet") return { href: `${ROBINHOOD_EXPLORER}/tx/${hash}`, local: false, where: "Robinhood Chain explorer" };
-  return { href: `${location.origin}${location.pathname}#/tx/${chain}/${hash}`, local: true, where: `local ${chain === "arc" ? "Arc" : "Robinhood"} fork transaction page` };
+/** Where a transaction opens: Basescan on Base mainnet, the in-app page on a local fork (`cfg` decides). */
+export function txHref(_chain: TxChain, hash: string, cfg?: Config | null) {
+  if (MAINNET || (cfg && !isFork(cfg))) return { href: `${EXPLORER}/tx/${hash}`, local: false, where: "Basescan" };
+  return { href: `${location.origin}${location.pathname}#/tx/base/${hash}`, local: true, where: "local Base fork transaction page" };
 }
 
-/**
- * The transaction link used everywhere: short hash, opens in a new tab. `explorer` (a public testnet's explorer base
- * URL, e.g. a CCTP or CCIP source chain) takes precedence over `chain`.
- */
-export function TxLink({ chain = "arc", explorer, where, hash, cfg, n = 6, children }: { chain?: TxChain; explorer?: string; where?: string; hash?: string | null; cfg?: Config | null; n?: number; children?: ReactNode }) {
+/** The transaction link used everywhere: short hash, opens in a new tab. `explorer` (another explorer's base URL) wins over `chain`. */
+export function TxLink({ chain = "base", explorer, where, hash, cfg, n = 6, children }: { chain?: TxChain; explorer?: string; where?: string; hash?: string | null; cfg?: Config | null; n?: number; children?: ReactNode }) {
   if (!hash || !/^0x[0-9a-fA-F]{64}$/.test(hash)) return hash ? <span className="mono faint">{short(hash, n)}</span> : <span className="faint">–</span>;
   const t = explorer ? { href: `${explorer}/tx/${hash}`, where: where ?? "explorer" } : txHref(chain, hash, cfg);
   return (
@@ -69,23 +62,23 @@ const NAMES: Record<string, string> = {
 };
 type Who = { name: string; logo?: string; token?: { sym: string; decimals: number } };
 
-function directory(cfg: Config, chain: "arc" | "robinhood") {
+function directory(cfg: Config) {
   const d = new Map<string, Who>();
   const put = (a: unknown, w: Who) => { if (typeof a === "string" && /^0x[0-9a-fA-F]{40}$/.test(a) && !d.has(a.toLowerCase())) d.set(a.toLowerCase(), w); };
-  if (chain === "arc") {
+  {
     put(cfg.deployment.usdc, { name: "USDC", logo: "USDC", token: { sym: "USDC", decimals: 6 } });
     for (const [k, v] of Object.entries(cfg.deployment)) put(v, { name: NAMES[k] ?? k });
     put(creditOf(cfg)?.creditLine, { name: "NorenCreditLine" });
     put(cfg.merchant, { name: "Merchant (this store)" });
-  } else {
+  }
+  {
     for (const t of TOKENS) put(t.address, { name: t.native ? "WETH" : t.sym, logo: t.native ? "WETH" : t.sym, token: { sym: t.native ? "WETH" : t.sym, decimals: t.decimals } });
     const c = creditOf(cfg) ?? {};
     for (const [k, v] of Object.entries(c)) {
-      if (k === "creditLine") continue; // Arc side
       if (k === "depositVaults" && Array.isArray(v)) { for (const x of v as { asset: string; vault: string }[]) { const s = TOKENS.find((t) => t.address.toLowerCase() === x.asset.toLowerCase())?.sym ?? "asset"; put(x.vault, { name: `NorenDepositVault (${s})`, logo: s }); } continue; }
       put(v, { name: NAMES[k] ?? k });
     }
-    put("0x8366a39CC670B4001A1121B8F6A443A643e40951", { name: "Uniswap v4 PoolManager", logo: "UNISWAP" });
+    put("0x498581fF718922c3f8e6A244956aF099B2652b2b", { name: "Uniswap v4 PoolManager", logo: "UNISWAP" });
     put(UNIVERSAL_ROUTER, { name: "Uniswap Universal Router", logo: "UNISWAP" });
     put(PERMIT2, { name: "Permit2", logo: "UNISWAP" });
     put(V4_QUOTER, { name: "Uniswap v4 Quoter", logo: "UNISWAP" });
@@ -102,19 +95,19 @@ type Loaded = {
   value: bigint; gasUsed: bigint; gasLimit: bigint; price: bigint; nonce: number; logs: Decoded[]; dir: Map<string, Who>;
 };
 
-async function load(chain: "arc" | "robinhood", hash: Hex): Promise<Loaded> {
+async function load(hash: Hex): Promise<Loaded> {
   let cfg: Config;
   try { cfg = await api.config(); } catch (e) { throw new Error(`Setup required: ${msgOf(e)}`); }
-  const rpc = chain === "arc" ? cfg.rpcUrl : creditOf(cfg)?.robinhoodRpc;
-  if (!rpc) throw new Error("Setup required: the Robinhood fork isn't running on this stack. Start everything with pnpm dev:all");
+  const rpc = cfg.rpcUrl;
+  if (!rpc) throw new Error("Setup required: the Base fork isn't running on this stack. Start everything with pnpm dev:all");
   const pub = createPublicClient({ transport: http(rpc, { timeout: 30_000 }) });
   const [rc, tx, chainId] = await Promise.all([
-    pub.getTransactionReceipt({ hash }).catch((e) => { throw new Error(/could not be found|not found/i.test(msgOf(e)) ? `No transaction ${short(hash, 8)} on this ${chain === "arc" ? "Arc" : "Robinhood"} fork (${rpc}). A fork restarted since the payment forgets its transactions.` : `Can't read the fork at ${rpc}: ${msgOf(e)}`); }),
+    pub.getTransactionReceipt({ hash }).catch((e) => { throw new Error(/could not be found|not found/i.test(msgOf(e)) ? `No transaction ${short(hash, 8)} on this Base fork (${rpc}). A fork restarted since the payment forgets its transactions.` : `Can't read the fork at ${rpc}: ${msgOf(e)}`); }),
     pub.getTransaction({ hash }),
     pub.getChainId(),
   ]);
   const blk = await pub.getBlock({ blockNumber: rc.blockNumber }).catch(() => null);
-  const dir = directory(cfg, chain);
+  const dir = directory(cfg);
   // ERC-20s this page doesn't know yet: read symbol and decimals from the fork.
   const unknown = [...new Set(rc.logs.filter((l) => l.topics[0]?.toLowerCase() === toEventSelector("Transfer(address,address,uint256)") && !dir.has(l.address.toLowerCase())).map((l) => l.address))];
   await Promise.all(unknown.map(async (a) => {
@@ -140,13 +133,13 @@ function Addr({ a, dir }: { a: string; dir: Map<string, Who> }) {
   );
 }
 
-/** Amounts: ERC-20 values in their token, Noren's *Usdc6 / *Usdg / *Usd8 fields in their unit, everything else raw. */
+/** Amounts: ERC-20 values in their token, Noren's *Usdc6 / *Usdc / *Usd8 fields in their unit, everything else raw. */
 function Val({ k, v, d, dir }: { k: string; v: unknown; d: Decoded; dir: Map<string, Who> }) {
   if (typeof v === "string" && /^0x[0-9a-fA-F]{40}$/.test(v)) return <Addr a={v} dir={dir} />;
   if (typeof v === "bigint") {
     const tok = dir.get(d.log.address.toLowerCase())?.token;
     if (tok && ["Transfer", "Approval", "Deposit", "Withdrawal"].includes(d.name ?? "") && /^(value|wad|amount)$/.test(k)) return <span className="tx-amt"><Mark id={tok.sym} size={16} /><b>{fmtAmt(v, tok.decimals)}</b> {tok.sym}</span>;
-    const unit = /usdc6$/i.test(k) ? ["USDC", 6] : /usdg6?$/i.test(k) ? ["USDG", 6] : /usd8$/i.test(k) ? ["USD", 8] : null;
+    const unit = /usdc6$/i.test(k) ? ["USDC", 6] : /usdc6?$/i.test(k) ? ["USDC", 6] : /usd8$/i.test(k) ? ["USD", 8] : null;
     if (unit) return <span className="tx-amt">{unit[0] !== "USD" && <Mark id={String(unit[0])} size={16} />}<b>{fmtAmt(v, Number(unit[1]))}</b> {unit[0]}</span>;
     return <span className="mono">{v.toString()}</span>;
   }
@@ -156,32 +149,32 @@ function Val({ k, v, d, dir }: { k: string; v: unknown; d: Decoded; dir: Map<str
 const fmtAmt = (v: bigint, dec: number) => { const s = formatUnits(v, dec); const n = Number(s); return Math.abs(n) >= 1e15 ? s : n.toLocaleString("en-US", { maximumFractionDigits: dec > 6 ? 6 : dec }); };
 
 export function TxPage({ chain, hash }: { chain: string; hash: string }) {
-  const ok = (chain === "arc" || chain === "robinhood") && /^0x[0-9a-fA-F]{64}$/.test(hash);
+  const ok = chain === "base" && /^0x[0-9a-fA-F]{64}$/.test(hash);
   const [data, setData] = useState<Loaded | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     if (!ok) return;
     let on = true; setData(null); setErr(null);
-    load(chain as "arc" | "robinhood", hash as Hex).then((d) => on && setData(d)).catch((e) => on && setErr(msgOf(e)));
+    load(hash as Hex).then((d) => on && setData(d)).catch((e) => on && setErr(msgOf(e)));
     return () => { on = false; };
   }, [chain, hash, ok]);
   useEffect(() => { document.title = `Test transaction ${short(hash, 6)} · Noren`; }, [hash]);
-  const chainName = chain === "arc" ? (HOSTED ? "Arc testnet" : "Arc testnet fork") : (HOSTED ? "Robinhood Chain · mainnet snapshot" : "Robinhood Chain fork");
+  const chainName = NET_LABEL;
   const fee = useMemo(() => (data ? data.gasUsed * data.price : 0n), [data]);
 
   return (
     <div className="tx-page">
       <header className="tx-top">
         <a className="site-brand" href="#/"><Logo /><span>Noren</span></a>
-        <span className="tx-chain"><Mark id={chain === "arc" ? "ARC" : "ROBINHOOD"} size={20} />{chainName}</span>
+        <span className="tx-chain"><Mark id="BASE" size={20} />{chainName}</span>
       </header>
       <main className="tx-main">
-        <span className="eyebrow">{chain === "robinhood" ? "Robinhood Chain · mainnet snapshot transaction" : (HOSTED ? "Arc testnet transaction" : "Arc testnet fork transaction")}</span>
+        <span className="eyebrow">Base · mainnet fork transaction</span>
         <h1 className="tx-h">{data ? (data.status === "success" ? "Succeeded" : "Reverted") : err ? "Can't show this transaction" : ok ? "Reading the receipt…" : "Not a transaction link"}</h1>
         <div className="tx-hash"><span className="mono">{hash}</span>{ok && <Copy text={hash} label="Copy hash" />}</div>
         <p className="tx-note">A local Anvil fork has no public explorer, so Noren reads this receipt straight from the fork's RPC{data ? <> (<span className="mono">{data.rpc}</span>, chain {data.chainId})</> : null}. Nothing here exists on a public network.</p>
 
-        {!ok ? <div className="tx-err" role="alert">The link should look like <span className="mono">#/tx/arc/0x…</span> or <span className="mono">#/tx/robinhood/0x…</span> with a 32-byte hash.</div>
+        {!ok ? <div className="tx-err" role="alert">The link should look like <span className="mono">#/tx/base/0x…</span> with a 32-byte hash.</div>
           : err ? <div className="tx-err" role="alert"><b>{/^Setup required/.test(err) ? "Setup required" : "Not found"}</b><p>{err.replace(/^Setup required:\s*/, "")}</p>{/^Setup required/.test(err) && <pre>pnpm dev:all{"\n"}pnpm --filter @noren/web dev</pre>}</div>
           : !data ? <div className="tx-card"><div className="tx-skel"><i /><i /><i /><i /></div></div>
           : <>
@@ -191,9 +184,9 @@ export function TxPage({ chain, hash }: { chain: string; hash: string }) {
                 <dt>Block</dt><dd><span className="mono">{data.block.toString()}</span>{data.time ? <span className="faint"> · {new Date(data.time * 1000).toLocaleString()}</span> : null}</dd>
                 <dt>From</dt><dd><Addr a={data.from} dir={data.dir} /></dd>
                 <dt>{data.created ? "Created" : "To"}</dt><dd>{data.created ? <Addr a={data.created} dir={data.dir} /> : data.to ? <Addr a={data.to} dir={data.dir} /> : "–"}</dd>
-                {data.value > 0n && <><dt>Value</dt><dd className="tx-amt"><Mark id={chain === "arc" ? "USDC" : "ETH"} size={16} /><b>{fmtAmt(data.value, 18)}</b> {chain === "arc" ? "USDC (native, 18 decimals)" : "ETH"}</dd></>}
+                {data.value > 0n && <><dt>Value</dt><dd className="tx-amt"><Mark id="ETH" size={16} /><b>{fmtAmt(data.value, 18)}</b> ETH</dd></>}
                 <dt>Gas used</dt><dd><span className="mono">{data.gasUsed.toLocaleString()}</span><span className="faint"> of {data.gasLimit.toLocaleString()} · nonce {data.nonce}</span></dd>
-                <dt>Fee</dt><dd><span className="mono">{fmtAmt(fee, 18)}</span> {chain === "arc" ? "USDC (Arc gas)" : "ETH"}<span className="faint"> at {fmtAmt(data.price, 9)} gwei</span></dd>
+                <dt>Fee</dt><dd><span className="mono">{fmtAmt(fee, 18)}</span> ETH<span className="faint"> at {fmtAmt(data.price, 9)} gwei</span></dd>
               </dl>
             </section>
             <section className="tx-card" aria-label="Events">

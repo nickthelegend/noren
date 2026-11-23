@@ -1,7 +1,7 @@
 /**
  * Noren Merchant first run: sign in with Ethereum (EIP-4361) → business name → payouts → first payment link → SDK.
  * The server verifies the SIWE signature, gives the store its own on-chain merchant account
- * (NorenCheckout.registerMerchant(payout) on Arc), a publishable key and a secret key shown once.
+ * (NorenCheckout.registerMerchant(payout) on Base), a publishable key and a secret key shown once.
  */
 import { HOSTED } from "./network";
 import { useEffect, useState } from "react";
@@ -118,9 +118,9 @@ const { invoice } = await noren.invoices.create({
     <div className="ob">
       <aside className="ob-side">
         <div className="ob-brand"><Logo size={28} /><b>Noren Merchant</b></div>
-        <p>Set up your store in a minute. Customers can pay privately, with USDC, with stocks or crypto, or in 3 parts; you get USDC on Arc.</p>
+        <p>Set up your store in a minute. Customers can pay privately, with USDC, with stocks or crypto, or in 3 parts; you get USDC on Base.</p>
         <ol className="ob-steps">{STEPS.map((t, i) => <li key={t} data-state={i < step ? "done" : i === step ? "now" : "todo"}><i>{i < step ? <Icon.check /> : i + 1}</i><span>{t}</span></li>)}</ol>
-        <p className="ob-fine">{HOSTED ? "Test mode: Arc testnet and a Robinhood Chain mainnet snapshot. No real funds." : "Test mode: Arc testnet and Robinhood Chain run as local forks. No real money."}</p>
+        <p className="ob-fine">{HOSTED ? "Test mode: a fork of Base mainnet. No real funds." : "Test mode: Base mainnet runs as a local fork. No real money."}</p>
       </aside>
 
       <section className="ob-main" aria-live="polite">
@@ -134,7 +134,7 @@ const { invoice } = await noren.invoices.create({
                 <Icon.user /><span><b>{busy === "privy" ? "Waiting for Privy…" : "Sign in with Privy"}</b><small>{PRIVY_APP_ID ? "Email, a wallet, or a new embedded wallet" : "Setup required: VITE_PRIVY_APP_ID"}</small></span><Icon.arrow />
               </button>
               <button className="ob-choice" disabled={!!busy} onClick={() => run("local", async () => { onSession(await signIn(cfg, "local")); setStep(1); })}>
-                <Icon.lock /><span><b>{busy === "local" ? "Signing in…" : "Use a test wallet"}</b><small>{HOSTED ? "A key kept in this browser, for Arc testnet and the Robinhood Chain mainnet snapshot" : "A key kept in this browser, for the local forks"}</small></span><Icon.arrow />
+                <Icon.lock /><span><b>{busy === "local" ? "Signing in…" : "Use a test wallet"}</b><small>{HOSTED ? "A key kept in this browser, for the Base fork" : "A key kept in this browser, for the local Base fork"}</small></span><Icon.arrow />
               </button>
               {wallets?.length ? wallets.map((w) => (
                 <button key={w.info.uuid} className="ob-choice" disabled={!!busy} onClick={() => run(w.info.uuid, async () => { onSession(await signIn(cfg, w)); setStep(1); })}>
@@ -163,21 +163,21 @@ const { invoice } = await noren.invoices.create({
           <div className="ob-card">
             <span className="ob-k">Step 2 of 3</span>
             <h1>Where should payouts go?</h1>
-            <p>Every payment settles as USDC on Arc to one address. Stock payments arrive as USDG on Robinhood Chain first; “Settle to Arc” moves them with a Chainlink CRE-approved Relay or Across quote.</p>
+            <p>Every payment settles as USDC on Base to one address, stock payments included: a 1inch Aqua maker buys the customer's shares at the Chainlink price in the same transaction.</p>
             <div className="ob-choices" role="radiogroup" aria-label="Payout address">
-              <button role="radio" aria-checked={payoutMode === "self"} className="ob-choice" onClick={() => setPayoutMode("self")}><Icon.card /><span><b>USDC on Arc to my wallet</b><small className="mono">{session?.address}</small></span></button>
-              <button role="radio" aria-checked={payoutMode === "other"} className="ob-choice" onClick={() => setPayoutMode("other")}><Icon.link /><span><b>USDC on Arc to another address</b><small>A treasury, a multisig or an exchange deposit</small></span></button>
+              <button role="radio" aria-checked={payoutMode === "self"} className="ob-choice" onClick={() => setPayoutMode("self")}><Icon.card /><span><b>USDC on Base to my wallet</b><small className="mono">{session?.address}</small></span></button>
+              <button role="radio" aria-checked={payoutMode === "other"} className="ob-choice" onClick={() => setPayoutMode("other")}><Icon.link /><span><b>USDC on Base to another address</b><small>A treasury, a multisig or an exchange deposit</small></span></button>
             </div>
-            {payoutMode === "other" && <label className="ob-field"><span>Payout address on Arc</span><input className="mono" value={payout} onChange={(e) => setPayout(e.target.value.trim())} placeholder="0x…" /></label>}
+            {payoutMode === "other" && <label className="ob-field"><span>Payout address on Base</span><input className="mono" value={payout} onChange={(e) => setPayout(e.target.value.trim())} placeholder="0x…" /></label>}
             {err && <p className="err" role="alert">{err}</p>}
             <div className="ob-row">
               <button className="ob-ghost" onClick={() => setStep(1)}>Back</button>
               <button className="ob-cta" disabled={!!busy || !isAddress(payTo)} onClick={() => run("store", async () => {
                 const r = await call<{ store: StoreView; secretKey: string }>("/stores", { method: "POST", token: session!.session, body: JSON.stringify({ name: name.trim(), payout: payTo }) });
                 setStore(r.store); setSecret(r.secretKey); saveStoreId(r.store.id); onStore(r.store); setStep(3);
-              })}>{busy === "store" ? <><span className="spin" /> Registering on Arc…</> : <>Create store <Icon.arrow /></>}</button>
+              })}>{busy === "store" ? <><span className="spin" /> Registering on Base…</> : <>Create store <Icon.arrow /></>}</button>
             </div>
-            <p className="ob-fine">Creating the store registers its merchant account on Arc with <code>NorenCheckout.registerMerchant(payout)</code>.</p>
+            <p className="ob-fine">Creating the store registers its merchant account on Base with <code>NorenCheckout.registerMerchant(payout)</code>.</p>
           </div>
         )}
 
@@ -185,7 +185,7 @@ const { invoice } = await noren.invoices.create({
           <div className="ob-card">
             <span className="ob-k">Step 3 of 3</span>
             <h1>Create your first payment link</h1>
-            <p><b>{store.name}</b> is live on the Arc fork (registered in tx <TxLink chain="arc" cfg={cfg} hash={store.registerTx} n={8} />). Make a link and share it, or print its QR at the counter.</p>
+            <p><b>{store.name}</b> is live on the Base fork (registered in tx <TxLink chain="base" cfg={cfg} hash={store.registerTx} n={8} />). Make a link and share it, or print its QR at the counter.</p>
             {!link ? (
               <>
                 <div className="ob-row2">

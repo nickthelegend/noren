@@ -2,17 +2,17 @@
  * Recent activity for the home screen, from real sources only:
  * - private payments: the receipts this browser saved when it paid (the chain has no payer address to search by),
  *   joined with the Noren server's invoice record;
- * - Arc: USDC transfers to and from this address on the Arc fork (shielding, faucet, USDC payments, credit draws);
- * - Robinhood Chain: USDG and Stock Token transfers on the Robinhood fork (swaps, stock payments, Earn, Borrow).
+ * - USDC transfers to and from this address on Base (shielding, faucet, USDC payments, credit draws, swaps);
+ * - Coinbase stock transfers on Base (swaps, stock payments, Earn, Borrow).
  * Nothing is invented: an empty wallet shows an empty list.
  */
 import { erc20Abi, parseAbiItem, type Address, type Hex, type PublicClient } from "viem";
 import { api, type InvoiceView } from "../api";
-import { STOCKS, USDG } from "../onchain";
+import { STOCKS } from "../onchain";
 import type { Wallet } from "./NorenApp";
 
 export type Activity = {
-  id: string; at: number; chain: "arc" | "robinhood";
+  id: string; at: number; chain: "base";
   kind: "private-pay" | "pay" | "shield" | "in" | "out" | "credit" | "swap";
   title: string; detail: string; amount: string; sign: "+" | "−" | ""; tx?: Hex; private?: boolean;
 };
@@ -66,12 +66,12 @@ export async function readActivity(w: Wallet, limit = 12): Promise<Activity[]> {
   const views = (await Promise.all(ids.map((id) => api.invoice(id).catch(() => null)))).filter((v): v is InvoiceView => !!v && (v.status === "paid" || v.status === "refunded"));
   for (const v of views) {
     const at = Number(v.paidAt ?? v.createdAt ?? 0);
-    out.push({ id: `p-${v.invoice.invoiceId}`, at: at > 1e12 ? Math.floor(at / 1000) : at, chain: "arc", kind: "private-pay", private: true,
+    out.push({ id: `p-${v.invoice.invoiceId}`, at: at > 1e12 ? Math.floor(at / 1000) : at, chain: "base", kind: "private-pay", private: true,
       title: `Paid ${v.merchantName ?? "a Noren merchant"}`, detail: `${v.description ?? "Payment"} · privately${v.status === "refunded" ? " · refunded" : ""}`,
       amount: `${fmt(BigInt(v.invoice.amount), 6)} USDC`, sign: "−", tx: v.paymentTx as Hex | undefined });
   }
 
-  // 2. Arc fork: USDC in and out of this address.
+  // 2. USDC in and out of this address (the privacy pool, the credit line, merchants, anyone).
   const arc = w.oc.arcPublic() as unknown as PublicClient;
   const arcFrom = BigInt(cfg.deployment.deploymentBlock);
   const arcLogs = (await transfers(arc, cfg.deployment.usdc, me, arcFrom).catch(() => [])).sort((a, b) => Number(b.l.blockNumber! - a.l.blockNumber!)).slice(0, limit);
@@ -79,22 +79,22 @@ export async function readActivity(w: Wallet, limit = 12): Promise<Activity[]> {
     const other = (dir === "in" ? l.args.from! : l.args.to!).toLowerCase();
     const name = known[other];
     const kind: Activity["kind"] = name === "the privacy pool" ? "shield" : name === "your credit line" ? "credit" : dir === "in" ? "in" : "out";
-    out.push({ id: `a-${l.transactionHash}-${l.logIndex}`, at: await stamp(arc, "arc", l.blockNumber!), chain: "arc", kind,
+    out.push({ id: `a-${l.transactionHash}-${l.logIndex}`, at: await stamp(arc, "base", l.blockNumber!), chain: "base", kind,
       title: kind === "shield" ? "Moved into your private balance" : kind === "credit" ? (dir === "in" ? "Credit line draw" : "Credit line repayment") : dir === "in" ? `Received USDC${name ? ` from ${name}` : ""}` : `Sent USDC${name ? ` to ${name}` : ""}`,
-      detail: `Arc · ${name ?? `${other.slice(0, 6)}…${other.slice(-4)}`}`, amount: `${fmt(l.args.value!, 6)} USDC`, sign: dir === "in" ? "+" : "−", tx: l.transactionHash! });
+      detail: `Base · ${name ?? `${other.slice(0, 6)}…${other.slice(-4)}`}`, amount: `${fmt(l.args.value!, 6)} USDC`, sign: dir === "in" ? "+" : "−", tx: l.transactionHash! });
   }
 
-  // 3. Robinhood fork: USDG and Stock Tokens.
-  if (w.oc.credit?.robinhoodRpc) {
-    const { pub } = w.oc.robinhood();
+  // 3. Coinbase stocks (USDC is in 2: one chain).
+  if (w.oc.credit?.stocksRpc) {
+    const { pub } = w.oc.base();
     const rh = pub as unknown as PublicClient;
-    const rhFrom = w.oc.credit.robinhoodFromBlock ? BigInt(w.oc.credit.robinhoodFromBlock) : 0n;
-    const tokens: { sym: string; addr: Address; dec: number }[] = [{ sym: "USDG", addr: USDG, dec: 6 }, ...STOCKS.slice(0, 4).map((s) => ({ sym: s.sym, addr: s.token, dec: 18 }))];
+    const rhFrom = w.oc.credit.stocksFromBlock ? BigInt(w.oc.credit.stocksFromBlock) : 0n;
+    const tokens: { sym: string; addr: Address; dec: number }[] = STOCKS.map((s) => ({ sym: s.sym, addr: s.token, dec: 8 }));
     const logs = (await Promise.all(tokens.map(async (t) => (await transfers(rh, t.addr, me, rhFrom).catch(() => [])).map((x) => ({ ...x, t }))))).flat()
       .sort((a, b) => Number(b.l.blockNumber! - a.l.blockNumber!)).slice(0, limit);
     for (const { l, dir, t } of logs) {
-      out.push({ id: `r-${l.transactionHash}-${l.logIndex}`, at: await stamp(rh, "rh", l.blockNumber!), chain: "robinhood", kind: dir === "in" ? "in" : "out",
-        title: `${dir === "in" ? "Received" : "Sent"} ${t.sym}`, detail: `Robinhood Chain · ${(dir === "in" ? l.args.from! : l.args.to!).slice(0, 6)}…`,
+      out.push({ id: `r-${l.transactionHash}-${l.logIndex}`, at: await stamp(rh, "base", l.blockNumber!), chain: "base", kind: dir === "in" ? "in" : "out",
+        title: `${dir === "in" ? "Received" : "Sent"} ${t.sym}`, detail: `Base · ${(dir === "in" ? l.args.from! : l.args.to!).slice(0, 6)}…`,
         amount: `${fmt(l.args.value!, t.dec, t.dec === 6 ? 2 : 4)} ${t.sym}`, sign: dir === "in" ? "+" : "−", tx: l.transactionHash! });
     }
   }

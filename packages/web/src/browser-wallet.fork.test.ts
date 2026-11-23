@@ -1,4 +1,4 @@
-// Browser wallet mode against a local Arc testnet fork (anvil on port 8891, started and stopped here).
+// Browser wallet mode against a local Base fork (anvil on port 8891, started and stopped here).
 // The wallet under test is an injected EIP-1193 provider announced over EIP-6963, the shape MetaMask or the film
 // recorder's test wallet has: it signs with an anvil dev key and broadcasts through the RPC the app adds for the chain.
 // Run: pnpm --dir packages/web exec vitest run src/browser-wallet.fork.test.ts
@@ -55,7 +55,7 @@ beforeAll(async () => {
 }, 40_000);
 afterAll(() => { anvil?.kill(); });
 
-describe("Browser wallet (EIP-6963 + EIP-1193) on an Arc testnet fork", () => {
+describe("Browser wallet (EIP-6963 + EIP-1193) on an Base fork", () => {
   it("finds the wallet over EIP-6963, and window.ethereum when nothing announces", async () => {
     const page = new EventTarget(); injectWallet(page);
     const list = await discoverWallets(page as never);

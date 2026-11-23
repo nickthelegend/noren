@@ -50,7 +50,7 @@ export function Setup({ err, compact }: { err: string; compact?: boolean }) {
       <span className="eyebrow">Setup required</span>
       <h2>The merchant server isn't running.</h2>
       <p>{err}</p>
-      <pre>{`pnpm install\npnpm dev:stack                # Arc testnet fork + contracts + merchant API + compliance postman\npnpm --filter @noren/web dev  # this app on :5190`}</pre>
+      <pre>{`pnpm install\npnpm dev:stack                # Base fork + contracts + merchant API + compliance postman\npnpm --filter @noren/web dev  # this app on :5190`}</pre>
       <p className="faint sm">API: {SERVER}</p>
     </div>
   );

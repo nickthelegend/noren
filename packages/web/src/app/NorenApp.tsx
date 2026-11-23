@@ -1,8 +1,7 @@
 /**
  * The Noren app: the customer's side of Noren. Home (balance, Pay, recent activity), then one card per task: Pay,
  * Bridge, Earn, Credit, Borrow, Swap.
- * Every number is read from the two local forks (Robinhood Chain mainnet snapshot, Arc testnet fork) or a Noren
- * service; anything not running says "Setup required".
+ * Every number is read from Base (a local fork of Base mainnet in dev) or a Noren service; anything not running says "Setup required".
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
@@ -24,8 +23,7 @@ import { BorrowTab } from "./BorrowTab";
 import { CreditTab } from "./CreditTab";
 import { PayTab } from "./PayTab";
 import { HomeTab } from "./HomeTab";
-import { LiveArc, NetSwitch } from "../LiveArc";
-import { ARC_LABEL, HOSTED, RH_LABEL, useNet } from "../network";
+import { HOSTED, MAINNET, NET_LABEL } from "../network";
 import { Mark } from "../logos";
 import { PRIVY_APP_ID, restoreBrowserWallet, useSigner } from "../signer";
 import { SignIn, WalletSwitch } from "./SignIn";
@@ -37,7 +35,7 @@ const tabFromHash = (): Tab => { const m = /^#\/(?:app|credit)\/(\w+)/.exec(loca
 
 export type Wallet = {
   cfg: Config; oc: Onchain;
-  hold: { stocks: Holding[]; usdg: bigint; eth: bigint; weth: bigint } | null; holdErr: string | null;
+  hold: { stocks: Holding[]; usdc: bigint; eth: bigint; weth: bigint } | null; holdErr: string | null;
   arcUsdc: bigint | null; refresh: () => void; tick: number;
 };
 
@@ -56,12 +54,11 @@ export function NorenApp() {
   const [arcUsdc, setArcUsdc] = useState<bigint | null>(null);
   const [tick, setTick] = useState(0);
   const [menu, setMenu] = useState(false);
-  const [net] = useNet();
 
   const refresh = useCallback(() => {
     if (!oc) return;
     oc.holdings().then(async (h) => {
-      const { pub } = oc.robinhood();
+      const { pub } = oc.base();
       const weth = await pub.readContract({ address: WETH, abi: erc20Abi, functionName: "balanceOf", args: [oc.address] }).catch(() => 0n);
       setHold({ ...h, weth }); setHoldErr(null);
     }).catch((e) => setHoldErr(msgOf(e)));
@@ -90,11 +87,9 @@ export function NorenApp() {
             ))}
           </nav>
           <div className="nk-right">
-            <NetSwitch />
-            {net === "fork" && <span className="nk-nets" aria-label="Networks">
-              <span className="nk-net" title={credit?.robinhoodRpc ?? "not running"}><i className={credit?.robinhoodRpc ? "on" : ""} /><Mark id="ROBINHOOD" size={16} />{RH_LABEL}</span>
-              <span className="nk-net" title={cfg?.rpcUrl}><i className={cfg ? "on" : ""} /><Mark id="ARC" size={16} />{ARC_LABEL}</span>
-            </span>}
+            <span className="nk-nets" aria-label="Network">
+              <span className="nk-net" title={cfg?.rpcUrl ?? "not running"}><i className={cfg && credit?.stocksRpc ? "on" : ""} /><Mark id="BASE" size={16} />{NET_LABEL}</span>
+            </span>
             <div className="nk-prof">
               <button className="nk-chip" onClick={() => setMenu((o) => !o)} aria-expanded={menu} aria-haspopup="dialog"><i className="nk-ava" aria-hidden />{oc ? shortHex(oc.address, 6) : needsSignIn ? "Signed out" : "…"}</button>
               {menu && (w ? <Profile w={w} onClose={() => setMenu(false)} /> : <div className="nk-menu" role="dialog" aria-label="Your wallet"><WalletSwitch /><button className="nk-x" onClick={() => setMenu(false)} aria-label="Close">×</button></div>)}
@@ -103,7 +98,7 @@ export function NorenApp() {
         </header>
 
         <main className="nk-main">
-          {net === "live" ? <div className="nk-col"><LiveArc context="app" /></div> : needsSignIn ? <div className="nk-col"><SignIn /></div> : !w ? <div className="nk-col"><div className="nk-skel"><i /><i /><i /></div></div> : (
+          {needsSignIn ? <div className="nk-col"><SignIn /></div> : !w ? <div className="nk-col"><div className="nk-skel"><i /><i /><i /></div></div> : (
             <AnimatePresence mode="wait" initial={false}>
               <motion.div key={`${tab}:${signer.signerKey}`} className={`nk-pane${tab === "home" ? " wide" : ""}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2, ease: [0.2, 0.7, 0.2, 1] }}>
                 {tab === "home" && <HomeTab w={w} go={go} />}
@@ -117,7 +112,7 @@ export function NorenApp() {
             </AnimatePresence>
           )}
         </main>
-        <p className={`nk-foot${tab === "home" ? " wide" : ""}`}>{HOSTED ? "Test networks only. Arc is the public Arc testnet; Robinhood Chain is a mainnet snapshot (real Stock Tokens, Chainlink feeds, 1inch Aqua and Uniswap v4 at a past block) served by Noren. No real money moves." : "Test networks only. Robinhood Chain runs as a mainnet snapshot (real Stock Tokens, Chainlink feeds, 1inch Aqua and Uniswap v4); Arc runs as an Arc testnet fork, except Swap on Arc and Bridge, which use the public testnets. No real money moves."}</p>
+        <p className={`nk-foot${tab === "home" ? " wide" : ""}`}>{MAINNET ? "Base mainnet: real Coinbase tokenized stocks, USDC, Chainlink feeds and 1inch Aqua. Real money moves; every transaction opens on Basescan." : "Test mode: a fork of Base mainnet (real Coinbase tokenized stocks, USDC, Chainlink feeds, 1inch Aqua and Uniswap v4 at a recent block). No real money moves."}</p>
       </div>
     </MotionConfig>
   );
@@ -132,16 +127,14 @@ function Profile({ w, onClose }: { w: Wallet; onClose: () => void }) {
   return (
     <div className="nk-menu" role="dialog" aria-label="Your wallet">
       <WalletSwitch />
-      <div className="nk-menu-row"><small>Your address on both chains</small><span>{w.oc.address}</span></div>
-      <div className="nk-bal" aria-label="Robinhood Chain balances">
-        <span>{h ? usdc(h.usdg) : "…"}<em><Mark id="USDG" size={14} />USDG</em></span>
+      <div className="nk-menu-row"><small>Your address on Base</small><span>{w.oc.address}</span></div>
+      <div className="nk-bal" aria-label="Balances on Base">
+        <span>{h ? usdc(h.usdc) : "…"}<em><Mark id="USDC" size={14} />USDC</em></span>
         <span>{h ? (Number(h.eth) / 1e18).toLocaleString("en-US", { maximumFractionDigits: 4 }) : "…"}<em><Mark id="ETH" size={14} />ETH</em></span>
-        <span>{h ? (Number(h.stocks.find((s) => s.sym === "NVDA")?.balance ?? 0n) / 1e18).toLocaleString("en-US", { maximumFractionDigits: 4 }) : "…"}<em><Mark id="NVDA" size={14} />NVDA</em></span>
+        <span>{h ? (Number(h.stocks.find((s) => s.sym === "NVDA")?.balance ?? 0n) / 1e8).toLocaleString("en-US", { maximumFractionDigits: 4 }) : "…"}<em><Mark id="NVDA" size={14} />NVDA</em></span>
       </div>
-      <div className="nk-menu-row"><small className="lg-row"><Mark id="ARC" size={14} />Arc</small></div>
-      <div className="nk-bal" style={{ gridTemplateColumns: "1fr" }}><span>{w.arcUsdc === null ? "–" : usdc(w.arcUsdc)}<em><Mark id="USDC" size={14} />USDC on Arc</em></span></div>
-      <button className="nk-btn" disabled={!!busy} onClick={() => run("rh", async () => { const r = await api.robinhoodFaucet(w.oc.address); return `Test faucet (${RH_LABEL}): NVDA and USDG moved from real holders (${Object.keys(r).join(", ")}).`; })}>{busy === "rh" ? "Moving tokens…" : "Get test stock and USDG (Robinhood fork)"}</button>
-      <button className="nk-btn" disabled={!!busy} onClick={() => run("arc", async () => { await api.faucet(w.oc.address); return `Test faucet (${ARC_LABEL}): test USDC and gas sent.`; })}>{busy === "arc" ? "Sending…" : "Get test USDC (Arc fork)"}</button>
+      <button className="nk-btn" disabled={!!busy} onClick={() => run("rh", async () => { const r = await api.stockFaucet(w.oc.address); return `Test faucet (${NET_LABEL}): stocks, USDC and gas moved from real Base holders (${Object.keys(r).join(", ")}).`; })}>{busy === "rh" ? "Moving tokens…" : "Get test stock (Base fork)"}</button>
+      <button className="nk-btn" disabled={!!busy} onClick={() => run("arc", async () => { await api.faucet(w.oc.address); return `Test faucet (${NET_LABEL}): USDC and gas moved from a real Base holder.`; })}>{busy === "arc" ? "Sending…" : "Get test USDC (Base fork)"}</button>
       {note && <div className={note.bad ? "nk-err" : "nk-note"} role="status">{note.t}</div>}
       <button className="nk-x" onClick={onClose} aria-label="Close">×</button>
     </div>

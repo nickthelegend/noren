@@ -1,9 +1,9 @@
 /**
- * Pay with stocks and pay later, in the browser. Reads go straight to the two local forks:
- * - Robinhood Chain mainnet fork: real Stock Tokens, real Chainlink feeds, NorenCredit.
- * - Arc testnet fork: NorenCreditLine, which the Chainlink CRE workflow keeps in step with NorenCredit.
+ * Pay with stocks and pay later, in the browser, on one chain: Base (a local fork of Base mainnet in dev).
+ * - Coinbase tokenized stocks (B20, 8 decimals) priced by Chainlink's tokenized-equity feeds; NorenCredit, NorenGateway.
+ * - NorenCreditLine, which the credit relay keeps in step with NorenCredit.
  * The customer's wallet is the active wallet (signer.ts: the Privy embedded wallet, or this browser's test key), the
- * same one the private checkout uses, so one address is the borrower on both chains. Nothing here is simulated: if a contract isn't deployed, calls fail and the UI says so.
+ * same one the private checkout uses. Nothing here is simulated: if a contract isn't deployed, calls fail and the UI says so.
  */
 import { createPublicClient, createWalletClient, defineChain, erc20Abi, http, parseAbi, parseAbiItem, type Address, type Hex } from "viem";
 import { activeAccount, walletTransport } from "./signer";
@@ -11,38 +11,40 @@ import { localFork } from "@noren/core";
 import type { Config } from "./api";
 import { HOSTED } from "./network";
 /** Pay later needs NorenCreditLine plus the CRE credit bridge, which the hosted demo does not run. */
-const NO_CREDIT_LINE = HOSTED ? "Setup required: Pay later runs with the Chainlink CRE credit bridge on the local Robinhood Chain mainnet snapshot stack; see the demo video and README" : "Setup required: NorenCreditLine isn't deployed on the Arc fork (packages/arc-credit)";
+const NO_CREDIT_LINE = HOSTED ? "Setup required: this server has no NorenCreditLine; Pay later needs the credit line and its relay (see README)" : "Setup required: NorenCreditLine isn't deployed on the Base fork (pnpm dev:all, packages/credit-line)";
 
 export type CreditCfg = {
-  creditLine: Address | null; robinhoodRpc: string | null;
-  /** First block worth scanning on the Robinhood fork (the fork point), as a decimal string. */
-  robinhoodFromBlock?: string; arcFromBlock?: string;
+  creditLine: Address | null; stocksRpc: string | null;
+  /** First blocks worth scanning: the stock contracts' and NorenCreditLine's deploy blocks, as decimal strings. */
+  stocksFromBlock?: string; creditFromBlock?: string;
   creditContract?: Address; underwriterUrl?: string; aiUnderwriterUrl?: string; stockOracle?: Address; gateway?: Address | null;
-  /** 4663, or 46630 when dev:all runs the mainnet fork under Robinhood testnet's id for the CRE simulator. */
-  robinhoodChainId?: number; [k: string]: unknown;
+  /** 8453 (Base). */
+  stocksChainId?: number; [k: string]: unknown;
 };
 export const creditOf = (cfg: Config | null): CreditCfg | null => ((cfg as unknown as { credit?: CreditCfg | null })?.credit ?? null);
 
 /** NorenGateway takes native ETH as asset 0x0 (priced as WETH by Chainlink ETH/USD). */
 export const NATIVE_ETH = "0x0000000000000000000000000000000000000000" as Address;
 
-/** WETH on Robinhood Chain: NorenGateway records an ETH payment (asset 0x0) as WETH. */
-export const WETH_ADDR = "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73" as Address;
-/** Symbol of an asset NorenGateway recorded: a Stock Token, ETH (recorded as WETH) or USDG. */
-export const assetSym = (a?: string): string | undefined => (!a ? undefined : a.toLowerCase() === WETH_ADDR.toLowerCase() ? "ETH" : a.toLowerCase() === USDG.toLowerCase() ? "USDG" : STOCKS.find((x) => x.token.toLowerCase() === a.toLowerCase())?.sym);
+/** WETH on Base: NorenGateway records an ETH payment (asset 0x0) as WETH. */
+export const WETH_ADDR = "0x4200000000000000000000000000000000000006" as Address;
+/** Symbol of an asset NorenGateway recorded: a Coinbase stock, ETH (recorded as WETH) or USDC. */
+export const assetSym = (a?: string): string | undefined => (!a ? undefined : a.toLowerCase() === WETH_ADDR.toLowerCase() ? "ETH" : a.toLowerCase() === USDC.toLowerCase() ? "USDC" : STOCKS.find((x) => x.token.toLowerCase() === a.toLowerCase())?.sym);
 
+/** Coinbase tokenized stocks on Base (B20, 8 decimals) and their Chainlink tokenized-equity feeds (total-return value of one token). */
+export const STOCK_DECIMALS = 8;
 export const STOCKS: { sym: string; name: string; token: Address; feed: Address }[] = [
-  { sym: "NVDA", name: "NVIDIA", token: "0xd0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC", feed: "0x379EC4f7C378F34a1B47E4F3cbeBCbAC3E8E9F15" },
-  { sym: "TSLA", name: "Tesla", token: "0x322F0929c4625eD5bAd873c95208D54E1c003b2d", feed: "0x4A1166a659A55625345e9515b32adECea5547C38" },
-  { sym: "AAPL", name: "Apple", token: "0xaF3D76f1834A1d425780943C99Ea8A608f8a93f9", feed: "0x6B22A786bAa607d76728168703a39Ea9C99f2cD0" },
-  { sym: "SPY", name: "SPDR S&P 500", token: "0x117cc2133c37B721F49dE2A7a74833232B3B4C0C", feed: "0x319724394D3A0e3669269846abE664Cd621f9f6A" },
-  { sym: "MSFT", name: "Microsoft", token: "0xe93237C50D904957Cf27E7B1133b510C669c2e74", feed: "0x45C3C877C15E6BA2EBB19eA114Ea508d14C1Af2E" },
-  { sym: "AMZN", name: "Amazon", token: "0x12f190a9F9d7D37a250758b26824B97CE941bF54", feed: "0xD5a1508ceD74c084eBf3cBe853e2C968fB2a651C" },
-  { sym: "GOOGL", name: "Alphabet", token: "0x2e0847E8910a9732eB3fb1bb4b70a580ADAD4FE3", feed: "0xF6f373a037c30F0e5010d854385cA89185AE638b" },
-  { sym: "META", name: "Meta", token: "0xc0D6457C16Cc70d6790Dd43521C899C87ce02f35", feed: "0x7C38C00C30BEe9378381E7B6135d7283356D71b1" },
+  { sym: "NVDA", name: "NVIDIA", token: "0xb20000000000000000000078ee7ce2fE4908108C", feed: "0x04689a41629776563E6822F76f2e57D148d28513" },
+  { sym: "TSLA", name: "Tesla", token: "0xb2000000000000000000001e800a7f5189430cD0", feed: "0xFaf869185383a24F8cb00e27BdA6b63B9905DCb4" },
+  { sym: "AAPL", name: "Apple", token: "0xb200000000000000000000C2e324d24d7eEcd1fb", feed: "0x787f13dEa48Db0897CbCDD985de77809D837F988" },
+  { sym: "MSTR", name: "Strategy", token: "0xb2000000000000000000004884b426556b92883d", feed: "0xB3cE282CD188b35DA0E38D8Bc7d58e33173D202a" },
+  { sym: "MSFT", name: "Microsoft", token: "0xB200000000000000000000Ab99cFa739E253872B", feed: "0xeB10A6c9aa7E537aEd766C08c35Dae35B321b18c" },
+  { sym: "AMZN", name: "Amazon", token: "0xb200000000000000000000d9192b6B456483C2E8", feed: "0x06A8E4b3aBB3B7543d8396FB2B763d22820cB295" },
+  { sym: "GOOGL", name: "Alphabet", token: "0xb2000000000000000000002D0BA3164cc74f58B7", feed: "0x5bF49E0ffA937CE2FfF033c739aD7C634c4D34F2" },
+  { sym: "META", name: "Meta", token: "0xb2000000000000000000008bC8786B856E61707C", feed: "0x6526aE6797A76123638b863AeE4dD27Ba4E4b27D" },
 ];
-export const USDG: Address = "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168";
-export const USDG_FEED: Address = "0x61B7e5650328764B076A108EFF5fa7282a1B9aD2";
+export const USDC: Address = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+export const USDC_FEED: Address = "0x7e860098F58bBFC8648a4311b374B1D669a2bc6B";
 
 const feedAbi = parseAbi(["function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)"]);
 export const creditEvents = {
@@ -68,9 +70,9 @@ export const gatewayAbi = parseAbi([
   "function spreadBps(address asset) view returns (uint16)",
   "function quoteRoute(address merchant, bytes32 invoiceId, address asset) view returns (uint256 assetIn, uint256 priceUsd8, bool marketClosed, bytes32 strategyHash)",
 ]);
-export const robinhoodFork = (url: string, id = 4663) => defineChain({ id, name: "Robinhood Chain · mainnet snapshot", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [url] } } });
+export const baseChain = (url: string, id = 8453) => defineChain({ id, name: id === 8453 && !/127\.0\.0\.1|localhost/.test(url) ? "Base" : "Base · mainnet fork", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [url] } } });
 
-/** The active wallet as a viem account, for public testnets (CCTP source chains, Arc testnet) and the forks. */
+/** The active wallet as a viem account. */
 export const customerAccount = () => activeAccount();
 
 export type Holding = { sym: string; name: string; token: Address; balance: bigint; price8: bigint; updatedAt: number; value8: bigint };
@@ -82,41 +84,41 @@ export function makeOnchain(cfg: Config) {
   const arcChain = localFork(cfg.rpcUrl);
   const arc = createPublicClient({ chain: arcChain, transport: http(cfg.rpcUrl) });
   const arcWallet = createWalletClient({ chain: arcChain, transport: walletTransport(cfg.rpcUrl), account });
-  const rhChain = credit?.robinhoodRpc ? robinhoodFork(credit.robinhoodRpc, credit.robinhoodChainId ?? 4663) : null;
-  // A fresh fork fetches each contract from Robinhood mainnet on first touch, so allow slow first reads.
-  const rh = rhChain ? createPublicClient({ chain: rhChain, transport: http(credit!.robinhoodRpc!, { timeout: 45_000, retryCount: 2 }) }) : null;
-  const need = () => { if (!rh || !credit?.robinhoodRpc) throw new Error("Setup required: the Robinhood fork isn't running. Start everything with pnpm dev:all"); return rh; };
+  const rhChain = credit?.stocksRpc ? baseChain(credit.stocksRpc, credit.stocksChainId ?? 8453) : null;
+  // A fresh fork fetches each contract from Base mainnet on first touch, so allow slow first reads.
+  const rh = rhChain ? createPublicClient({ chain: rhChain, transport: http(credit!.stocksRpc!, { timeout: 45_000, retryCount: 2 }) }) : null;
+  const need = () => { if (!rh || !credit?.stocksRpc) throw new Error("Setup required: the stock contracts aren't on this stack. Start everything with pnpm dev:all"); return rh; };
 
   return {
     address: account.address,
     credit,
-    /** Stock Tokens and USDG this address holds on the Robinhood fork, valued at the live Chainlink price (8 decimals). */
-    async holdings(): Promise<{ stocks: Holding[]; usdg: bigint; eth: bigint }> {
+    /** Coinbase stocks and USDC this address holds on Base, valued at the live Chainlink price (8 decimals). */
+    async holdings(): Promise<{ stocks: Holding[]; usdc: bigint; eth: bigint }> {
       const c = need();
-      const [eth, usdg, rows] = await Promise.all([
+      const [eth, usdc, rows] = await Promise.all([
         c.getBalance({ address: account.address }),
-        c.readContract({ address: USDG, abi: erc20Abi, functionName: "balanceOf", args: [account.address] }),
+        c.readContract({ address: USDC, abi: erc20Abi, functionName: "balanceOf", args: [account.address] }),
         Promise.all(STOCKS.map(async (s) => {
           const [balance, round] = await Promise.all([
             c.readContract({ address: s.token, abi: erc20Abi, functionName: "balanceOf", args: [account.address] }),
             c.readContract({ address: s.feed, abi: feedAbi, functionName: "latestRoundData" }),
           ]);
           const price8 = round[1] > 0n ? round[1] : 0n;
-          return { ...s, balance, price8, updatedAt: Number(round[3]), value8: (balance * price8) / 10n ** 18n };
+          return { ...s, balance, price8, updatedAt: Number(round[3]), value8: (balance * price8) / 10n ** BigInt(STOCK_DECIMALS) };
         })),
       ]);
-      return { stocks: rows, usdg, eth };
+      return { stocks: rows, usdc, eth };
     },
-    /** Credit lines opened for this borrower on Robinhood (CreditLineOpened), with Arc-side draws and repayments. */
+    /** Credit lines opened for this borrower (NorenCredit.CreditLineOpened), with NorenCreditLine draws and repayments. */
     async lines(): Promise<Line[]> {
       const c = need();
-      const fromRh = credit?.robinhoodFromBlock ? BigInt(credit.robinhoodFromBlock) : undefined;
-      if (!credit?.creditContract) throw new Error("Setup required: NorenCredit isn't deployed on the Robinhood fork (packages/stocks)");
+      const fromRh = credit?.stocksFromBlock ? BigInt(credit.stocksFromBlock) : undefined;
+      if (!credit?.creditContract) throw new Error("Setup required: NorenCredit isn't deployed on this stack (packages/stocks)");
       const opened = await c.getLogs({ address: credit.creditContract, event: creditEvents.opened, args: { borrower: account.address }, fromBlock: fromRh ?? "earliest", toBlock: "latest" });
       if (!opened.length) return [];
       const closed = await c.getLogs({ address: credit.creditContract, event: creditEvents.closed, fromBlock: fromRh ?? "earliest", toBlock: "latest" });
       const closedIds = new Set(closed.map((l) => l.args.lineId!.toLowerCase()));
-      const fromArc = credit.arcFromBlock ? BigInt(credit.arcFromBlock) : BigInt(cfg.deployment.deploymentBlock);
+      const fromArc = credit.creditFromBlock ? BigInt(credit.creditFromBlock) : BigInt(cfg.deployment.deploymentBlock);
       const creditLine = credit.creditLine;
       return Promise.all(opened.map(async (l) => {
         const lineId = l.args.lineId!;
@@ -133,7 +135,7 @@ export function makeOnchain(cfg: Config) {
         };
       }));
     },
-    /** Arc: pays a Noren invoice from the credit pool. The merchant server sees the Drawn log and settles the invoice. */
+    /** Pays a Noren invoice from the credit pool. The merchant server sees the Drawn log and settles the invoice. */
     async payInvoice(lineId: Hex, merchant: Address, amount: bigint, invoiceId: Hex) {
       const creditLine = credit?.creditLine;
       if (!creditLine) throw new Error(NO_CREDIT_LINE);
@@ -154,7 +156,7 @@ export function makeOnchain(cfg: Config) {
       const on = !!entrypoint && entrypoint.toLowerCase() === cfg.deployment.entrypoint.toLowerCase();
       return { on, minimum: cfgRow[1] };
     },
-    /** Arc: draws on the line straight into the Kohaku pool under this wallet's precommitment (NorenCreditLine.drawToPool). */
+    /** Draws on the line straight into the Kohaku pool under this wallet's precommitment (NorenCreditLine.drawToPool). */
     async drawToPool(lineId: Hex, amount: bigint, precommitment: bigint) {
       const creditLine = credit?.creditLine;
       if (!creditLine) throw new Error(NO_CREDIT_LINE);
@@ -164,7 +166,7 @@ export function makeOnchain(cfg: Config) {
       if (r.status !== "success") throw new Error(`drawToPool reverted: ${hash}`);
       return { hash, gasUsed: r.gasUsed };
     },
-    /** Arc: repays the line in USDC (approve, then repay). The CRE workflow carries the Repaid log back to NorenCredit. */
+    /** Repays the line in USDC (approve, then repay). The credit relay carries the Repaid log back to NorenCredit. */
     async repay(lineId: Hex, amount: bigint) {
       const creditLine = credit?.creditLine;
       if (!creditLine) throw new Error(NO_CREDIT_LINE);
@@ -179,7 +181,7 @@ export function makeOnchain(cfg: Config) {
       if ((await arc.waitForTransactionReceipt({ hash })).status !== "success") throw new Error(`repay reverted: ${hash}`);
       return hash;
     },
-    /** Robinhood: what `asset` it takes to pay a NorenGateway invoice now (Chainlink price plus the vault's spread). */
+    /** What `asset` it takes to pay a NorenGateway invoice now (Chainlink price plus the vault's spread). */
     async stockQuote(gateway: Address, merchant: Address, invoiceId: Hex, asset: Address) {
       const c = need();
       const spread = Number(await c.readContract({ address: gateway, abi: gatewayAbi, functionName: "spreadBps", args: [asset] }));
@@ -193,10 +195,10 @@ export function makeOnchain(cfg: Config) {
         return { assetIn, priceUsd8, marketClosed, spreadBps: spread, route: "vault" as const, strategyHash: null };
       }
     },
-    /** Robinhood: approve the Stock Token to the gateway, then pay. maxAssetIn allows 1% price movement. */
+    /** Approve the stock to the gateway, then pay. maxAssetIn allows 1% price movement. */
     async payWithStock(gateway: Address, merchant: Address, invoiceId: Hex, asset: Address, quoted: bigint) {
       const c = need(); const chain = rhChain!;
-      const w = createWalletClient({ chain, transport: walletTransport(credit!.robinhoodRpc!), account });
+      const w = createWalletClient({ chain, transport: walletTransport(credit!.stocksRpc!), account });
       const max = quoted + quoted / 100n;
       const allowance = await c.readContract({ address: asset, abi: erc20Abi, functionName: "allowance", args: [account.address, gateway] });
       if (allowance < max) {
@@ -209,11 +211,11 @@ export function makeOnchain(cfg: Config) {
       if (r.status !== "success") throw new Error(`NorenGateway.pay reverted: ${hash}`);
       return hash;
     },
-    /** Robinhood: pay with native ETH (NorenGateway.pay with asset 0x0 and msg.value). The gateway prices it as WETH
+    /** Pay with native ETH (NorenGateway.pay with asset 0x0 and msg.value). The gateway prices it as WETH
      *  through the same Aqua makers or vault, and refunds any excess over the quote. maxAssetIn allows 1% movement. */
     async payWithEth(gateway: Address, merchant: Address, invoiceId: Hex, quoted: bigint) {
       const c = need(); const chain = rhChain!;
-      const w = createWalletClient({ chain, transport: walletTransport(credit!.robinhoodRpc!), account });
+      const w = createWalletClient({ chain, transport: walletTransport(credit!.stocksRpc!), account });
       const max = quoted + quoted / 100n;
       await c.simulateContract({ account, address: gateway, abi: gatewayAbi, functionName: "pay", args: [invoiceId, merchant, NATIVE_ETH, max], value: max });
       const hash = await w.writeContract({ address: gateway, abi: gatewayAbi, functionName: "pay", args: [invoiceId, merchant, NATIVE_ETH, max], value: max, chain });
@@ -221,7 +223,7 @@ export function makeOnchain(cfg: Config) {
       if (r.status !== "success") throw new Error(`NorenGateway.pay (ETH) reverted: ${hash}`);
       return hash;
     },
-    /** Arc: the line as NorenCreditLine sees it (written by the CRE bridge). live = the bridge has delivered it. */
+    /** The line as NorenCreditLine sees it (written by the credit relay). live = the relay has delivered it. */
     async arcLine(lineId: Hex) {
       const creditLine = credit?.creditLine;
       if (!creditLine) throw new Error(NO_CREDIT_LINE);
@@ -232,12 +234,12 @@ export function makeOnchain(cfg: Config) {
       const live = l.borrower !== "0x0000000000000000000000000000000000000000";
       return { live, closed: l.closed, limit: l.limitUsdc6, expiry: Number(l.expiry), drawn: l.drawnUsdc6, repaid: l.repaidUsdc6, updatedAt: Number(l.updatedAt), available };
     },
-    /** Raw access to the Robinhood fork for the credit-line calls (credit-actions.ts). */
-    robinhood() {
+    /** Raw access to the Base RPC for the stock and credit calls (credit-actions.ts). */
+    base() {
       const c = need();
-      return { pub: c, wallet: createWalletClient({ chain: rhChain!, transport: walletTransport(credit!.robinhoodRpc!, { timeout: 45_000 }), account }), chain: rhChain!, account };
+      return { pub: c, wallet: createWalletClient({ chain: rhChain!, transport: walletTransport(credit!.stocksRpc!, { timeout: 45_000 }), account }), chain: rhChain!, account };
     },
-    /** The Arc fork's public client (reads only). */
+    /** The settlement chain's public client (reads only); on Base the same chain as the stocks. */
     arcPublic: () => arc,
     arcGas: () => arc.getBalance({ address: account.address }),
     arcUsdc: () => arc.readContract({ address: cfg.deployment.usdc, abi: erc20Abi, functionName: "balanceOf", args: [account.address] }),

@@ -1,9 +1,9 @@
-/** Tokens the Noren app trades on Robinhood Chain (real mainnet addresses, served from the local snapshot fork). */
+/** Tokens the Noren app trades on Base (real mainnet addresses; a local fork of Base mainnet in dev). */
 import type { Address } from "viem";
-import { STOCKS, USDG } from "../onchain";
+import { STOCKS, STOCK_DECIMALS, USDC } from "../onchain";
 
-export const WETH: Address = "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73";
-export const ETH_FEED: Address = "0x78F3556b67E17Df817D51Ef5a990cDaF09E8d3A9";
+export const WETH: Address = "0x4200000000000000000000000000000000000006";
+export const ETH_FEED: Address = "0x71041dddad3595F9CEd3DcCFBe3D1F4b0a16Bb70";
 
 export type Token = {
   sym: string; name: string; decimals: number;
@@ -11,15 +11,15 @@ export type Token = {
   address: Address; native?: boolean; feed?: Address; color: string; kind: "stable" | "eth" | "stock";
 };
 
-const STOCK_COLORS: Record<string, string> = { NVDA: "#4f7a2a", TSLA: "#b3412c", AAPL: "#3a3f4b", SPY: "#2c3d7c", MSFT: "#2f6f9f", AMZN: "#c4661f", GOOGL: "#3f6fd8", META: "#3157a8" };
+const STOCK_COLORS: Record<string, string> = { NVDA: "#4f7a2a", TSLA: "#b3412c", AAPL: "#3a3f4b", MSTR: "#c2541d", MSFT: "#2f6f9f", AMZN: "#c4661f", GOOGL: "#3f6fd8", META: "#3157a8" };
 
 export const TOKENS: Token[] = [
-  { sym: "USDG", name: "Global Dollar", decimals: 6, address: USDG, color: "#2f7a55", kind: "stable" },
+  { sym: "USDC", name: "USD Coin", decimals: 6, address: USDC, color: "#2f7a55", kind: "stable" },
   { sym: "ETH", name: "Ether", decimals: 18, address: WETH, native: true, feed: ETH_FEED, color: "#5b5f8f", kind: "eth" },
-  ...STOCKS.map((s) => ({ sym: s.sym, name: s.name, decimals: 18, address: s.token, feed: s.feed, color: STOCK_COLORS[s.sym] ?? "#6d6890", kind: "stock" as const })),
+  ...STOCKS.map((s) => ({ sym: s.sym, name: s.name, decimals: STOCK_DECIMALS, address: s.token, feed: s.feed, color: STOCK_COLORS[s.sym] ?? "#6d6890", kind: "stock" as const })),
 ];
 export const tokenBy = (sym: string) => TOKENS.find((t) => t.sym === sym)!;
-export const USDG_TOKEN = TOKENS[0];
+export const USDC_TOKEN = TOKENS[0];
 
 export function fmtUnits(v: bigint, decimals: number, dp = 4) {
   const n = Number(v) / 10 ** decimals;

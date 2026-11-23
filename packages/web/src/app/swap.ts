@@ -1,5 +1,5 @@
 /**
- * Swap on Robinhood Chain: best execution between two real venues, on the local snapshot fork of mainnet.
+ * Swap on Base: best execution between two real venues (Uniswap v4 and Noren's Aqua makers), on a fork of Base mainnet in dev.
  * - 1inch Aqua makers (SwapVM, Chainlink-pegged, registered in NorenLiquidity): sells through sellExactAsset,
  *   buys through buyFromMakers (makers only sell stock they hold, at the Chainlink price plus their ask spread).
  * - Uniswap v4: the official V4Quoter, and the official Universal Router (V4_SWAP) through Permit2.
@@ -7,31 +7,31 @@
  */
 import { encodeAbiParameters, erc20Abi, maxUint256, parseAbi, zeroAddress, type Address, type Hex } from "viem";
 import type { Onchain } from "../onchain";
-import { USDG, creditOf } from "../onchain";
+import { USDC, creditOf } from "../onchain";
 import type { Config } from "../api";
 import { WETH, type Token } from "./tokens";
 
-export const V4_QUOTER: Address = "0x8Dc178eFB8111BB0973Dd9d722ebeFF267c98F94";
-export const UNIVERSAL_ROUTER: Address = "0x8876789976dEcBfCbBbe364623C63652db8C0904";
+export const V4_QUOTER: Address = "0x0d5e0F971ED27FBfF6c2837bf31316121532048D";
+export const UNIVERSAL_ROUTER: Address = "0x6fF5693b99212Da76ad316178A184AB56D299b43";
 export const PERMIT2: Address = "0x000000000022D473030F116dDEE9F6B43aC78BA3";
 /** Fee tier, tick spacing: the standard v4 pools with no hooks. */
 const TIERS: [number, number][] = [[3000, 60], [500, 10], [10000, 200], [100, 1]];
 
 const liquidityAbi = parseAbi([
-  "function bestQuoteForAsset(address asset, uint256 assetIn) view returns (bytes32 strategyHash, uint256 usdgOut)",
+  "function bestQuoteForAsset(address asset, uint256 assetIn) view returns (bytes32 strategyHash, uint256 usdcOut)",
   "function strategiesFor(address asset) view returns (bytes32[])",
   "function order(bytes32 strategyHash) view returns ((address maker, uint256 traits, bytes data))",
-  "function strategy(bytes32 strategyHash) view returns ((address maker, address asset, bool active, uint16 bidSpreadBps, uint16 askSpreadBps, uint64 registeredAt, uint32 fills, uint256 volumeUsdg, uint256 feesUsdg, bytes data))",
+  "function strategy(bytes32 strategyHash) view returns ((address maker, address asset, bool active, uint16 bidSpreadBps, uint16 askSpreadBps, uint64 registeredAt, uint32 fills, uint256 volumeUsdc, uint256 feesUsdc, bytes data))",
   "function router() view returns (address)",
   "function oracle() view returns (address)",
-  "function sellExactAsset(address asset, uint256 assetIn, uint256 minUsdgOut, address to) returns (uint256 usdgOut, bytes32 strategyHash)",
-  "function bestAskForAsset(address asset, uint256 assetOut) view returns (bytes32 strategyHash, uint256 usdgIn)",
-  "function buyFromMakers(address asset, uint256 assetOut, uint256 maxUsdgIn, address to) returns (uint256 usdgIn, bytes32 strategyHash)",
+  "function sellExactAsset(address asset, uint256 assetIn, uint256 minUsdcOut, address to) returns (uint256 usdcOut, bytes32 strategyHash)",
+  "function bestAskForAsset(address asset, uint256 assetOut) view returns (bytes32 strategyHash, uint256 usdcIn)",
+  "function buyFromMakers(address asset, uint256 assetOut, uint256 maxUsdcIn, address to) returns (uint256 usdcIn, bytes32 strategyHash)",
 ]);
 const oracleAbi = parseAbi([
   "function valueUsd8(address asset, uint256 amount) view returns (uint256)",
-  "function usd8ToUsdg(uint256 usd8, uint8 r) view returns (uint256)",
-  "function usdgToUsd8(uint256 amountUsdg, uint8 r) view returns (uint256)",
+  "function usd8ToUsdc(uint256 usd8, uint8 r) view returns (uint256)",
+  "function usdcToUsd8(uint256 amountUsdc, uint8 r) view returns (uint256)",
   "function assetForUsd8(address asset, uint256 usd8, uint256 spreadBps) view returns (uint256 amount, (uint256 usd8, uint256 updatedAt, uint80 roundId, bool marketClosed) p)",
   "function price(address asset) view returns ((uint256 usd8, uint256 updatedAt, uint80 roundId, bool marketClosed))",
 ]);
@@ -46,7 +46,7 @@ const wethAbi = parseAbi(["function deposit() payable", "function withdraw(uint2
 
 export type PoolKey = { currency0: Address; currency1: Address; fee: number; tickSpacing: number; hooks: Address };
 export type RouteQuote =
-  | { id: "aqua"; out: bigint; strategyHash: Hex; maker: Address; spreadBps: number; usdgIn?: bigint }
+  | { id: "aqua"; out: bigint; strategyHash: Hex; maker: Address; spreadBps: number; usdcIn?: bigint }
   | { id: "v4"; out: bigint; key: PoolKey; zeroForOne: boolean; gasEstimate: bigint };
 export type RouteMiss = { id: "aqua" | "v4"; error: string };
 export type SwapQuote = { routes: (RouteQuote | RouteMiss)[]; best: RouteQuote | null; fair: bigint | null; marketClosed: boolean; at: number };
@@ -62,32 +62,32 @@ export function swapper(cfg: Config, oc: Onchain) {
   const credit = creditOf(cfg);
   const liquidity = (credit?.aquaLiquidity as Address | undefined) ?? null;
   const oracle = credit?.stockOracle ?? null;
-  const rh = () => oc.robinhood();
+  const rh = () => oc.base();
 
   async function aquaQuote(tin: Token, tout: Token, amountIn: bigint): Promise<RouteQuote | RouteMiss> {
-    if (!liquidity) return { id: "aqua", error: "Setup required: NorenLiquidity isn't deployed on the Robinhood fork" };
+    if (!liquidity) return { id: "aqua", error: "Setup required: NorenLiquidity isn't deployed on the Base fork" };
     const { pub } = rh();
     try {
-      if (tout.address === USDG) {
+      if (tout.address === USDC) {
         const [h, out] = await pub.readContract({ address: liquidity, abi: liquidityAbi, functionName: "bestQuoteForAsset", args: [erc(tin), amountIn] });
-        if (BigInt(h) === 0n) return { id: "aqua", error: `No maker is quoting ${tin.sym} right now (none registered, a stale Chainlink feed, or not enough USDG)` };
+        if (BigInt(h) === 0n) return { id: "aqua", error: `No maker is quoting ${tin.sym} right now (none registered, a stale Chainlink feed, or not enough USDC)` };
         const s = await pub.readContract({ address: liquidity, abi: liquidityAbi, functionName: "strategy", args: [h] });
         return { id: "aqua", out, strategyHash: h, maker: s.maker, spreadBps: s.bidSpreadBps };
       }
       // Buying: makers sell only stock they hold (bought earlier at their bid, e.g. deposit vaults), at the Chainlink
       // price plus their ask spread. NorenLiquidity's ask side is exact-out, so size the order to spend about amountIn.
-      if (!oracle) return { id: "aqua", error: "Setup required: NorenAssetOracle isn't deployed on the Robinhood fork" };
-      const usd8 = await pub.readContract({ address: oracle, abi: oracleAbi, functionName: "usdgToUsd8", args: [amountIn, 0] });
+      if (!oracle) return { id: "aqua", error: "Setup required: NorenAssetOracle isn't deployed on the Base fork" };
+      const usd8 = await pub.readContract({ address: oracle, abi: oracleAbi, functionName: "usdcToUsd8", args: [amountIn, 0] });
       const [guess] = await pub.readContract({ address: oracle, abi: oracleAbi, functionName: "assetForUsd8", args: [erc(tout), usd8, 0n] });
       const ask = (out: bigint) => pub.readContract({ address: liquidity, abi: liquidityAbi, functionName: "bestAskForAsset", args: [erc(tout), out] });
       const [h0, in0] = await ask(guess);
       if (BigInt(h0) === 0n || in0 === 0n) return { id: "aqua", error: `No maker can sell ${tout.sym} at this size (makers sell only stock they hold)` };
       let out = (guess * amountIn) / in0;
-      let [h, usdgIn] = await ask(out);
-      for (let i = 0; i < 3 && BigInt(h) !== 0n && usdgIn > amountIn; i++) { out = (out * amountIn) / usdgIn - 1n; [h, usdgIn] = await ask(out); }
-      if (BigInt(h) === 0n || usdgIn > amountIn) return { id: "aqua", error: `No maker can sell ${tout.sym} at this size` };
+      let [h, usdcIn] = await ask(out);
+      for (let i = 0; i < 3 && BigInt(h) !== 0n && usdcIn > amountIn; i++) { out = (out * amountIn) / usdcIn - 1n; [h, usdcIn] = await ask(out); }
+      if (BigInt(h) === 0n || usdcIn > amountIn) return { id: "aqua", error: `No maker can sell ${tout.sym} at this size` };
       const st = await pub.readContract({ address: liquidity, abi: liquidityAbi, functionName: "strategy", args: [h] });
-      return { id: "aqua", out, strategyHash: h, maker: st.maker, spreadBps: st.askSpreadBps, usdgIn };
+      return { id: "aqua", out, strategyHash: h, maker: st.maker, spreadBps: st.askSpreadBps, usdcIn };
     } catch (e) { return { id: "aqua", error: short(e) }; }
   }
 
@@ -112,11 +112,11 @@ export function swapper(cfg: Config, oc: Onchain) {
     if (!oracle) return { out: null, marketClosed: false };
     const { pub } = rh();
     try {
-      if (tout.address === USDG) {
+      if (tout.address === USDC) {
         const [usd8, p] = await Promise.all([pub.readContract({ address: oracle, abi: oracleAbi, functionName: "valueUsd8", args: [erc(tin), amountIn] }), pub.readContract({ address: oracle, abi: oracleAbi, functionName: "price", args: [erc(tin)] })]);
-        return { out: await pub.readContract({ address: oracle, abi: oracleAbi, functionName: "usd8ToUsdg", args: [usd8, 0] }), marketClosed: p.marketClosed };
+        return { out: await pub.readContract({ address: oracle, abi: oracleAbi, functionName: "usd8ToUsdc", args: [usd8, 0] }), marketClosed: p.marketClosed };
       }
-      const usd8 = await pub.readContract({ address: oracle, abi: oracleAbi, functionName: "usdgToUsd8", args: [amountIn, 0] });
+      const usd8 = await pub.readContract({ address: oracle, abi: oracleAbi, functionName: "usdcToUsd8", args: [amountIn, 0] });
       const [amount, p] = await pub.readContract({ address: oracle, abi: oracleAbi, functionName: "assetForUsd8", args: [erc(tout), usd8, 0n] });
       return { out: amount, marketClosed: p.marketClosed };
     } catch { return { out: null, marketClosed: false }; }
@@ -157,12 +157,12 @@ export function swapper(cfg: Config, oc: Onchain) {
       };
       let hash: Hex;
       if (route.id === "aqua") {
-        if (tout.address === USDG) {
+        if (tout.address === USDC) {
           await approve(liquidity!);
           await pub.simulateContract({ account, address: liquidity!, abi: liquidityAbi, functionName: "sellExactAsset", args: [inAddr, amountIn, minOut, me] });
           hash = await send("Selling to the Aqua maker", { address: liquidity!, abi: liquidityAbi, functionName: "sellExactAsset", args: [inAddr, amountIn, minOut, me], chain, account });
         } else {
-          // Exact-out buy from the best maker: route.out of the asset for at most amountIn USDG.
+          // Exact-out buy from the best maker: route.out of the asset for at most amountIn USDC.
           await approve(liquidity!);
           const args = [erc(tout), route.out, amountIn, me] as const;
           await pub.simulateContract({ account, address: liquidity!, abi: liquidityAbi, functionName: "buyFromMakers", args });
@@ -190,7 +190,7 @@ export function swapper(cfg: Config, oc: Onchain) {
 }
 export type Swapper = ReturnType<typeof swapper>;
 
-/** Universal Router V4_SWAP input: SWAP_EXACT_IN_SINGLE, SETTLE_ALL, TAKE_ALL. Robinhood's router (v4-periphery with
+/** Universal Router V4_SWAP input: SWAP_EXACT_IN_SINGLE, SETTLE_ALL, TAKE_ALL. Base's router (v4-periphery with
  *  per-hop price limits) reads an extra uint256 before hookData; 0 means no limit beyond amountOutMinimum. */
 function v4SwapInput(key: PoolKey, zeroForOne: boolean, tokenIn: Address, tokenOut: Address, amountIn: bigint, minOut: bigint): Hex {
   const poolKey = { type: "tuple", components: [{ name: "currency0", type: "address" }, { name: "currency1", type: "address" }, { name: "fee", type: "uint24" }, { name: "tickSpacing", type: "int24" }, { name: "hooks", type: "address" }] } as const;

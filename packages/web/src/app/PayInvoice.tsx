@@ -20,8 +20,8 @@ export const invoiceIdIn = (s: string) => /0x[0-9a-fA-F]{64}/.exec(s)?.[0] as He
 /** The four ways to pay, in Noren's order. The checkout uses the same ids (`#/pay/<id>?m=<id>`). */
 export const WAYS = [
   { id: "private", title: "Pay privately", sub: "USDC from your private balance. The shop never learns who paid.", tag: "Private" },
-  { id: "usdc", title: "Pay with USDC", sub: "From your public wallet on Arc.", tag: "Public" },
-  { id: "stocks", title: "Pay with stocks or crypto", sub: "Any Stock Token you hold, or ETH, sold to the best price for the shop's USDG.", tag: "Public" },
+  { id: "usdc", title: "Pay with USDC", sub: "From your public wallet on Base.", tag: "Public" },
+  { id: "stocks", title: "Pay with stocks or crypto", sub: "Any Coinbase stock you hold, or ETH, sold to the best price for the shop's USDC.", tag: "Public" },
   { id: "later", title: "Pay in 3 / Pay later, privately", sub: "From your credit line. Pay later, privately keeps you hidden from the shop.", tag: "Private option" },
 ] as const;
 
@@ -89,7 +89,7 @@ export function PayInvoice({ w, initial, onDone }: { w: Wallet; initial?: string
   const shop = view?.merchantName || "this shop";
 
   const TOP_UP = 20_000_000n;
-  // A wallet that already holds 20 USDC on the Arc fork shields it; otherwise the fork faucet (once per address) funds it.
+  // A wallet that already holds 20 USDC on the Base fork shields it; otherwise the fork faucet (once per address) funds it.
   const hasPublic = w.arcUsdc !== null && w.arcUsdc >= TOP_UP;
   const topUp = async () => {
     setNote(null);
@@ -97,7 +97,7 @@ export function PayInvoice({ w, initial, onDone }: { w: Wallet; initial?: string
       walletRef.current ??= await loadWallet(w.cfg);
       const address = walletRef.current.address;
       if (!hasPublic) {
-        setBusy("Getting test USDC on the Arc fork…");
+        setBusy("Getting test USDC on the Base fork…");
         try { await api.faucet(address); }
         catch (e) {
           if (!/Faucet already used/i.test(msgOf(e))) throw e;
@@ -163,7 +163,7 @@ export function PayInvoice({ w, initial, onDone }: { w: Wallet; initial?: string
                     <dl className="nk-rows">
                       {proofSec !== null && <><dt>Proof made on this device</dt><dd>{proofSec.toFixed(2)} s</dd></>}
                       {total !== null && <><dt>Tap to paid</dt><dd>{total.toFixed(1)} s</dd></>}
-                      <dt>Transaction</dt><dd><TxLink chain="arc" cfg={w.cfg} hash={view.paymentTx} n={6} /></dd>
+                      <dt>Transaction</dt><dd><TxLink chain="base" cfg={w.cfg} hash={view.paymentTx} n={6} /></dd>
                     </dl>
                   </div>
                 ) : !payable ? <p className="nk-err">This link is {view.status}. Ask the shop for a new one; nothing was charged.</p> : (
@@ -184,7 +184,7 @@ export function PayInvoice({ w, initial, onDone }: { w: Wallet; initial?: string
                       ))}
                     </div>
                     {!enough && bal && !working && (
-                      <div className="nk-setup" role="status"><span className="nk-tag">Top up first</span><b>Your private balance is {usdc(bal.approved)} USDC.</b><p>{hasPublic ? `Your wallet holds ${usdc(w.arcUsdc!)} USDC on Arc: move 20 into your private balance.` : "Test network: get fork USDC and move 20 into your private balance in one step."}</p>
+                      <div className="nk-setup" role="status"><span className="nk-tag">Top up first</span><b>Your private balance is {usdc(bal.approved)} USDC.</b><p>{hasPublic ? `Your wallet holds ${usdc(w.arcUsdc!)} USDC on Base: move 20 into your private balance.` : "Test network: get fork USDC and move 20 into your private balance in one step."}</p>
                         <button className="nk-btn ink" disabled={!!busy} onClick={topUp}>{busy ? <><Spin /> {busy}</> : hasPublic ? "Shield 20 USDC from your wallet" : "Add 20 test USDC privately"}</button></div>
                     )}
                     <ol className="nk-steps" aria-label="Private payment steps">

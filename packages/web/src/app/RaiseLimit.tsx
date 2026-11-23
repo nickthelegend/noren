@@ -1,8 +1,8 @@
 /**
  * "Raise your limit": the tasks that each raise this wallet's credit limit, with real state and the limit before and
  * after each one. Nothing here is a made-up number:
- * - NorenReputation (Robinhood Chain): points, milestones, tierTable (LTV 66/70/75/80%), the World ID nullifier and the
- *   starter line; NorenBorrow.securedCapacityUsdg(me, ltv) prices this wallet's deposits at any tier's LTV, so "after"
+ * - NorenReputation (Base): points, milestones, tierTable (LTV 66/70/75/80%), the verified-human nullifier (a Coinbase
+ *   Verified Account attestation uid); NorenBorrow.securedCapacityUsdc(me, ltv) prices this wallet's deposits at any tier's LTV, so "after"
  *   is the contract's own math at the tier the task unlocks (the same rule as NorenReputation.breakdownOf).
  * - The history underwriter's /score: the Pay-in-3 line it would sign now and with a verified Reclaim proof.
  * - The Noren server's /reclaim routes: whether Reclaim is configured, the QR request and the verified claim.
@@ -11,7 +11,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import qrcode from "qrcode-generator";
 import { parseAbi, type Address, type Hex } from "viem";
-import { VerifyHuman } from "@noren/world-id/react";
 import { SERVER } from "../api";
 import { Copy, msgOf } from "../ui";
 import { TxLink } from "../tx";
@@ -25,14 +24,14 @@ import { SetupCard, Skel, Spin, pop } from "./kit";
 const extraAbi = parseAbi([
   "function nullifierOf(address account) view returns (bytes32)",
   "function attestationsOf(address account) view returns (uint8 tier, uint256 kinds, uint8 count)",
-  "function securedCapacityUsdg(address who, uint16 ltvBps) view returns (uint256)",
+  "function securedCapacityUsdc(address who, uint16 ltvBps) view returns (uint256)",
 ]);
 /** Points a private attestation adds: MAX_KIND_POINTS (25) at the server's fixed weight of 10,000 bps for every kind. */
 const POINTS_KIND = 25n, POINTS_ON_TIME = 10n, POINTS_LOAN = 25n;
 const M_HUMAN = 1n, M_ON_TIME_3 = 1n << 3n, M_LOAN_1 = 1n << 4n, M_ATTESTED_REPAYMENT = 1n << 7n;
 /** NorenReputation attestation kinds (KIND_*). */
-const K = { worldId: 0, creditScore: 1, kyc: 2, balance: 3, identity: 4, onchainRepayment: 5 } as const;
-const KIND_LABEL = ["World ID", "credit score", "exchange KYC", "balance", "identity", "on-chain repayments"];
+const K = { verifiedHuman: 0, creditScore: 1, kyc: 2, balance: 3, identity: 4, onchainRepayment: 5 } as const;
+const KIND_LABEL = ["Coinbase Verification", "credit score", "exchange KYC", "balance", "identity", "on-chain repayments"];
 const hasKind = (kinds: bigint, k: number) => ((kinds >> BigInt(k)) & 1n) === 1n;
 
 type TierRow = { ltvBps: number; minPoints: number; needsHuman: boolean; needsRepayment: boolean };
@@ -52,7 +51,7 @@ function tierFor(r: Rep, points: bigint, human: boolean, milestones: bigint) {
 const limitAt = (r: Rep, tier: number, human: boolean) => r.caps[tier] + (human ? r.starter : 0n);
 
 async function readRep(w: Wallet, rep: Address, borrow: Address): Promise<Rep> {
-  const { pub } = w.oc.robinhood();
+  const { pub } = w.oc.base();
   const me = w.oc.address;
   const [b, limit, starter, nullifier, att, ...tiers] = await Promise.all([
     pub.readContract({ address: rep, abi: reputationAbi, functionName: "breakdownOf", args: [me] }),
@@ -63,7 +62,7 @@ async function readRep(w: Wallet, rep: Address, borrow: Address): Promise<Rep> {
     ...[0, 1, 2, 3].map((t) => pub.readContract({ address: rep, abi: reputationAbi, functionName: "tierTable", args: [t] })),
   ]) as [any, readonly [bigint, bigint, bigint], bigint, Hex, readonly [number, bigint, number], ...any[]];
   const rows: TierRow[] = tiers.map((t) => ({ ltvBps: Number(t.ltvBps), minPoints: Number(t.minPoints), needsHuman: t.needsHuman, needsRepayment: t.needsRepayment }));
-  const caps = await Promise.all(rows.map((t) => pub.readContract({ address: borrow, abi: extraAbi, functionName: "securedCapacityUsdg", args: [me, t.ltvBps] })));
+  const caps = await Promise.all(rows.map((t) => pub.readContract({ address: borrow, abi: extraAbi, functionName: "securedCapacityUsdc", args: [me, t.ltvBps] })));
   return { points: b.points, tier: Number(b.tier), ltvBps: Number(b.ltvBps), human: b.verifiedHuman, nullifier, kinds: att[1], onTime: Number(b.onTime), repaidLoans: Number(b.repaidLoans), milestones: b.milestones, tiers: rows, caps, starter, total: limit[0], secured: limit[1] };
 }
 
@@ -82,9 +81,9 @@ export function RaiseLimit({ w, u, nonce, onVerified }: { w: Wallet; u: Underwri
     return () => { on = false; };
   }, [w.tick, nonce, repAddr, borrow]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!repAddr || !borrow) return <section className="nk-card" aria-label="Raise your limit"><div className="nk-card-h"><div><b>Raise your limit</b><p>Tasks that each raise your credit limit</p></div></div><div className="nk-pad"><SetupCard title="NorenReputation isn't deployed on this stack" text="The tasks read NorenReputation and NorenBorrow on the Robinhood Chain mainnet snapshot. Start everything with pnpm dev:all." code="pnpm dev:all" /></div></section>;
+  if (!repAddr || !borrow) return <section className="nk-card" aria-label="Raise your limit"><div className="nk-card-h"><div><b>Raise your limit</b><p>Tasks that each raise your credit limit</p></div></div><div className="nk-pad"><SetupCard title="NorenReputation isn't deployed on this stack" text="The tasks read NorenReputation and NorenBorrow on the Base fork. Start everything with pnpm dev:all." code="pnpm dev:all" /></div></section>;
 
-  // World ID: a private attestation (kind 0, +25 points) that also makes the wallet a verified human.
+  // Coinbase Verification: a private attestation (kind 0, +25 points) that also makes the wallet a verified human.
   const human = r ? (() => { const pts = r.points + (r.human ? 0n : POINTS_KIND); const t = tierFor(r, pts, true, r.milestones | M_HUMAN); return { done: r.human, after: limitAt(r, t, true), tier: t }; })() : null;
   // Repay on time: three on-time Pay-in-3 installments (+10 each), a NorenBorrow loan repaid in full (+25), and the
   // attester's ONCHAIN_REPAYMENT attestation once it has read them (+25, the repayment milestone for 80%).
@@ -112,24 +111,24 @@ export function RaiseLimit({ w, u, nonce, onVerified }: { w: Wallet; u: Underwri
             <div><small>Credit limit now</small><b>{usd(r.total)}</b></div>
             <div><small>Tier · LTV</small><b>{r.tier} · {ltv(r.ltvBps)}</b></div>
             <div><small>Points</small><b>{r.points.toString()}</b></div>
-            <div><small>Starter line</small><b>{r.human ? usd(r.starter) : "–"}</b></div>
+            <div><small>Verified</small><b>{r.human ? "Yes" : "–"}</b></div>
           </div>
           <ol className="nk-tasks">
-            <Task id="world" open={open} setOpen={setOpen} mark="WORLD" done={!!human?.done}
-              title="Verify you're human with World ID" sub={human?.done ? `Verified human · ${hasKind(r.kinds, K.worldId) ? "private attestation on NorenReputation (proof type only)" : `nullifier ${r.nullifier.slice(0, 10)}… in NorenReputation`}` : `+25 points as a private attestation, unlocks tier ${human?.tier} (${ltv(r.tiers[human?.tier ?? 0].ltvBps)} LTV) and a ${usd(r.starter)} starter line on Arc`}
+            <Task id="coinbase" open={open} setOpen={setOpen} mark="BASE" done={!!human?.done}
+              title="Verify with Coinbase" sub={human?.done ? `Verified human · ${hasKind(r.kinds, K.verifiedHuman) ? "private attestation on NorenReputation (proof type only)" : `attestation ${r.nullifier.slice(0, 10)}… in NorenReputation`}` : `+25 points as a private attestation, unlocks tier ${human?.tier} (${ltv(r.tiers[human!.tier].ltvBps)} LTV)`}
               before={usd(r.total)} after={human?.done ? null : usd(human!.after)} afterNote={human?.done ? undefined : `LTV ${ltv(r.ltvBps)} → ${ltv(r.tiers[human!.tier].ltvBps)}`} cta={human?.done ? undefined : "Verify"}>
-              <p className="nk-fine" style={{ margin: "0 0 10px" }}>Production World ID: tap <b>Verify with World ID</b>; on a computer a QR code appears. Scan it with <b>World App</b> and finish the check on your phone. Noren keeps only the nullifier.</p>
-              <VerifyHuman serverUrl={SERVER} wallet={w.oc.address} onResult={() => { onVerified(); w.refresh(); }} />
+              <p className="nk-fine" style={{ margin: "0 0 10px" }}>Coinbase Verifications are attestations on Base that this wallet belongs to a verified Coinbase account. Noren reads them on-chain and keeps only the attestation id. Verify at <a href="https://www.coinbase.com/onchain-verify" target="_blank" rel="noreferrer">coinbase.com/onchain-verify</a>, then check here. Not available to US users.</p>
+              <CoinbaseVerify w={w} onDone={() => { onVerified(); w.refresh(); }} />
             </Task>
-            <Task id="ontime" open={open} setOpen={setOpen} mark="ROBINHOOD" done={!!ontime?.done}
-              title="Repay on time" sub={ontime?.done ? `${r.onTime} on-time installments · ${r.repaidLoans} loans repaid · recorded on-chain as a private repayment attestation` : `${Math.min(r.onTime, 3)} of 3 on-time Pay-in-3 installments (+10 each) · ${Math.min(r.repaidLoans, 1)} of 1 loan repaid (+25) · then the attester records them (+25). Unlocks tier ${ontime?.tier} (${ltv(r.tiers[ontime?.tier ?? 0].ltvBps)} LTV)${!r.human ? "; with World ID it reaches the top tier" : ""}`}
+            <Task id="ontime" open={open} setOpen={setOpen} mark="BASE_STOCKS" done={!!ontime?.done}
+              title="Repay on time" sub={ontime?.done ? `${r.onTime} on-time installments · ${r.repaidLoans} loans repaid · recorded on-chain as a private repayment attestation` : `${Math.min(r.onTime, 3)} of 3 on-time Pay-in-3 installments (+10 each) · ${Math.min(r.repaidLoans, 1)} of 1 loan repaid (+25) · then the attester records them (+25). Unlocks tier ${ontime?.tier} (${ltv(r.tiers[ontime?.tier ?? 0].ltvBps)} LTV)${!r.human ? "; with a Coinbase Verification it reaches the top tier" : ""}`}
               before={usd(r.total)} after={ontime?.done || ontime!.after === r.total ? null : usd(ontime!.after)} afterNote={ontime?.done || ontime!.after === r.total ? undefined : `LTV ${ltv(r.ltvBps)} → ${ltv(r.tiers[ontime!.tier].ltvBps)}`} cta={ontime?.done ? undefined : "How"}>
               <p className="nk-fine" style={{ margin: 0 }}>Choose <b>Pay in 3</b> at a Noren checkout and pay each installment by its due date (NorenCredit records it). A NorenBorrow loan repaid in full adds 25 points. Late payments cost 15 points, liquidations 60.{ontime && ontime.after === r.total && !ontime.done ? " At your current points this milestone alone doesn't move your tier yet; it is required for the top tier (80% LTV)." : ""}</p>
               {ontime?.eligible && !ontime.done ? <AttestRepayment w={w} onDone={onVerified} /> : <button type="button" className="nk-cta soft" onClick={() => { location.hash = "#/app/pay"; }}>Go to Pay</button>}
             </Task>
             <ReclaimTask w={w} u={u} open={open} setOpen={setOpen} ltvMove={reclaimAfter && r ? { before: usd(r.total), after: reclaimAfter.after > r.total ? usd(reclaimAfter.after) : null, note: `LTV ${ltv(r.ltvBps)} → ${ltv(r.tiers[reclaimAfter.tier].ltvBps)}`, kinds: reclaimKinds } : null} />
             <Task id="lock" open={open} setOpen={setOpen} mark="NVDA" done={r.secured > 0n}
-              title="Lock collateral" sub={r.secured > 0n ? `Your deposits back ${usd(r.secured)} at ${ltv(r.ltvBps)} LTV` : `Deposit Stock Tokens or ETH in Earn: each $100 adds ${usd(lockAdd)} at your ${ltv(r.ltvBps)} LTV`}
+              title="Lock collateral" sub={r.secured > 0n ? `Your deposits back ${usd(r.secured)} at ${ltv(r.ltvBps)} LTV` : `Deposit Coinbase stocks or ETH in Earn: each $100 adds ${usd(lockAdd)} at your ${ltv(r.ltvBps)} LTV`}
               before={usd(r.total)} after={`${usd(r.total + lockAdd)}`} afterNote={`per $100 locked at ${ltv(r.ltvBps)}`} cta="Deposit">
               <p className="nk-fine" style={{ margin: 0 }}>Limit = collateral value × your tier's LTV. Collateral stays yours and earns in a 1inch Aqua maker vault; NorenBorrow lends against it at your tier's LTV, priced by Chainlink.</p>
               <LockCalc r={r} />
@@ -152,7 +151,7 @@ function AttestRepayment({ w, onDone }: { w: Wallet; onDone: () => void }) {
     try {
       const r = await fetch(`${SERVER}/reputation/attest-repayment`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: w.oc.address }) }).then((x) => x.json());
       if (r.status !== "recorded") throw new Error(r.reason ?? r.error ?? "not recorded");
-      setMsg({ t: <>Recorded on-chain: proof type only, no personal data · <TxLink chain="robinhood" hash={r.tx} n={4} /></> }); onDone(); w.refresh();
+      setMsg({ t: <>Recorded on-chain: proof type only, no personal data · <TxLink chain="base" hash={r.tx} n={4} /></> }); onDone(); w.refresh();
     } catch (e) { setMsg({ t: msgOf(e), bad: true }); } finally { setBusy(false); }
   };
   return (
@@ -174,7 +173,7 @@ function OnchainRecords({ w, nonce }: { w: Wallet; nonce: number }) {
   if (!list?.length) return null;
   return (
     <ul className="nk-onchain" aria-label="Recorded on-chain">
-      {list.map((a) => <li key={a.tx + a.kind}><span className="nk-check">✓</span><span><b>{KIND_LABEL[a.kind] ?? `kind ${a.kind}`}</b><small>Recorded on-chain: proof type only, no personal data</small></span><TxLink chain="robinhood" hash={a.tx} n={4} /></li>)}
+      {list.map((a) => <li key={a.tx + a.kind}><span className="nk-check">✓</span><span><b>{KIND_LABEL[a.kind] ?? `kind ${a.kind}`}</b><small>Recorded on-chain: proof type only, no personal data</small></span><TxLink chain="base" hash={a.tx} n={4} /></li>)}
     </ul>
   );
 }
@@ -240,7 +239,7 @@ const pctLtv = (ratioBps: number) => `${Math.round(1_000_000 / ratioBps)}%`;
 function OnchainNote({ o }: { o?: Onchain }) {
   if (!o) return null;
   return o.status === "recorded"
-    ? <small className="nk-rc-chain">Recorded on-chain: proof type only, no personal data · <TxLink chain="robinhood" hash={o.tx} n={4} /></small>
+    ? <small className="nk-rc-chain">Recorded on-chain: proof type only, no personal data · <TxLink chain="base" hash={o.tx} n={4} /></small>
     : <small className="nk-rc-chain off">Not on-chain yet: {o.reason}</small>;
 }
 
@@ -255,7 +254,7 @@ function ReclaimTask({ w, u, open, setOpen, ltvMove }: { w: Wallet; u: Underwrit
   const max = s?.maxPoints ?? 20;
   const full = !!s && s.points >= max;
   // Each proof kind is a private attestation (+25 points) on NorenReputation, so it moves the stock LTV like the others.
-  const before = ltvMove?.before ?? (u ? usd(u.limitUsdg) : "…");
+  const before = ltvMove?.before ?? (u ? usd(u.limitUsdc) : "…");
   const after = full ? null : ltvMove?.after ?? null;
   const ltvNote = ltvMove?.note ?? "";
   void pctLtv;
@@ -346,5 +345,27 @@ function ReclaimModal({ w, provider, onClose, onDone }: { w: Wallet; provider: P
         )}
       </motion.div>
     </motion.div>
+  );
+}
+
+/** "Verify with Coinbase": the Noren server reads this wallet's Coinbase Verified Account attestation on Base (EAS) and,
+ *  if it is valid and not US, records the verified-human milestone on NorenReputation. Every result is the server's. */
+function CoinbaseVerify({ w, onDone }: { w: Wallet; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState<{ ok: boolean; text: ReactNode } | null>(null);
+  const run = async () => {
+    setBusy(true); setRes(null);
+    try {
+      const r = await fetch(`${SERVER}/reputation/coinbase-verified`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: w.oc.address }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) { setRes({ ok: true, text: <>Verified{j.verifyHumanTx ? <> (tx <TxLink chain="base" hash={j.verifyHumanTx} />)</> : null}. Your limit is updated.</> }); onDone(); }
+      else setRes({ ok: false, text: j.error ?? j.reason ?? `HTTP ${r.status}` });
+    } catch (e) { setRes({ ok: false, text: msgOf(e) }); } finally { setBusy(false); }
+  };
+  return (
+    <div className="nk-col" style={{ gap: 8 }}>
+      <button type="button" className="nk-cta" disabled={busy} onClick={run}>{busy ? <><Spin /> Reading Coinbase Verifications on Base…</> : <><Mark id="BASE" size={16} /> Check my Coinbase Verification</>}</button>
+      {res && <div className={res.ok ? "nk-ok" : "nk-err"} role="status">{res.text}</div>}
+    </div>
   );
 }

@@ -6,16 +6,12 @@
  */
 import { useEffect, useRef, type ReactNode } from "react";
 import { PrivyProvider, useLogin, usePrivy, useWallets } from "@privy-io/react-auth";
-import { defineChain, type Address } from "viem";
-import { arcTestnet } from "@noren/core";
-import { CCTP_CHAINS } from "@noren/cctp";
+import { type Address } from "viem";
+import { baseMainnet, localFork } from "@noren/core";
 import { PRIVY_APP_ID, registerPrivyActions, setPrivy, type Eip1193, type PrivyActions } from "./signer";
 
-const robinhoodTestnet = defineChain({ id: 46630, name: "Robinhood Chain Testnet", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: ["https://rpc.testnet.chain.robinhood.com"] } }, blockExplorers: { default: { name: "Explorer", url: "https://explorer.testnet.chain.robinhood.com" } }, testnet: true });
-// The local Robinhood Chain fork (pnpm dev:all, port 8646) keeps mainnet's chain ID 4663. Arc's fork keeps 5042002.
-const robinhoodFork = defineChain({ id: 4663, name: "Robinhood Chain · mainnet snapshot", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: ["http://127.0.0.1:8646"] } }, testnet: true });
-const cctpSources = Object.values(CCTP_CHAINS).filter((c) => c.chainId !== arcTestnet.id && c.chainId !== robinhoodTestnet.id)
-  .map((c) => defineChain({ id: c.chainId, name: c.name, nativeCurrency: { name: c.gas, symbol: c.gas, decimals: 18 }, rpcUrls: { default: { http: [c.rpcUrl] } }, blockExplorers: { default: { name: "Explorer", url: c.explorer } }, testnet: true }));
+// One chain: Base. The local fork (pnpm dev:all, port 8645) keeps Base's chain ID 8453, so Privy only knows Base.
+void localFork;
 
 const embedded = (t: string) => t === "privy" || t === "privy-v2";
 
@@ -67,8 +63,8 @@ export default function NorenPrivy({ children }: { children: ReactNode }) {
         },
         loginMethods: ["email", "wallet"],
         embeddedWallets: { ethereum: { createOnLogin: "all-users" }, showWalletUIs: true },
-        defaultChain: arcTestnet,
-        supportedChains: [arcTestnet, robinhoodTestnet, robinhoodFork, ...cctpSources],
+        defaultChain: baseMainnet,
+        supportedChains: [baseMainnet],
       }}
     >
       <Bridge />
