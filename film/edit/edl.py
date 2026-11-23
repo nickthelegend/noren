@@ -17,51 +17,51 @@ CLOCK = "Fork clock moved 48 h · fork only"
 PHONE = {"home", "protect", "settle", "credit", "gifts"}
 
 # Beats: (scene, take, [(in, out), ...], zoom, network, captions); captions = (seconds from the beat's start, duration, text)
+# v3 (Nov 23): opens on the live Android app, then the chargeback story, a protected payment refunded in days, the Secret
+# Santa draw and unwrap, credit against stocks, and paying a shop with stocks on the web. Phone takes: adb screenrecord
+# on the emulator (release APK) against `pnpm dev:all`, Nov 23.
 BEATS = [
-    # 02-06 the Noren app on Android (live on the Base fork)
-    ("home", "m1-home", [(0.0, 16.0)], None, PHONE_NET, [(0.3, 7.6, "One balance: USDC · <em>Coinbase stocks</em> at the Chainlink price · credit"), (8.2, 7.6, "Every number read live from Base (a fork of mainnet)")]),
-    ("protect", "m2-protect", [(4.0, 8.0)], None, PHONE_NET, [(0.1, 3.8, "Card dispute: ~100 days · Noren: <em>5 days at most</em>")]),
-    ("protect", "m2-protect", [(12.0, 27.0)], None, PHONE_NET, [(0.1, 6.8, "A protected merchant: 7-day window · 10% penalty · bond-backed"), (7.2, 7.6, "Pay 120 {usdc} USDC with protection")]),
-    ("protect", "m2-protect", [(28.0, 31.0)], None, PHONE_NET, [(0.1, 2.8, "Paid, <em>protected</em>: the merchant's bond backs it")]),
-    ("protect", "m2-protect", [(46.0, 49.0), (54.0, 58.0)], None, PHONE_NET, [(0.1, 6.8, "Nothing delivered: <em>one tap</em> opens a dispute")]),
-    ("protect", "m2-protect", [(62.0, 66.0)], None, PHONE_NET, [(0.1, 3.8, "The evidence stays on the phone; only its hash goes on-chain")]),
-    ("protect", "m2-protect", [(76.0, 84.0)], None, PHONE_NET, [(0.1, 7.8, "Merchant must answer in <em>48 h</em>, or the buyer is refunded")]),
-    ("settle", "m3-settle", [(0.0, 4.0)], None, CLOCK, [(0.1, 3.8, "Fork clock moved 48 h (fork only): the merchant never answered")]),
-    ("settle", "m3-settle", [(6.0, 12.0)], None, PHONE_NET, [(0.1, 5.8, "Anyone can settle: <em>resolveByDefault</em>")]),
-    ("settle", "m3-settle", [(14.0, 20.0)], None, PHONE_NET, [(0.1, 5.8, "Refunded: 120 {usdc} + 12 slashed from the bond")]),
-    ("settle", "m3-settle", [(30.0, 42.0)], None, PHONE_NET, [(0.1, 11.8, "The merchant's public record: <em>lost by default 1</em> · slashed 12 USDC")]),
-    ("credit", "m4-credit", [(5.0, 14.0)], None, PHONE_NET, [(0.1, 8.8, "Credit against stocks: lock 1 {nvda} NVDAc, limit <em>84.49 USDC</em> at 66%")]),
-    ("credit", "m4-credit", [(18.0, 21.0), (22.0, 27.0)], None, PHONE_NET, [(0.1, 2.8, "The underwriter signs the terms"), (3.1, 4.8, "Line live on Base: <em>84.48 USDC</em>")]),
-    ("gifts", "m5-gifts", [(4.0, 8.0)], None, PHONE_NET, [(0.1, 3.8, "Gifts")]),
-    ("gifts", "m5-gifts", [(20.0, 28.0), (30.0, 34.0)], None, PHONE_NET, [(0.1, 7.8, "Time-lock: 1 {nvda} NVDAc opens on a date, dividends reinvested"), (8.1, 3.8, "One link: whoever opens it can claim")]),
-    ("gifts", "m5-gifts", [(52.0, 58.0), (62.0, 66.0)], None, PHONE_NET, [(0.1, 5.8, "Secret Santa: a $20 budget, reveal on Dec 25"), (6.1, 3.8, "One invite link for the whole circle")]),
-    # 07-10 the web: landing, Noren Merchant, Aubelle, pay with stocks
-    ("intro", "landing4", [(0.0, 9.0)], None, SITE, [(0.2, 8.6, "noren on the web: the payment network for merchants and their shops")]),
-    ("merchant", "merchant3", [(0.8, 4.8)], None, FORK, [(0.1, 3.8, "Not for US users: every visitor confirms it once")]),
-    ("merchant", "merchant3", [(6.4, 9.4)], None, FORK, [(0.1, 2.8, "Juhu Chai House signs in: Privy (email or wallet)")]),
-    ("merchant", "merchant3", [(10.0, 13.4)], None, FORK, [(0.1, 3.2, "demo: an injected test wallet · SIWE, no transaction")]),
-    ("merchant", "merchant3", [(13.6, 22.8)], None, FORK, [(0.1, 9.0, "Store registered on Base: <em>NorenCheckout.registerMerchant</em>")]),
-    ("merchant", "merchant3", [(26.4, 29.6)], None, FORK, [(0.1, 3.0, "A payment link, priced in USDC")]),
-    ("merchant", "merchant3", [(30.4, 34.0)], None, FORK, [(0.1, 3.4, "API keys: the secret is shown once <em>(redacted)</em>")]),
-    ("shop", "shop6", [(3.6, 15.2)], None, FORK, [(0.1, 4.0, "<em>Riya</em> shops at Aubelle, a demo boutique"), (4.3, 7.2, "Pick a dress · size S · add to bag")]),
-    ("shop", "shop6", [(17.8, 23.4)], None, FORK, [(0.1, 5.4, "The bag → <em>Checkout with Noren</em>")]),
+    # 01 the Noren app, live (m7-home: Home, the stock list, back up, Gifts)
+    ("home", "m7-home", [(0.0, 13.2)], None, PHONE_NET, [(0.3, 6.2, "Noren on Android, live on a <em>Base mainnet fork</em>"), (6.8, 6.2, "One balance: USDC · <em>Coinbase stocks</em> at the Chainlink price · credit")]),
+    # 03 a protected payment, then a dispute (m8-dispute)
+    ("protect", "m8-dispute", [(0.0, 3.0)], None, PHONE_NET, [(0.1, 2.8, "Pay: merchants that offer <em>protection</em>")]),
+    ("protect", "m8-dispute", [(6.0, 11.0)], None, PHONE_NET, [(0.1, 4.8, "The demo merchant's terms: 7-day window · 10% penalty · a staked bond")]),
+    ("protect", "m8-dispute", [(15.0, 19.0)], None, PHONE_NET, [(0.1, 3.8, "Pay 120 {usdc} USDC with protection")]),
+    ("protect", "m8-dispute", [(20.0, 24.0)], None, PHONE_NET, [(0.1, 3.8, "Paid, <em>protected</em>: the merchant's bond backs it")]),
+    ("protect", "m8-dispute", [(39.0, 46.0), (51.0, 57.0)], None, PHONE_NET, [(0.1, 6.8, "Nothing delivered: <em>one tap</em> opens a dispute"), (7.1, 5.8, "Only a hash of the evidence goes on-chain")]),
+    ("protect", "m8-dispute", [(68.0, 73.0)], None, PHONE_NET, [(0.1, 4.8, "The merchant must answer in <em>48 h</em>, or the buyer is refunded")]),
+    # 04 refunded in days (m9-settle, after the fork's clock moved 48 h)
+    ("settle", "m9-settle", [(0.0, 6.0)], None, CLOCK, [(0.1, 5.8, "<em>Fork clock moved 48 h</em> (fork only): the merchant never answered")]),
+    ("settle", "m9-settle", [(6.0, 12.0)], None, PHONE_NET, [(0.1, 5.8, "Anyone can settle: refunded 120 {usdc} + 12 from the merchant's bond")]),
+    ("settle", "m9-settle", [(27.0, 35.0)], None, PHONE_NET, [(0.1, 7.8, "The merchant's public record: <em>lost by default</em> · 24 USDC slashed")]),
+    ("settle", "m9-settle", [(46.0, 49.7)], None, PHONE_NET, [(0.1, 3.5, "Disputes, read from the chain: median <em>2.0 days</em>")]),
+    # 05 Secret Santa: the draw, a sealed pick, then everyone unwraps together (m6-santa-a, m6b)
+    ("gifts", "m6-santa-a", [(0.0, 8.0)], None, PHONE_NET, [(0.1, 3.8, "Secret Santa #2: <em>4 labelled test wallets</em>, $20 each"), (4.1, 3.8, "Draw names: a committed seed + a block hash")]),
+    ("gifts", "m6-santa-a", [(18.0, 29.0)], None, PHONE_NET, [(0.1, 5.8, "Test wallet 1 sees only its giftee and picks <em>NVIDIA</em>"), (6.1, 4.8, "The pick is sealed on-chain")]),
+    ("gifts", "m6b", [(2.0, 8.0)], None, PHONE_NET, [(0.1, 2.9, "cut: the other wallets seal picks · a real 5-min wait"), (3.1, 2.8, "Test wallet 3 <em>reveals</em> its own sealed pick")]),
+    ("gifts", "m6b", [(15.5, 28.0)], None, PHONE_NET, [(0.1, 4.6, "4 of 4 revealed: <em>unwrap together</em>"), (5.0, 7.3, "Bought as real stock: 0.1447 {nvda} NVDAc for each")]),
+    ("gifts", "m6b", [(34.0, 41.5)], None, PHONE_NET, [(0.1, 7.3, "Who got what: <em>20 USDC</em> to the one who asked for USDC")]),
+    # 06 credit against stocks (m4-credit)
+    ("credit", "m4-credit", [(5.0, 11.0)], None, PHONE_NET, [(0.1, 5.8, "Credit against stocks: lock 1 {nvda} NVDAc, limit <em>84.49 USDC</em> at 66%")]),
+    ("credit", "m4-credit", [(18.0, 21.0), (22.0, 26.0)], None, PHONE_NET, [(0.1, 2.8, "The underwriter signs the terms"), (3.1, 3.8, "Line live on Base: <em>84.48 USDC</em>")]),
+    # 07-08 the web: a shop with the Noren SDK, paid with stocks
+    ("shop", "shop6", [(3.6, 9.0)], None, FORK, [(0.1, 5.2, "<em>Aubelle</em>, a demo shop on the web with the Noren SDK")]),
     ("shop", "shop6", [(34.8, 41.4)], None, FORK, [(0.1, 6.4, "Four ways to pay: private · USDC · <em>stocks</em> · later")]),
-    ("stocks", "stockpay6", [(1.6, 9.0)], None, FORK, [(0.1, 7.2, "Every Coinbase stock you hold, and ETH, at its <em>Chainlink price</em>")]),
     ("stocks", "stockpay6", [(16.8, 23.6)], None, FORK, [(0.1, 6.6, "Pay $148 with 1.154517 {nvda} NVDAc · a <em>1inch Aqua maker</em> buys it")]),
     ("stocks", "stockpay6", [(27.4, 33.6)], None, FORK, [(0.1, 2.6, "Paid with stocks · Aubelle got USDC on Base"), (2.8, 3.3, "Aubelle: paid, confirmed by a <em>signed webhook</em>")]),
 ]
 
-ORDER = ["story", "home", "protect", "settle", "credit", "gifts", "intro", "merchant", "shop", "stocks", "tech"]
-TAGS = {"story": "01 · Why", "home": "02 · Noren app", "protect": "03 · Protected payments", "settle": "04 · Refunded in days",
-        "credit": "05 · Credit against stocks", "gifts": "06 · Gifts", "intro": "07 · Noren on the web", "merchant": "08 · Noren Merchant",
-        "shop": "09 · Aubelle × Noren SDK", "stocks": "10 · Pay with stocks", "tech": "11 · Noren on Base"}
+ORDER = ["home", "story", "protect", "settle", "gifts", "credit", "shop", "stocks", "tech"]
+TAGS = {"home": "01 · Noren app", "story": "02 · Why", "protect": "03 · Protected payments", "settle": "04 · Refunded in days",
+        "gifts": "05 · Secret Santa", "credit": "06 · Credit against stocks", "shop": "07 · Noren on the web",
+        "stocks": "08 · Pay with stocks", "tech": "09 · Noren on Base"}
 STORY_DUR = 22.5
 TECH_DUR = 16.0
 
 # Voice-over (Chatterbox, voice af_nova): (clip, scene, beat number within the scene, seconds after that beat starts).
-VO_AT = [("s1", "story", None, 0.4), ("s2", "story", None, 14.4), ("p1", "home", 0, 0.4), ("d1", "protect", 1, 0.3), ("d2", "protect", 3, 0.2),
-         ("d3", "settle", 0, 0.5), ("c1", "credit", 0, 0.3), ("g1", "gifts", 1, 0.2), ("w1", "intro", 0, 0.3), ("b02", "merchant", 0, 1.0),
-         ("b03", "shop", 0, 0.3), ("b04", "stocks", 0, 0.3), ("b17", "tech", None, 0.4)]
+# e1 is the same recording as s2 (the spine), closing the film.
+VO_AT = [("p1", "home", 0, 0.6), ("s1", "story", None, 0.4), ("s2", "story", None, 14.4), ("d1", "protect", 1, 0.3), ("d2", "protect", 4, 0.2),
+         ("d3", "settle", 0, 0.5), ("g2", "gifts", 0, 0.3), ("c1", "credit", 0, 0.3), ("w2", "shop", 0, 0.3), ("e1", "tech", None, 0.6)]
 
 # ---- derived: segments laid end to end, scene starts, captions
 SEGMENTS, CAPTIONS, SCENES = [], [], []

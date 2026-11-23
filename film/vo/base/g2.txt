@@ -1,0 +1,1 @@
+Secret Santa, on Base. Four labelled test wallets join with one link. The draw mixes the organiser's committed seed with a block hash, and each wallet sees only the person it gifts. Picks stay sealed until everyone unwraps together. Each gift is bought as real NVIDIA stock, or USDC for whoever asked.
