@@ -19,6 +19,13 @@ import { Mark } from "../logos";
 const day = (t: bigint | number) => new Date(Number(t) * 1000).toLocaleDateString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 const linkFor = (id: string) => `${location.origin}${location.pathname}#/pay/${id}`;
 
+const WAYS = [
+  { t: "Pay with stocks", mark: "NVDA", d: "A Coinbase stock at the Chainlink price; a 1inch Aqua maker pays the shop USDC" },
+  { t: "Pay with USDC", mark: "USDC", d: "Straight to the shop on Base" },
+  { t: "Pay on credit", mark: "BASE", d: "From a line against your stocks, now or in 3 parts" },
+  { t: "Pay privately", mark: "KOHAKU", d: "A zero-knowledge proof: the shop never learns who paid" },
+];
+
 export function PayTab({ w }: { w: Wallet }) {
   const [priv, setPriv] = useState<{ approved: bigint; pending: bigint } | null>(null);
   const [privErr, setPrivErr] = useState<string | null>(null);
@@ -30,6 +37,11 @@ export function PayTab({ w }: { w: Wallet }) {
 
   return (
     <div className="nk-col">
+      <Card title="Four ways to pay" sub="Every Noren checkout takes all four. The shop always gets USDC on Base.">
+        <ul className="nk-items">
+          {WAYS.map((x) => <li key={x.t}><Mark id={x.mark} size={28} /><div><b>{x.t}</b><small>{x.d}</small></div></li>)}
+        </ul>
+      </Card>
       <div className="nk-hero" aria-label="Private balance">
         <small className="lg-row"><Mark id="KOHAKU" size={16} />Private balance · Kohaku privacy pool on Base</small>
         <b><i>$</i>{priv ? usdc(priv.approved) : privErr ? "–" : "…"}</b>
