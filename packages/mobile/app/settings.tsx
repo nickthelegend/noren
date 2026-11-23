@@ -152,6 +152,13 @@ export default function Settings() {
           <KV k="Not a US person" v={region ? (region.confirmed ? "Confirmed on this device" : "Not confirmed") : "…"} tone={region?.confirmed ? color.ok : color.kakiInk} />
         </Card>
 
+        <SectionTitle title="Help and legal" />
+        <Card style={{ paddingVertical: 4 }}>
+          <Row title="Help" meta="How paying, credit, refunds and gifts work" onPress={() => router.push("/help")} />
+          <Row title="Terms of use" onPress={() => Linking.openURL(`${WEB}/#/legal/terms`)} />
+          <Row title="Privacy notice" onPress={() => Linking.openURL(`${WEB}/#/legal/privacy`)} />
+        </Card>
+
         <SectionTitle title="Links" />
         <Card style={{ paddingVertical: 4 }}>
           <Row title="Noren web app" meta={`${WEB}/#/app`} onPress={() => Linking.openURL(`${WEB}/#/app`)} />
