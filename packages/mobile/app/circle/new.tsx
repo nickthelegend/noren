@@ -8,6 +8,8 @@ import { useApp } from "../../src/state/AppProvider";
 import { useToast } from "../../src/ui/Toast";
 import { explainError } from "../../src/wallet/WalletProvider";
 import { createCircle, giftsDeployed } from "../../src/chain/gifts";
+import { useChainNow } from "../../src/state/useChainNow";
+import { isFork } from "../../src/lib/config";
 import { day, parseAmount, usdc } from "../../src/lib/format";
 
 const JOIN = [
@@ -15,6 +17,10 @@ const JOIN = [
   { k: "3 days", s: 3 * 86400 },
   { k: "1 week", s: 7 * 86400 },
 ];
+// Fork only: a circle that runs in minutes, so a demo doesn't have to move the fork's clock by days (which would leave
+// every Chainlink price stale and turn each stock pick into USDC). Never offered off the fork.
+const DEMO_JOIN = { k: "5 min · fork demo", s: 300 };
+const DEMO_REVEAL = { k: "+5 min · fork demo", s: 300 };
 const REVEAL = [
   { k: "+1 day", s: 86400 },
   { k: "+1 week", s: 7 * 86400 },
@@ -32,7 +38,10 @@ export default function NewCircle() {
   const [organiserPays, setOrganiserPays] = useState(false);
   const [busy, setBusy] = useState(false);
   const budget = parseAmount(text || "", 6);
-  const now = Math.floor(Date.now() / 1000);
+  const now = useChainNow(5000);
+  const fork = isFork(app.cfg);
+  const joins = fork ? [DEMO_JOIN, ...JOIN] : JOIN;
+  const reveals = fork ? [DEMO_REVEAL, ...REVEAL] : REVEAL;
   const joinUntil = now + join;
   const xmas = Math.floor(Date.UTC(new Date().getUTCFullYear(), 11, 25, 9) / 1000);
   const revealAt = reveal === -1 ? Math.max(xmas, joinUntil + 3600) : joinUntil + reveal;
@@ -83,7 +92,7 @@ export default function NewCircle() {
           Joining closes in
         </Text>
         <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-          {JOIN.map((o) => (
+          {joins.map((o) => (
             <Chip key={o.k} label={o.k} active={join === o.s} onPress={() => setJoin(o.s)} />
           ))}
         </View>
@@ -91,7 +100,7 @@ export default function NewCircle() {
           Reveal day
         </Text>
         <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-          {REVEAL.map((o) => (
+          {reveals.map((o) => (
             <Chip key={o.k} label={o.k} active={reveal === o.s} onPress={() => setReveal(o.s)} />
           ))}
         </View>
