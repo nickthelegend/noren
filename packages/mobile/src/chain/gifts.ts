@@ -279,12 +279,17 @@ export async function giftBlock(oc: Onchain, id: bigint): Promise<bigint | null>
 /** A B20 stock's dividend multiplier now, and at `blockNumber` (cash dividends are reinvested by raising it). */
 export const stockMultiplier = (oc: Onchain, token: Address, blockNumber?: bigint) =>
   oc.pub.readContract({ address: token, abi: b20Abi, functionName: "multiplier", ...(blockNumber ? { blockNumber } : {}) }) as Promise<bigint>;
-/** For a stock gift: the multiplier now and at the gift's block (equal → "+0.00% so far"). */
+/**
+ * For a stock gift: the multiplier now and when it was given (equal → "+0.00% so far"). NorenGifts records the
+ * multiplier at gift time (multiplierAtGift), so this is two current reads; only gifts made before that change fall
+ * back to reading the stock at the gift's block, which needs an archive node.
+ */
 export async function giftMultipliers(oc: Onchain, g: Gift): Promise<{ now: bigint; atGift: bigint } | null> {
+  const [now, recorded] = await Promise.all([stockMultiplier(oc, g.token), read<bigint>(oc, "multiplierAtGift", [g.id]).catch(() => 0n)]);
+  if (recorded > 0n) return { now, atGift: recorded };
   const block = await giftBlock(oc, g.id);
   if (block === null) return null;
-  const [now, atGift] = await Promise.all([stockMultiplier(oc, g.token), stockMultiplier(oc, g.token, block)]);
-  return { now, atGift };
+  return { now, atGift: await stockMultiplier(oc, g.token, block) };
 }
 
 // ---------------------------------------------------------------- market-lock gifts
