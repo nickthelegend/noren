@@ -93,8 +93,9 @@ contract Deploy is Script {
     NorenCreditLens lens = new NorenCreditLens{salt: SALT}(credit);
     // Buyer protection (escrow or merchant bond, 48 h reply, 72 h arbiter); no owner, no admin key.
     NorenProtect protect = new NorenProtect{salt: SALT}();
-    // UMA Optimistic Oracle V3 on Base as an arbiter a merchant can name (ASSERT_TRUTH2, USDC bond, 2 h liveness).
-    NorenUmaArbiter umaArbiter = new NorenUmaArbiter{salt: SALT}(protect, IOptimisticOracleV3(BM.UMA_OOV3), IERC20(BM.USDC), 2 hours, 'ASSERT_TRUTH2');
+    // UMA Optimistic Oracle V3 on Base as an arbiter a merchant can name (ASSERT_TRUTH2, USDC bond). Liveness is 24 h:
+    // long enough for a buyer to dispute a merchant-side assertion, short enough to settle inside the 72 h ruling window.
+    NorenUmaArbiter umaArbiter = new NorenUmaArbiter{salt: SALT}(protect, IOptimisticOracleV3(BM.UMA_OOV3), IERC20(BM.USDC), 24 hours, 'ASSERT_TRUTH2');
     // Gifts: time-lock gifts (USDC earns Aave V3 interest on Base) and Secret Santa circles bought through the Aqua makers.
     NorenGifts gifts = new NorenGifts{salt: SALT}(IERC20(BM.USDC), IAaveV3Pool(BM.AAVE_POOL), IGiftLiquidity(address(liquidity)), oracle);
     vm.stopBroadcast();
