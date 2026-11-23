@@ -24,7 +24,7 @@ says Dec 5, 23:59 UTC. Submit before the earlier one: **Dec 5, 23:59 UTC (Dec 6,
 | Project name | Noren |
 | Full name | Nivesh Gajengi |
 | X Handle | Nick's handle |
-| Describe your project in 1–2 sentences | Noren lets merchants accept stablecoins, stocks or credit — privately. On Base, shoppers borrow against their Coinbase tokenized stocks without selling (a credit line, Pay in 3, pay later privately) or pay with them at the Chainlink price, and the merchant always receives USDC. |
+| Describe your project in 1–2 sentences | Noren: pay, borrow and gift with your stocks on Base, and every payment can be refunded in days, not 100. Shoppers pay with USDC, Coinbase tokenized stocks or credit against them (the merchant always gets USDC), and a dispute settles in at most 5 days on-chain instead of a card chargeback's ~100. |
 | Current stage | **Prototype** (switch to Live product after the mainnet deploy) |
 | Does your project have a token? | No |
 | Entry type | Build New |
@@ -39,23 +39,20 @@ says Dec 5, 23:59 UTC. Submit before the earlier one: **Dec 5, 23:59 UTC (Dec 6,
 
 ### Why should we select you? (≈ 900 characters)
 
-Base lists "borrow against your stocks" as a Programmable Stock Markets idea; Noren does that and puts it to work at
-checkout. Customers pay a shop with Coinbase tokenized stocks: a 1inch Aqua maker, pegged to the Chainlink
-tokenized-equity feed, buys the stock and pays the merchant USDC in the same transaction. Or they lock the stock, get a
-credit line without selling, and pay later or in three, privately through a Privacy Pool, so the shop never learns
-who paid. Stock deposited into Earn becomes Aqua liquidity, and its fees pay the loan down. It reads each stock's B20
-transfer policy and pause state before moving it, values it at the total-return feed, and haircuts new risk while US
-markets are closed. Noren is a complete product: Noren Merchant, a hosted checkout, the Noren app, an SDK and a demo
-shop, with 342 passing tests on a fork of Base mainnet. It blocks US users.
+A card chargeback takes about 100 days; one of us is waiting until March 2027 for a bank to answer one. Noren is one
+finance app on Base where every payment can be refunded in days: a protected payment sits in escrow (or behind the
+merchant's staked bond), a dispute gives the merchant 48 h and a named arbiter 72 h, silence refunds the buyer, and a
+merchant that loses is slashed in public. On top of that, Programmable Stock Markets in practice: pay with Coinbase
+tokenized stocks at the Chainlink price through 1inch Aqua makers, borrow against them without selling (Pay in 3,
+pay later, privately), and gift them (time-lock gifts, Secret Santa circles; USDC gifts earn Aave interest). Web app,
+Noren Merchant, a demo shop and an Android app, with 394 passing tests on a fork of Base mainnet. US users are blocked.
 
 ## X post (draft, ≤ 280 characters, attach the film)
 
-> Noren on @buildonbase: pay any shop with your stocks.
+> Noren on @buildonbase: pay, borrow and gift with your stocks, and every payment can be refunded in days, not 100.
 >
-> Coinbase tokenized stocks (NVDAc, TSLAc, AAPLc) at the Chainlink price, or borrow against them without selling and
-> pay later, privately. The merchant gets USDC.
->
-> Stocks Maxxing · Programmable Stock Markets. Not for US users.
+> Coinbase tokenized stocks at the Chainlink price, credit without selling, disputes settled on-chain in ≤ 5 days.
+> Not for US users.
 
 ## Build in public (drafts; post from Nick's account, one every day or two)
 
@@ -79,7 +76,10 @@ this season it was moved to one chain, Base:
 - USDC instead of USDG; the privacy checkout (Privacy Pools) on Base; a same-chain credit relay instead of the
   two-chain CRE bridge;
 - Coinbase Verifications (EAS on Base) instead of World ID; a US block;
-- a Base fork dev stack, 342 tests on Base, and the deployment runbook.
+- buyer protection (NorenProtect: escrow or bond, 48 h merchant, 72 h arbiter, default refunds, slashing, public record);
+- gifts (NorenGifts: time-lock gifts with Aave interest on USDC, Secret Santa circles);
+- the Noren Android app (Expo), rebuilt in this season from our own earlier Expo codebase (polaris-clockin);
+- a Base fork dev stack, 394 tests on Base, and the deployment runbook.
 
 The full ETHGlobal submission is kept in [docs/ethglobal/HACKATHON_SUBMISSION_FORM.md](docs/ethglobal/HACKATHON_SUBMISSION_FORM.md).
 
