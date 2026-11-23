@@ -49,7 +49,7 @@ export const api = {
   bridgeLog: () => call<{ at: number; direction: "credit->line" | "line->credit"; event: string; lineId: string; tx: string; summary: string }[]>("/credit/bridge"),
   mirrorOnGateway: (id: string) => call<{ gateway: `0x${string}`; merchant: `0x${string}`; invoiceId: `0x${string}`; amountUsdc: string; expiry: string }>(`/invoices/${id}/stocks`, { method: "POST" }),
   stockFaucet: (address: string) => call<Record<string, string>>("/dev/stock-faucet", { method: "POST", body: JSON.stringify({ address }) }),
-  faucet: (address: string) => call<{ hashes?: string[] }>("/dev/faucet", { method: "POST", body: JSON.stringify({ address }) }),
+  faucet: (address: string) => call<{ gasTx?: string | null; usdcTx?: string; hashes?: string[] }>("/dev/faucet", { method: "POST", body: JSON.stringify({ address }) }),
   listInvoices: (merchant: string) => call<InvoiceView[]>(`/merchants/${merchant}/invoices`),
   createInvoice: (merchant: string, amount: bigint, expiry: bigint, token: string, description?: string) =>
     call<{ invoice: InvoiceView["invoice"]; paymentLinkPayload?: unknown }>(`/merchants/${merchant}/invoices`, { method: "POST", token, body: JSON.stringify({ amount: amount.toString(), expiry: expiry.toString(), ...(description ? { description } : {}) }) }),

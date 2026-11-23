@@ -92,7 +92,7 @@ export function Protection({ cfg, token }: { cfg: Config; token: string }) {
           </dl>
           <label className="sd-label" htmlFor="bond">Stake USDC</label>
           <div className="sd-row"><input id="bond" className="sd-input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} /><button className="sd-btn primary" disabled={!token || !!busy || !amt} onClick={() => run("bond", () => api.stakeProtectBond(cfg.merchant, amt, token).then((r) => r.tx), "Bond staked")}>{busy === "bond" ? "Staking…" : "Stake"}</button></div>
-          {acctUsdc !== null && amt > acctUsdc && <p className="sd-help">The merchant account holds {usdc(acctUsdc)} USDC; send USDC to it first.{!isFork(cfg) ? "" : <> <button className="sd-linkbtn" onClick={() => run("faucet", () => api.faucet(cfg.merchant).then((r) => (r.hashes?.[r.hashes.length - 1] ?? null) as Hex), "Test USDC moved to the merchant account (fork faucet)")}>Get test USDC (fork)</button></>}</p>}
+          {acctUsdc !== null && amt > acctUsdc && <p className="sd-help">The merchant account holds {usdc(acctUsdc)} USDC; send USDC to it first.{!isFork(cfg) ? "" : <> <button className="sd-linkbtn" onClick={() => run("faucet", () => api.faucet(cfg.merchant).then((r) => (r.usdcTx ?? r.hashes?.[r.hashes.length - 1] ?? null) as Hex), "Test USDC moved to the merchant account (fork faucet)")}>Get test USDC (fork)</button></>}</p>}
           {tx && <p className="sd-help">Last transaction: <TxLink hash={tx} cfg={cfg} /></p>}
         </section>
       </div>

@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Address, Hex } from "viem";
 import { msgOf } from "../ui";
+import { api } from "../api";
 import { QR } from "../kit";
 import { TxLink } from "../tx";
 import { Mark } from "../logos";
@@ -440,7 +441,13 @@ function CircleView({ w, oc, id, invite: inviteParam }: { w: Wallet; oc: Onchain
       {giftee && <div className="nk-santa"><img src="/art/gifts/gift-box.webp" alt="" /><div><small>You're Santa for</small><b>{who(giftee)}</b><span className="mono nk-fine" style={{ margin: 0 }}>{shortHex(giftee, 6)}</span></div></div>}
       <Card title="Your part">
         <div className="nk-pad">
-          {c.state === "Open" && !m?.joined && (invite ? <button className="nk-cta kaki" disabled={!!busy || now > c.joinUntil} onClick={() => run("Joined", () => joinCircle(oc, c, invite))}>{busy === "Joined" ? <><Spin /> Joining…</> : c.organiserPays ? "Join the circle" : `Join · pay ${usdc2(c.budget)} USDC`}</button> : <div className="nk-note">Open the full invite link you were sent: it carries the invite key.</div>)}
+          {c.state === "Open" && !m?.joined && (invite ? (
+            <>
+              <p className="nk-fine"><b>You're invited.</b> Join before {day(c.joinUntil)}; names are drawn on Base after that, and each member sees only the person they gift.</p>
+              {!c.organiserPays && w.hold && w.hold.usdc < c.budget && isFork(w) && <button className="nk-cta soft" disabled={!!busy} onClick={() => run("Test USDC received", () => api.faucet(oc.address).then((r) => (r.usdcTx ?? (r.hashes ?? []).slice(-1)[0]) as Hex))}>Get test USDC (fork faucet)</button>}
+              <button className="nk-cta kaki" disabled={!!busy || now > c.joinUntil || (!c.organiserPays && !!w.hold && w.hold.usdc < c.budget)} onClick={() => run("Joined", () => joinCircle(oc, c, invite))}>{busy === "Joined" ? <><Spin /> Joining…</> : now > c.joinUntil ? "Joining has closed" : !c.organiserPays && w.hold && w.hold.usdc < c.budget ? `You need ${usdc2(c.budget)} USDC to join` : c.organiserPays ? "Join the circle" : `Join · pay ${usdc2(c.budget)} USDC`}</button>
+            </>
+          ) : <div className="nk-note">Open the full invite link you were sent: it carries the invite key.</div>)}
           {c.state === "Open" && m?.joined && <p className="nk-fine">You're in. Names are drawn after joining closes ({now <= c.joinUntil ? `in ${countdown(c.joinUntil, now)}` : "now"}).</p>}
           {organiser && c.state === "Open" && <button className="nk-cta" disabled={!!busy || now <= c.joinUntil || n < 3} onClick={() => run("Drawn", () => drawCircle(oc, c))}>{busy === "Drawn" ? <><Spin /> Drawing…</> : now <= c.joinUntil ? `Draw after joining closes (${countdown(c.joinUntil, now)})` : n < 3 ? "Needs 3 members to draw" : c.organiserPays ? `Draw names · fund ${usdc2(c.budget * BigInt(n))} USDC` : "Draw names"}</button>}
           {m?.joined && c.state === "Drawn" && now < c.revealAt && (hasSealed ? <div className="nk-note">Your pick is sealed{sealed ? `: ${symOf(sealed)}` : ""} · hidden until {day(c.revealAt)}.</div> : (
