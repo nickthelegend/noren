@@ -24,6 +24,8 @@ Amounts are USDC base units (6 decimals). Merchant writes use `Authorization: Be
 | GET, POST | `/merchants/:addr/webhooks` | List or create webhook endpoints. Creation returns the secret once. |
 | DELETE | `/merchants/:addr/webhooks/:id` | Delete an endpoint. |
 | GET | `/merchants/:addr/events` | Read the newest 200 events and delivery attempts. |
+| POST | `/merchants/:addr/protect` | Publish NorenProtect terms `{arbiter, windowSeconds, penaltyBps, bondMode}` (1 h to 30 days, penalty ≤ 50%), signed by the store's merchant account. |
+| POST | `/merchants/:addr/protect/bond` | Stake `{amount}` USDC (6 decimals) from the store's merchant account as its refund bond. |
 | GET | `/bridge/settlements/:address` | Public settlement entries for a merchant address and the desk address. |
 
 `successUrl` and `cancelUrl` must be absolute HTTP(S) URLs of at most 2,048 characters. `metadata` is an object with at most 20 keys matching `[A-Za-z0-9_]{1,40}` and string values of at most 500 characters. These fields appear in invoice creation and retrieval; `metadata` is included in webhook event `data`. The hosted checkout may append `noren_invoice` and `order_id` (from `metadata.orderId`) to `successUrl` after payment.

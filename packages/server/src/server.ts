@@ -3,6 +3,7 @@ import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { createHmac, randomBytes } from 'node:crypto';
 import { createPublicClient, createWalletClient, http, decodeErrorResult, encodeFunctionData, parseAbi, parseEventLogs, toHex, erc20Abi, type Address, type Hex } from 'viem';
+const protectAdminAbi = parseAbi(['function setTerms(address arbiter, uint64 window, uint16 penaltyBps, bool bondMode)', 'function stakeBond(address token, uint256 amount)']);
 const makerFillAbi = parseAbi(['event MakerFill(bytes32 indexed strategyHash, address indexed maker, address indexed asset, address taker, uint256 assetIn, uint256 usdcOut, uint256 oracleValueUsdc, uint256 feeUsdc)']);
 import { privateKeyToAccount } from 'viem/accounts';
 import { BASE_CHAIN_ID, checkoutAbi, encodeInvoiceData, invoiceMatches, jsonBigints, localFork, parseInvoice, poolAbi, usdcAbi, type Deployment, type Invoice } from '@noren/core';
@@ -310,6 +311,36 @@ export function createMerchantServer(options: ServerOptions): Server {
       }
       if (req.method === 'GET' && path === '/events') { res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' }); res.write(': connected\n\n'); listeners.add(res); req.on('close', () => listeners.delete(res)); return; }
       if (req.method === 'GET' && path === '/asp/tree' && options.aspTree) return send(res, 200, options.aspTree());
+      // NorenProtect setup for a store, signed by the store's own merchant account (the address buyers pay with protection):
+      // POST .../protect {arbiter, windowSeconds, penaltyBps, bondMode} publishes terms; POST .../protect/bond {amount} stakes USDC.
+      const protectRoute = /^\/merchants\/(0x[0-9a-fA-F]{40})\/protect(\/bond)?$/.exec(path);
+      if (protectRoute && req.method === 'POST') {
+        const address = protectRoute[1].toLowerCase();
+        if (!guard(req, res, address)) return;
+        if (!protectAddr || !options.credit?.stocksRpc) throw new Error('Setup required: NorenProtect is not deployed on this stack (pnpm dev:all)');
+        const acct = merchantAccount(address);
+        const acctAddress = (typeof acct === 'string' ? acct : acct!.address) as Address;
+        const pub: any = createPublicClient({ transport: http(options.credit.stocksRpc) });
+        const wallet: any = createWalletClient({ chain, account: acct, transport: http(options.credit.stocksRpc) });
+        const b = await body(req);
+        const sendTx = async (args: Record<string, unknown>) => { const hash = await wallet.writeContract(args); if ((await pub.waitForTransactionReceipt({ hash })).status !== 'success') throw new Error(`transaction reverted: ${hash}`); return hash as Hex; };
+        if (!protectRoute[2]) {
+          const arbiter = String(b.arbiter ?? ''), windowSeconds = Number(b.windowSeconds), penaltyBps = Number(b.penaltyBps), bondMode = !!b.bondMode;
+          if (!/^0x[0-9a-fA-F]{40}$/.test(arbiter) || arbiter.toLowerCase() === address) throw new Error('arbiter must be another Base address (a person, a multisig or an arbiter contract)');
+          if (!Number.isInteger(windowSeconds) || windowSeconds < 3600 || windowSeconds > 30 * 86400) throw new Error('windowSeconds must be between 1 hour and 30 days');
+          if (!Number.isInteger(penaltyBps) || penaltyBps < 0 || penaltyBps > 5000) throw new Error('penaltyBps must be 0-5000');
+          const tx = await sendTx({ address: protectAddr, abi: protectAdminAbi, functionName: 'setTerms', args: [arbiter as Address, BigInt(windowSeconds), penaltyBps, bondMode] });
+          return send(res, 200, { tx });
+        }
+        const amount = BigInt(String(b.amount ?? '0'));
+        if (amount <= 0n) throw new Error('amount must be a positive USDC amount (6 decimals)');
+        const usdc = options.deployment.usdc as Address;
+        const have = await pub.readContract({ address: usdc, abi: erc20Abi, functionName: 'balanceOf', args: [acctAddress] }) as bigint;
+        if (have < amount) throw new Error(`The store's merchant account ${acctAddress} holds ${Number(have) / 1e6} USDC; send USDC to it first`);
+        const approveTx = await sendTx({ address: usdc, abi: erc20Abi, functionName: 'approve', args: [protectAddr, amount] });
+        const tx = await sendTx({ address: protectAddr, abi: protectAdminAbi, functionName: 'stakeBond', args: [usdc, amount] });
+        return send(res, 200, { approveTx, tx });
+      }
       const merchantRoute = /^\/merchants\/(0x[0-9a-fA-F]{40})\/(profile|webhooks|events)(?:\/(we_[0-9a-f]{12}))?$/.exec(path);
       if (merchantRoute) {
         const address = merchantRoute[1].toLowerCase(), kind = merchantRoute[2], endpointId = merchantRoute[3];
