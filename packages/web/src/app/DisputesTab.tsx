@@ -13,7 +13,7 @@ import { Band, Card, Empty, Result, SetupCard, Skel, Spin, Track, shortHex } fro
 import { USDC, decimalsOf, symOf } from "./gifts/onchain";
 import { DISPUTE_REASONS, evidenceHash, openDispute, payProtected, protectTimeline, protectedPaymentsOf, resolveByDefault, type ProtectedPayment } from "./gifts/protect";
 import { disputeStats, protectedMerchants, type DisputeStats, type ProtectedMerchant } from "./gifts/protectStats";
-import { canDispute, canSettle, statusLabel } from "./gifts/disputes";
+import { canDispute, canSettle, claimOf, statusLabel } from "./gifts/disputes";
 import { disputeDays, fmtDays, median } from "./gifts/logic";
 import { bps, countdown, duration, stamp, units, usdc2, useChainNow, useGiftsOnchain } from "./gifts/useChain";
 
@@ -101,6 +101,8 @@ function PaymentDetail({ p, w, protect, now, onDone }: { p: ProtectedPayment; w:
   const [busy, setBusy] = useState<string | null>(null);
   const [res, setRes] = useState<{ t: string; tx?: Hex; bad?: boolean } | null>(null);
   const dec = decimalsOf(p.token), sym = symOf(p.token);
+  // Before a dispute the contract's claim is 0; what the buyer could claim is the payment (pro rata for prepaid usage).
+  const claim = p.state === "Held" ? claimOf(p.amount, p.usedUnits, p.totalUnits) : p.claim;
   const steps = protectTimeline(p, now);
   const mineToDispute = p.buyer.toLowerCase() === oc.address.toLowerCase() && canDispute(p, now);
   const run = async (label: string, f: () => Promise<Hex>) => {
@@ -112,7 +114,7 @@ function PaymentDetail({ p, w, protect, now, onDone }: { p: ProtectedPayment; w:
       <div className="nk-pad">
         <Track steps={steps.map((s) => ({ k: s.label, on: s.done, d: s.at ? `${stamp(s.at)}${s.due && !s.done ? ` · in ${countdown(s.at, now)}` : ""}` : undefined }))} />
         <dl className="nk-rows">
-          <dt>Claim</dt><dd className="mono">{units(p.claim, dec)} {sym}</dd>
+          <dt>{p.state === "Held" ? "You could claim" : "Claim"}</dt><dd className="mono">{units(claim, dec)} {sym}</dd>
           <dt>Penalty if the merchant loses</dt><dd>{bps(p.penaltyBps)}</dd>
           <dt>Arbiter</dt><dd className="mono">{shortHex(p.arbiter, 6)}</dd>
           <dt>Payment id</dt><dd className="mono">{shortHex(p.id, 8)}</dd>
@@ -126,7 +128,7 @@ function PaymentDetail({ p, w, protect, now, onDone }: { p: ProtectedPayment; w:
             <textarea className="nk-textarea" aria-label="Evidence" placeholder="What happened (stays in this browser; only its hash goes on-chain)" value={evidence} onChange={(e) => setEvidence(e.target.value)} rows={3} />
             {evidence && <p className="nk-fine mono">on-chain: {shortHex(evidenceHash(evidence), 10)}</p>}
             <button className="nk-cta bad" disabled={reason === null || !!busy} onClick={() => run("Dispute opened", () => openDispute(oc.pub, oc.wallet, protect, p.id, reason!, evidence))}>
-              {busy === "Dispute opened" ? <><Spin /> Opening the dispute…</> : reason === null ? "Pick a reason" : `Dispute · claim ${units(p.claim, dec)} ${sym}`}
+              {busy === "Dispute opened" ? <><Spin /> Opening the dispute…</> : reason === null ? "Pick a reason" : `Dispute · claim ${units(claim, dec)} ${sym}`}
             </button>
           </div>
         )}

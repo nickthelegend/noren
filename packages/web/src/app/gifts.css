@@ -13,6 +13,7 @@
 .nk-textarea { display: block; width: 100%; margin-top: 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--nk-hair); background: var(--nk-card); font: 500 15px/1.4 var(--nk-sans); color: var(--nk-ink); resize: vertical; }
 .nk-cta.bad { background: var(--nk-bad); color: #fff; }
 .nk-cta.bad:hover:not(:disabled) { background: #9c3725; }
+.nk-cta.bad:disabled, .nk-cta.kaki:disabled { background: rgba(23, 32, 63, .07); color: var(--nk-faint); }
 .nk-unit { flex: none; display: inline-flex; align-items: center; gap: 8px; font: 700 16px/1 var(--nk-sans); }
 .nk-items li.on { outline: 1.5px solid var(--nk-ai); }
 .nk-items li > button, .nk-items li > a.nk-btn { flex: none; }

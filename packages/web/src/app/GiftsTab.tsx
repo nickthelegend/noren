@@ -126,14 +126,14 @@ function GiftList({ gifts, now, oc, onOpen }: { gifts: Gift[]; now: number; oc: 
 }
 
 /** What a waiting gift has earned, from the chain: Aave interest for USDC, the B20 dividend multiplier for a stock. */
-function Earned({ oc, g }: { oc: Onchain; g: Gift }) {
+function Earned({ oc, g, bare }: { oc: Onchain; g: Gift; bare?: boolean }) {
   const [t, setT] = useState<string | null>(null);
   useEffect(() => {
     if (g.opened || g.refunded) return;
     if (g.token.toLowerCase() === USDC.toLowerCase()) { setT(`+${usdcFine(interestEarned(g.value, g.amount))} interest`); return; }
-    giftMultipliers(oc, g).then((m) => setT(m ? fmtGain(dividendPercent(m.now, m.atGift)) + " dividends" : null)).catch(() => setT(null));
-  }, [oc, g]);
-  return t ? <> · {t}</> : null;
+    giftMultipliers(oc, g).then((m) => setT(m ? (bare ? fmtGain(dividendPercent(m.now, m.atGift)) : `${fmtGain(dividendPercent(m.now, m.atGift))} in dividends`) : null)).catch(() => setT(null));
+  }, [oc, g, bare]);
+  return t ? (bare ? <>{t}</> : <> · {t}</>) : bare ? <>–</> : null;
 }
 
 // ---------------------------------------------------------------- forms
@@ -356,7 +356,7 @@ function GiftView({ w, oc, id, linkKey }: { w: Wallet; oc: Onchain; id: bigint; 
         <span className="nk-tag">Gift #{String(g.id)} · {lock ? "market-lock" : "time-lock"}</span>
         <b>{units(g.value || g.amount, dec, 6)} {sym}</b>
         <p>{giftStatus(g, now)}{lock ? ` · opens when ${symOf(lock.asset)} ${lock.above ? "≥" : "≤"} $${(Number(lock.thresholdUsd8) / 1e8).toFixed(2)}` : ` · opens ${day(g.unlockAt)}`}</p>
-        <div className="nk-split"><div><small>{isUsdc ? "Interest earned · variable" : "Dividends reinvested"}</small><span>{isUsdc ? `+${usdcFine(interestEarned(g.value, g.amount))} USDC` : <Earned oc={oc} g={g} />}</span></div><div><small>{lock ? "Market condition" : "Opens in"}</small><span>{lock ? (cond === "met" ? "Met" : cond === "frozen" ? "Feed frozen: can't open" : "Not met yet") : g.unlockAt > now ? countdown(g.unlockAt, now) : "now"}</span></div></div>
+        <div className="nk-split"><div><small>{isUsdc ? "Interest earned · variable" : "Dividends reinvested"}</small><span>{isUsdc ? `+${usdcFine(interestEarned(g.value, g.amount))} USDC` : <Earned oc={oc} g={g} bare />}</span></div><div><small>{lock ? "Market condition" : "Opens in"}</small><span>{lock ? (cond === "met" ? "Met" : cond === "frozen" ? "Feed frozen: can't open" : "Not met yet") : g.unlockAt > now ? countdown(g.unlockAt, now) : "now"}</span></div></div>
       </section>
       <Card title="Details">
         <div className="nk-pad">
