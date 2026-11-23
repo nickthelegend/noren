@@ -140,7 +140,7 @@ export default function Credit() {
         ) : (
           <Lock busy={busy} step={step} onOpen={(c, amt) => run("Line opened", async () => (await oc!.openLine(c, amt, setStep)).hash)} />
         )}
-        {tx ? <TxHash hash={tx.hash} label={tx.label} /> : null}
+        {tx && tx.hash.toLowerCase() !== line?.openedTx?.toLowerCase() ? <TxHash hash={tx.hash} label={tx.label} /> : null}
       </ScrollView>
     </SafeAreaView>
   );
