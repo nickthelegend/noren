@@ -222,7 +222,7 @@ export function Landing() {
       <section className="nx-one">
         <div className="nx-one-in">
           <div data-reveal><Tag dark>What Noren is</Tag></div>
-          <h2 data-reveal>A DEX and payment rails on Base, and the merchant <em>never</em> learns who paid. <span>Liquidity from 1inch Aqua makers, credit lines, and settlement from other chains, all landing as USDC on Base.</span></h2>
+          <h2 data-reveal>A DEX and payment rails on Base, and the merchant <em>never</em> learns who paid. <span>Liquidity from 1inch Aqua makers, Coinbase tokenized stocks and credit lines, all landing as USDC on Base.</span></h2>
           <figure className="nx-film" data-reveal>
             <Film src="/art/vault.mp4" poster="/art/vault-poster.jpg" label="Glossy coins drift behind a noren curtain; only a point of light reaches the vault" />
             <figcaption className="mono">The coins go behind the curtain. Only the payment comes out. <span>Film generated with Google Gemini (Veo); Gemini's mark is kept, bottom right.</span></figcaption>
@@ -262,7 +262,7 @@ export function Landing() {
             <Tag>In the Noren app</Tag>
             <h2>Everything your money can do. <span>Only one of them shows nobody who you are.</span></h2>
           </div>
-          <p>Pay privately and Pay later, privately hide you from the shop. Paying with USDC or stocks, Pay in 3 and borrowing come from your public wallets, and the app says so on every screen. Swaps and bridges are public.</p>
+          <p>Pay privately and Pay later, privately hide you from the shop. Paying with USDC or stocks, Pay in 3 and borrowing come from your public wallets, and the app says so on every screen. Swaps are public.</p>
         </div>
         <div className="nx-bento">
           {POWERS.map((p, i) => (
