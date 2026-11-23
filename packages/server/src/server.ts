@@ -10,6 +10,7 @@ import { BASE_CHAIN_ID, checkoutAbi, encodeInvoiceData, invoiceMatches, jsonBigi
 import { CURRENCIES, DEFAULT_PRICE_RPC, feedAbi, quoteUsdc, type UsdcQuote } from '@noren/core/pricing';
 import { BASE_STOCKS, assertBaseFork, creditDrawProblem, gatewayAbi, stockFaucet, watchCreditDraws, watchProtectedPayments, watchStockPayments, protectedPaymentProblem, applyProtectedPayment } from './credit.ts';
 import { AuthState } from './auth.ts';
+import { createProtectIndex } from './protect-index.ts';
 import { createPrivyVerifier } from './privy.ts';
 import { createPrivateRelay, type PrivateRelayOptions } from './private.ts';
 import { findStoreBySecret, mayAct, newSecretKey, publicStore, validName, validPayout, validateRedirect, validateMetadata, type Principal, type Store } from './stores.ts';
@@ -162,6 +163,11 @@ export function createMerchantServer(options: ServerOptions): Server {
   // Protected payment: the app paid the invoice through NorenProtect (ref = invoice id, USDC, to the invoice's merchant).
   // It settles the invoice; the money sits in escrow or the merchant's bond backs it until the dispute window ends.
   const protectAddr = (options.credit?.public as Record<string, unknown> | undefined)?.protect as Address | undefined;
+  // Disputes screens read this index instead of the chain: every NorenProtect payment, dispute and merchant, kept
+  // current from the contract's events (protect-index.ts).
+  const protectIndex = protectAddr && options.credit?.stocksRpc && options.credit.stocksFromBlock !== undefined
+    ? createProtectIndex({ rpcUrl: options.credit.stocksRpc, protect: protectAddr, usdc: options.deployment.usdc as Address, fromBlock: options.credit.stocksFromBlock, onError: e => console.error('Protect index:', e.message) })
+    : null;
   const protectWatch = protectAddr && options.credit?.stocksRpc ? watchProtectedPayments({ rpcUrl: options.credit.stocksRpc, protect: protectAddr, fromBlock: options.credit.stocksFromBlock, onError: e => console.error('Protect watcher:', e.message), onPaid: async p => {
     await ready;
     const row = rows.get(p.ref.toLowerCase());
@@ -309,6 +315,20 @@ export function createMerchantServer(options: ServerOptions): Server {
         faucetUsed.add(target);
         try { return send(res, 200, await stockFaucet(options.credit.stocksRpc, address as Address)); } catch (e) { faucetUsed.delete(target); throw e; }
       }
+      if (req.method === 'GET' && path.startsWith('/protect/')) {
+        if (!protectIndex) return send(res, 404, { error: 'Setup required: NorenProtect is not on this stack' });
+        const st = protectIndex.status();
+        if (path === '/protect/status') return send(res, 200, st);
+        if (!st.ready) return send(res, 503, { error: 'Indexing NorenProtect: try again in a moment', ...st });
+        if (path === '/protect/summary') return send(res, 200, { ...protectIndex.summary(), block: st.block });
+        if (path === '/protect/merchants') return send(res, 200, protectIndex.merchants());
+        if (path === '/protect/payments') {
+          const buyer = url.searchParams.get('buyer') ?? '';
+          if (!/^0x[0-9a-fA-F]{40}$/.test(buyer)) throw new Error('buyer must be a Base address');
+          return send(res, 200, protectIndex.paymentsOf(buyer as Address));
+        }
+        return send(res, 404, { error: 'Not found' });
+      }
       if (req.method === 'GET' && path === '/events') { res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' }); res.write(': connected\n\n'); listeners.add(res); req.on('close', () => listeners.delete(res)); return; }
       if (req.method === 'GET' && path === '/asp/tree' && options.aspTree) return send(res, 200, options.aspTree());
       // NorenProtect setup for a store, signed by the store's own merchant account (the address buyers pay with protection):
@@ -440,6 +460,6 @@ export function createMerchantServer(options: ServerOptions): Server {
       return send(res, 405, { error: 'Method not allowed' });
     } catch (error: any) { const message = String(error?.message ?? error); send(res, /Setup required|StalePrice|InvalidPrice/.test(message) ? 503 : 400, { error: /StalePrice|InvalidPrice/.test(message) ? message : readableError(error) }); }
   });
-  server.on('close', () => { creditWatch?.stop(); stockWatch?.stop(); protectWatch?.stop(); });
+  server.on('close', () => { creditWatch?.stop(); stockWatch?.stop(); protectWatch?.stop(); protectIndex?.stop(); });
   return server;
 }
