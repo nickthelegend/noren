@@ -13,6 +13,7 @@ import { Band, Card, Empty, Result, SetupCard, Skel, Spin, Track, shortHex } fro
 import { USDC, decimalsOf, symOf } from "./gifts/onchain";
 import { DISPUTE_REASONS, evidenceHash, openDispute, payProtected, protectTimeline, protectedPaymentsOf, resolveByDefault, type ProtectedPayment } from "./gifts/protect";
 import { disputeStats, protectedMerchants, type DisputeStats, type ProtectedMerchant } from "./gifts/protectStats";
+import { indexedDisputes } from "./gifts/protectIndex";
 import { canDispute, canSettle, claimOf, statusLabel } from "./gifts/disputes";
 import { disputeDays, fmtDays, median } from "./gifts/logic";
 import { bps, countdown, duration, stamp, units, usdc2, useChainNow, useGiftsOnchain } from "./gifts/useChain";
@@ -30,12 +31,16 @@ export function DisputesTab({ w }: { w: Wallet }) {
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState<Hex | null>(hashId() ?? null);
 
-  const load = useCallback(() => {
+  // The server's index first (no cold chain reads); the chain itself right after this wallet's own transaction (the
+  // index catches up within a few seconds) or when the server has no index.
+  const fromChain = useCallback(() => Promise.all([disputeStats(oc.pub, protect!, USDC, oc.stocksFrom), protectedPaymentsOf(oc.pub, protect!, oc.address, oc.stocksFrom), protectedMerchants(oc.pub, protect!, USDC, oc.stocksFrom)])
+    .then(([stats, mine, merchants]) => ({ stats, mine, merchants })), [oc, protect]);
+  const load = useCallback((fresh = false) => {
     if (!protect) return;
-    Promise.all([disputeStats(oc.pub, protect, USDC, oc.stocksFrom), protectedPaymentsOf(oc.pub, protect, oc.address, oc.stocksFrom), protectedMerchants(oc.pub, protect, USDC, oc.stocksFrom)])
-      .then(([s, m, ms]) => { setStats(s); setMine(m); setMerchants(ms); setErr(null); })
+    (fresh ? fromChain() : indexedDisputes(oc.address).catch(() => fromChain()))
+      .then((r) => { setStats(r.stats); setMine(r.mine); setMerchants(r.merchants); setErr(null); })
       .catch((e) => setErr(msgOf(e)));
-  }, [oc, protect]);
+  }, [oc, protect, fromChain]);
   useEffect(() => { load(); }, [load, w.tick]);
 
   if (!protect) return <div className="nk-col"><SetupCard title="Buyer protection isn't on this stack" text="NorenProtect isn't in the Noren server's /config (credit.protect)." code="pnpm dev:all" /></div>;
@@ -82,9 +87,9 @@ export function DisputesTab({ w }: { w: Wallet }) {
         )
       ) : !merchants ? <Skel rows={3} /> : !merchants.length ? (
         <Empty title="No merchant has published protection terms" text="A merchant sets its dispute window, arbiter and penalty in Noren Merchant." />
-      ) : merchants.map((m) => <MerchantCard key={m.merchant} m={m} w={w} protect={protect} onPaid={(id) => { setView("mine"); setOpen(id); load(); }} />)}
+      ) : merchants.map((m) => <MerchantCard key={m.merchant} m={m} w={w} protect={protect} onPaid={(id) => { setView("mine"); setOpen(id); load(true); }} />)}
 
-      {view === "mine" && sel && <PaymentDetail key={sel.id} p={sel} w={w} protect={protect} now={now} onDone={load} />}
+      {view === "mine" && sel && <PaymentDetail key={sel.id} p={sel} w={w} protect={protect} now={now} onDone={() => load(true)} />}
     </div>
   );
 }

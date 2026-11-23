@@ -15,6 +15,7 @@ import { statusLabel } from "../../src/lib/disputes";
 import { disputeDays, fmtDays, median } from "../../src/lib/gifts";
 import { decimalsOf, symOf } from "../../src/chain/onchain";
 import { disputeStats, protectedMerchants, type DisputeStats, type ProtectedMerchant } from "../../src/chain/protectStats";
+import { indexedDisputes } from "../../src/chain/protectIndex";
 
 const TOUR = [
   { id: "disputes.stats", title: "Days, not months", body: "Live from NorenProtect on Base: open disputes, refunds, and how long they took." },
@@ -38,12 +39,17 @@ export default function Disputes() {
   useEffect(() => {
     if (!oc || !cfg || !protect) return;
     let on = true;
-    disputeStats(oc.pub, protect, cfg.deployment.usdc, oc.stocksFrom)
-      .then((x) => on && (setStats(x), setErr(null)))
-      .catch((e) => on && setErr(explainError(e)));
-    protectedMerchants(oc.pub, protect, cfg.deployment.usdc, oc.stocksFrom)
-      .then((x) => on && setMerchants(x))
-      .catch((e) => on && setErr(explainError(e)));
+    // The Noren server's index first (no cold chain reads), the chain if the server has none.
+    indexedDisputes(oc.address)
+      .then((x) => on && (setStats(x.stats), setMerchants(x.merchants), setErr(null)))
+      .catch(() => {
+        disputeStats(oc.pub, protect, cfg.deployment.usdc, oc.stocksFrom)
+          .then((x) => on && (setStats(x), setErr(null)))
+          .catch((e) => on && setErr(explainError(e)));
+        protectedMerchants(oc.pub, protect, cfg.deployment.usdc, oc.stocksFrom)
+          .then((x) => on && setMerchants(x))
+          .catch((e) => on && setErr(explainError(e)));
+      });
     return () => {
       on = false;
     };

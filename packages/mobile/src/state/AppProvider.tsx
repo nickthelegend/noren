@@ -7,6 +7,7 @@ import { loadConfig, type Config } from "../lib/config";
 import { useWallet, explainError } from "../wallet/WalletProvider";
 import { makeOnchain, type Holding, type Line, type Onchain, type Position } from "../chain/onchain";
 import { protectedPaymentsOf, type ProtectedPayment } from "../chain/protect";
+import { indexedDisputes } from "../chain/protectIndex";
 import { availableOf } from "../lib/credit";
 
 type Hold = { stocks: Holding[]; usdc: bigint; eth: bigint };
@@ -75,7 +76,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           })
           .catch((e) => setLinesError(explainError(e))),
         c.credit?.protect
-          ? protectedPaymentsOf(oc.pub, c.credit.protect, oc.address as Address, oc.stocksFrom)
+          ? indexedDisputes(oc.address as Address)
+              .then((x) => x.mine)
+              .catch(() => protectedPaymentsOf(oc.pub, c.credit!.protect!, oc.address as Address, oc.stocksFrom))
               .then((p) => (setPp(p), setProtectError(null)))
               .catch((e) => setProtectError(explainError(e)))
           : Promise.resolve(setProtectError("Setup required: NorenProtect isn't in this server's config (pnpm dev:all on the base branch)")),
