@@ -29,7 +29,7 @@ async function transfers(pub: PublicClient, token: Address, me: Address, fromBlo
 
 export async function readActivity(pub: PublicClient, cfg: Config, me: Address, fromBlock: bigint, limit = 12): Promise<Activity[]> {
   const known: Record<string, string> = {
-    [cfg.merchant.toLowerCase()]: "the demo shop",
+    [cfg.merchant.toLowerCase()]: "the test shop",
     "0x0000000000000000000000000000000000000000": "the fork faucet",
   };
   const c = cfg.credit;

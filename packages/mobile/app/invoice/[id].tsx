@@ -1,11 +1,14 @@
 // Pay a Noren invoice: USDC (straight to the merchant's payout, verified by the server), a Coinbase stock (through
 // NorenGateway at the Chainlink price via 1inch Aqua makers), or credit against stocks (NorenCreditLine.payInvoice).
-// A merchant with NorenProtect terms is paid through protection. "Pay privately" is web-only in this build.
+// A merchant with NorenProtect terms is paid through protection. "Pay privately" opens Noren's private checkout in an
+// in-app browser: its Groth16 proof needs WebAssembly, which React Native's engine (Hermes) doesn't have, so the proof
+// is made in that browser and the private balance lives there, not in this app's wallet.
 import React, { useEffect, useMemo, useState } from "react";
 import { Linking, ScrollView, StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { Address, Hex } from "viem";
+import { Ionicons } from "@expo/vector-icons";
 import { Box, Button, Card, Chip, ErrorBlock, KV, Money, Segmented, SheetHeader, Skeleton, StateBlock, Tag, Text } from "../../src/ui/kit";
 import { Mark } from "../../src/ui/Logo";
 import { Receipt, type ReceiptRow } from "../../src/ui/Receipt";
@@ -33,7 +36,7 @@ export default function Invoice() {
   const [err, setErr] = useState<string | null>(null);
   const [terms, setTerms] = useState<ProtectTerms | null | undefined>(undefined);
   const [payout, setPayout] = useState<Address | null | undefined>(undefined);
-  const [method, setMethod] = useState<Method>("usdc");
+  const [method, setMethod] = useState<Method>("stock");
   const [busy, setBusy] = useState<string | null>(null);
   const [done, setDone] = useState<{ rows: ReceiptRow[]; txs: { label: string; hash: string }[]; amount: string; protectId?: Hex } | null>(null);
   const web = (link && webOriginFrom(link)) || WEB;
@@ -118,8 +121,8 @@ export default function Invoice() {
               value={method}
               onChange={setMethod}
               options={[
+                { id: "stock", label: "Stocks" },
                 { id: "usdc", label: "USDC" },
-                { id: "stock", label: "Stock" },
                 { id: "credit", label: "Credit" },
                 { id: "private", label: "Private" },
               ]}
@@ -162,10 +165,7 @@ export default function Invoice() {
                 })
               } />
             ) : (
-              <View style={{ gap: 12 }}>
-                <StateBlock icon="eye-off-outline" title="Web only in this build" body="Pay privately runs a zero-knowledge proof in the Noren web checkout." />
-                <Button title="Open web checkout" kind="paper" icon="open-outline" onPress={() => Linking.openURL(checkoutUrl(web, view.invoice.invoiceId))} />
-              </View>
+              <PrivateMethod url={checkoutUrl(web, view.invoice.invoiceId)} shop={shop} amount={amount} />
             )}
           </View>
         </>
@@ -183,6 +183,64 @@ function Shell({ children, onClose, title = "Pay", sub }: { children: React.Reac
       </ScrollView>
     </SafeAreaView>
   );
+}
+
+function PrivateMethod({ url, shop, amount }: { url: string; shop: string; amount: bigint }) {
+  const toast = useToast();
+  const [opening, setOpening] = useState(false);
+  return (
+    <View style={{ gap: 12 }}>
+      <Card style={{ gap: 10 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <Ionicons name="eye-off-outline" size={22} color={color.kakiInk} />
+          <Text weight="bold" size={16} style={{ flex: 1 }}>
+            Pay privately
+          </Text>
+          <Tag label="Zero-knowledge" tone="kaki" />
+        </View>
+        <Text size={14} color={color.dim} style={{ lineHeight: 20 }}>
+          {shop} gets {usdc(amount)} USDC from Noren's privacy pool on Base and never learns who paid. The proof is made on this phone, in Noren's private checkout.
+        </Text>
+        <KV k="Opens in" v="An in-app browser" />
+        <KV k="Private balance" v="Kept in that browser, not this wallet" />
+      </Card>
+      <Button
+        title="Open the private checkout"
+        kind="kaki"
+        icon="lock-closed-outline"
+        loading={opening}
+        onPress={async () => {
+          setOpening(true);
+          try {
+            await openInApp(url);
+          } catch (e) {
+            toast({ kind: "error", text: explainError(e) });
+          } finally {
+            setOpening(false);
+          }
+        }}
+      />
+    </View>
+  );
+}
+
+/** expo-web-browser (Custom Tabs / SFSafariViewController) when the build has it, else the system browser. */
+async function openInApp(url: string) {
+  let WB: typeof import("expo-web-browser") | null = null;
+  try {
+    WB = require("expo-web-browser");
+  } catch {
+    WB = null;
+  }
+  if (WB?.openBrowserAsync) {
+    try {
+      await WB.openBrowserAsync(url, { toolbarColor: color.canvas, controlsColor: color.ai, showTitle: true });
+      return;
+    } catch {
+      /* a build without the native module: fall through to the system browser */
+    }
+  }
+  await Linking.openURL(url);
 }
 
 function UsdcMethod({ amount, shop, payout, terms, busy, onPay }: { amount: bigint; shop: string; payout: Address | null | undefined; terms: ProtectTerms | null | undefined; busy: string | null; onPay: () => void }) {

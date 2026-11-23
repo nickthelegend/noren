@@ -20,11 +20,11 @@ export default function Merchant() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: color.canvas }} edges={["top", "bottom"]}>
-      <SheetHeader title={demo ? "Demo AI video app" : "Merchant record"} sub={short(address, 8)} onClose={() => router.back()} back />
+      <SheetHeader title={demo ? "AI video app" : "Merchant record"} sub={short(address, 8)} onClose={() => router.back()} back />
       <ScrollView contentContainerStyle={{ padding: gutter, paddingBottom: 40 }}>
         {demo ? (
           <View style={{ marginBottom: 12, alignItems: "flex-start" }}>
-            <Tag label="Demo merchant · Base fork" tone="kaki" />
+            <Tag label="Test merchant · Base fork" tone="kaki" />
           </View>
         ) : null}
         {m.error ? <ErrorBlock message={m.error} onRetry={m.reload} /> : null}

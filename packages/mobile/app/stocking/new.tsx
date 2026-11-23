@@ -19,7 +19,7 @@ import { day, short } from "../../src/lib/format";
 import { isFork } from "../../src/lib/config";
 
 // Fork only: a stocking that closes in minutes, so a demo needn't move the fork's clock by days (stale prices).
-const DEMO_CLOSE = { k: "5 min · fork demo", s: 300 };
+const DEMO_CLOSE = { k: "5 min · fork test", s: 300 };
 const CLOSES = [
   { k: "1 day", s: 86400 },
   { k: "3 days", s: 3 * 86400 },

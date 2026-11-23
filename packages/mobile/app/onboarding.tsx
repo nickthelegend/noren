@@ -9,7 +9,7 @@ import { useWallet, explainError, walletLabel } from "../src/wallet/WalletProvid
 import { useToast } from "../src/ui/Toast";
 import { confirmNotUS, confirmedNotUS, geoCountry, NOT_US_TEXT } from "../src/state/region";
 import { PRIVY_APP_ID } from "../src/lib/config";
-import { SPINE } from "../src/lib/copy";
+import { FEATURES, SUBLINE, TAGLINE } from "../src/lib/copy";
 
 
 type Step = "pitch" | "region" | "wallet";
@@ -60,23 +60,49 @@ export default function Onboarding() {
 
       <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 24, paddingBottom: 16 }}>
         {step === "pitch" ? (
-          <View style={{ flex: 1, justifyContent: "center", gap: 28 }}>
+          <View style={{ flex: 1, justifyContent: "center", gap: 22 }}>
             <View style={[s.art, shadow.float]}>
               <Image source={require("../assets/icon.png")} style={{ width: "100%", height: "100%" }} accessibilityLabel="Noren" />
             </View>
-            <Headline parts={SPINE} size={31} />
+            <View style={{ gap: 12 }}>
+              <Text size={13} weight="bold" color={color.kakiInk} style={{ letterSpacing: 0.6, textTransform: "uppercase" }}>
+                Noren for merchants and their customers
+              </Text>
+              <Headline parts={TAGLINE} size={38} />
+              <Text size={16} color={color.dim} style={{ lineHeight: 23 }}>
+                {SUBLINE}
+              </Text>
+            </View>
             <View style={s.ways}>
               {[
-                ["card-outline", "USDC"],
                 ["trending-up-outline", "Stocks"],
+                ["logo-usd", "USDC"],
                 ["layers-outline", "Credit"],
-                ["gift-outline", "Gifts"],
+                ["eye-off-outline", "Privately"],
               ].map(([icon, label]) => (
-                <View key={label} style={s.way}>
+                <View key={label} style={[s.way, label === "Stocks" && { borderColor: color.ai, backgroundColor: color.aiWash }]}>
                   <Ionicons name={icon as any} size={18} color={color.ai} />
                   <Text size={13} weight="bold">
                     {label}
                   </Text>
+                </View>
+              ))}
+            </View>
+            <View style={s.features}>
+              {[
+                ["shield-checkmark-outline", FEATURES.protect.title, FEATURES.protect.body],
+                ["gift-outline", FEATURES.gifts.title, FEATURES.gifts.body],
+              ].map(([icon, title, body]) => (
+                <View key={title} style={s.feature}>
+                  <Ionicons name={icon as any} size={20} color={color.kakiInk} />
+                  <View style={{ flex: 1 }}>
+                    <Text size={14} weight="bold">
+                      {title}
+                    </Text>
+                    <Text size={13} color={color.dim}>
+                      {body}
+                    </Text>
+                  </View>
                 </View>
               ))}
             </View>
@@ -188,8 +214,10 @@ const s = StyleSheet.create({
   mark: { width: 34, height: 34, borderRadius: 10 },
   net: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: color.card, borderWidth: 1, borderColor: color.hairline, paddingHorizontal: 12, height: 32, borderRadius: 16 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: color.ok },
-  art: { width: 132, height: 132, borderRadius: 32, overflow: "hidden", alignSelf: "flex-start" },
+  art: { width: 96, height: 96, borderRadius: 26, overflow: "hidden", alignSelf: "flex-start" },
   ways: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  features: { gap: 10, paddingTop: 4 },
+  feature: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
   way: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, minHeight: 40, borderRadius: radius.pill, backgroundColor: color.card, borderWidth: 1, borderColor: color.hairline },
   check: { flexDirection: "row", gap: 12, alignItems: "flex-start", padding: 16, borderRadius: radius.surface, borderWidth: 1, borderColor: color.hairline2, backgroundColor: color.card, minHeight: 56 },
   box: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, borderColor: color.hairline2, alignItems: "center", justifyContent: "center", marginTop: 1 },

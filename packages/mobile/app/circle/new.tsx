@@ -19,8 +19,8 @@ const JOIN = [
 ];
 // Fork only: a circle that runs in minutes, so a demo doesn't have to move the fork's clock by days (which would leave
 // every Chainlink price stale and turn each stock pick into USDC). Never offered off the fork.
-const DEMO_JOIN = { k: "5 min · fork demo", s: 300 };
-const DEMO_REVEAL = { k: "+5 min · fork demo", s: 300 };
+const DEMO_JOIN = { k: "5 min · fork test", s: 300 };
+const DEMO_REVEAL = { k: "+5 min · fork test", s: 300 };
 const REVEAL = [
   { k: "+1 day", s: 86400 },
   { k: "+1 week", s: 7 * 86400 },

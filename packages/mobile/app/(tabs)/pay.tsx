@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import { Ionicons } from "@expo/vector-icons";
-import { Button, Card, ErrorBlock, Field, IconWell, Screen, SectionTitle, Skeleton, Tag, Text, tap } from "../../src/ui/kit";
+import { Button, Card, ErrorBlock, Field, Headline, IconWell, Screen, SectionTitle, Skeleton, Tag, Text, tap } from "../../src/ui/kit";
+import { FEATURES, TAGLINE } from "../../src/lib/copy";
 import { Spot, useTour } from "../../src/ui/Tour";
 import { color, radius } from "../../src/ui/theme";
 import { useApp } from "../../src/state/AppProvider";
@@ -14,7 +15,15 @@ import { bps, duration, short } from "../../src/lib/format";
 const TOUR = [
   { id: "pay.link", title: "Paste or scan", body: "Any Noren checkout link opens here." },
   { id: "pay.scan", title: "Scan a QR", body: "Checkout, send and gift QR codes all work." },
-  { id: "pay.protected", title: "Protected merchants", body: "Pay a merchant with Noren buyer protection: refundable in days." },
+  { id: "pay.ways", title: "Four ways to pay", body: "Every Noren checkout takes your stocks, USDC or credit, and can hide you from the shop." },
+  { id: "pay.protected", title: "Every payment protected", body: "Merchants with Noren protection refund in days, or their bond does." },
+];
+
+const WAYS: { k: string; icon: keyof typeof Ionicons.glyphMap; title: string; sub: string }[] = [
+  { k: "stock", icon: "trending-up-outline", title: "Pay with stocks", sub: "A Coinbase stock at the Chainlink price; the shop gets USDC" },
+  { k: "usdc", icon: "logo-usd", title: "Pay with USDC", sub: "Straight to the shop on Base" },
+  { k: "credit", icon: "layers-outline", title: "Pay on credit", sub: "From a line against your stocks, or in 3 parts" },
+  { k: "private", icon: "eye-off-outline", title: "Pay privately", sub: "A zero-knowledge proof: the shop never learns who paid" },
 ];
 
 export default function Pay() {
@@ -40,6 +49,26 @@ export default function Pay() {
   return (
     <Screen title="Pay">
       {cfgError ? <ErrorBlock message={cfgError} onRetry={refresh} /> : null}
+      <View style={{ marginBottom: 14 }}>
+        <Headline parts={TAGLINE} size={24} />
+      </View>
+      <Spot id="pay.ways">
+        <Card style={{ paddingVertical: 4, marginBottom: 12 }}>
+          {WAYS.map((w, i) => (
+            <View key={w.k} style={[s.way, i > 0 && s.wayLine]}>
+              <IconWell icon={w.icon} tone={w.k === "private" ? "kaki" : "ai"} size={40} />
+              <View style={{ flex: 1 }}>
+                <Text weight="bold" size={15}>
+                  {w.title}
+                </Text>
+                <Text size={13} color={color.dim}>
+                  {w.sub}
+                </Text>
+              </View>
+            </View>
+          ))}
+        </Card>
+      </Spot>
       <Spot id="pay.link">
         <Card style={{ gap: 12 }}>
           <Field
@@ -103,7 +132,7 @@ export default function Pay() {
         </Pressable>
       </Spot>
 
-      <SectionTitle title="Protected merchants" />
+      <SectionTitle title={FEATURES.protect.title} />
       <Spot id="pay.protected">
         {!cfg ? (
           <Card>
@@ -120,13 +149,13 @@ export default function Pay() {
                 <IconWell icon="film-outline" tone="kaki" size={44} />
                 <View style={{ flex: 1 }}>
                   <Text weight="bold" size={16}>
-                    Demo AI video app · Base fork
+                    AI video app
                   </Text>
                   <Text size={12} mono color={color.faint}>
                     {short(demo.merchant, 8)}
                   </Text>
                 </View>
-                <Tag label="Demo merchant" tone="kaki" />
+                <Tag label="Test merchant · fork" tone="kaki" />
               </View>
               {m.error ? (
                 <ErrorBlock message={m.error} />
@@ -154,6 +183,8 @@ export default function Pay() {
 }
 
 const s = StyleSheet.create({
+  way: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 },
+  wayLine: { borderTopWidth: 1, borderTopColor: color.hairline },
   scan: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: color.ai, borderRadius: radius.card, padding: 18, marginTop: 12, minHeight: 80 },
   scanIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: "rgba(251,248,241,0.14)", alignItems: "center", justifyContent: "center" },
 });

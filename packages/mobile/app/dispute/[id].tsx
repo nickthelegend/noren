@@ -87,7 +87,7 @@ export default function Dispute() {
                     {units(p.amount, dec, 6)} {sym}
                   </Text>
                   <Text size={12} mono color="rgba(251,248,241,0.7)">
-                    to {nameOf(p.merchant) ?? (demo ? "Demo AI video app" : short(p.merchant, 6))}
+                    to {nameOf(p.merchant) ?? (demo ? "AI video app" : short(p.merchant, 6))}
                   </Text>
                 </View>
                 {st ? <Tag label={st.label} tone={st.tone === "ai" ? "muted" : st.tone} /> : null}

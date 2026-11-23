@@ -168,13 +168,13 @@ export default function Disputes() {
                 <Row
                   onPress={() => router.push({ pathname: "/merchant/[address]", params: { address: m.merchant } })}
                   icon={<Mark id={demo ? "DE" : m.merchant.slice(2, 4)} size={40} />}
-                  title={demo ? "Demo AI video app" : nameOf(m.merchant) ?? short(m.merchant, 6)}
+                  title={demo ? "AI video app" : nameOf(m.merchant) ?? short(m.merchant, 6)}
                   meta={m.terms ? `${duration(m.terms.windowSeconds)} window · ${bps(m.terms.penaltyBps)} penalty · ${m.terms.bondMode ? "bond" : "escrow"}` : "terms withdrawn"}
                   right={`${m.record.payments} paid`}
                   rightMeta={`${m.record.disputes} disputed · ${lost} lost`}
                 />
                 <View style={s.bondRow}>
-                  {demo ? <Tag label="Demo merchant" tone="kaki" /> : null}
+                  {demo ? <Tag label="Test merchant · fork" tone="kaki" /> : null}
                   <Tag label={`Bond $${usdc(m.bond.staked)}`} tone="ai" />
                   <Tag label={`Free $${usdc(m.bond.free)}`} tone="ok" />
                   {m.bond.slashed > 0n ? <Tag label={`Slashed $${usdc(m.bond.slashed)}`} tone="bad" /> : null}

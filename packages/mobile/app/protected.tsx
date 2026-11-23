@@ -69,7 +69,7 @@ export default function Protected() {
           headline={["Paid, ", "protected", "."]}
           amount={done.amount}
           rows={[
-            { k: "Merchant", v: demo ? "Demo AI video app" : short(merchant, 6) },
+            { k: "Merchant", v: demo ? "AI video app" : short(merchant, 6) },
             { k: "Held as", v: done.bonded ? "Merchant paid, bond locked" : "Escrow until the window ends" },
             { k: "Dispute window", v: m.terms ? duration(m.terms.windowSeconds) : "–" },
             { k: "Payment id", v: short(done.id, 8), mono: true },
@@ -85,7 +85,7 @@ export default function Protected() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: color.canvas }} edges={["top", "bottom"]}>
-      <SheetHeader title={demo ? "Demo AI video app" : "Protected payment"} sub={demo ? "Demo merchant · Base fork" : short(merchant, 6)} onClose={() => router.back()} />
+      <SheetHeader title={demo ? "AI video app" : "Protected payment"} sub={demo ? "Test merchant · Base fork" : short(merchant, 6)} onClose={() => router.back()} />
       <ScrollView contentContainerStyle={{ padding: gutter, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         {m.error ? <ErrorBlock message={m.error} onRetry={m.reload} /> : null}
         {m.terms === null ? <ErrorBlock message="This merchant has no NorenProtect terms, so payments to it can't be protected." /> : null}
@@ -95,7 +95,7 @@ export default function Protected() {
             <Text weight="bold" size={16}>
               Terms
             </Text>
-            {demo ? <Tag label="Demo merchant" tone="kaki" /> : null}
+            {demo ? <Tag label="Test merchant · fork" tone="kaki" /> : null}
           </View>
           {m.terms === undefined ? (
             <Skeleton rows={3} />

@@ -13,13 +13,13 @@ import { readActivity, type Activity } from "../../src/chain/activity";
 import { ago, countdown, short, units, usd8, usdc } from "../../src/lib/format";
 import { availableOf } from "../../src/lib/credit";
 import { statusLabel } from "../../src/lib/disputes";
-import { SPINE } from "../../src/lib/copy";
+import { TAGLINE } from "../../src/lib/copy";
 import { STOCK_DECIMALS, symOf, decimalsOf } from "../../src/chain/onchain";
 import { explainError, useWallet, walletLabel } from "../../src/wallet/WalletProvider";
 
 const TOUR = [
   { id: "home.total", title: "One balance", body: "USDC, your Coinbase stocks at the Chainlink price, and the credit you can spend." },
-  { id: "home.actions", title: "Pay, send, borrow, gift", body: "Everything starts here. Payments to protected merchants can be refunded in days." },
+  { id: "home.actions", title: "Pay, send, borrow, gift", body: "Pay any Noren merchant with stocks, USDC or credit, privately if you like. Every protected payment can be refunded in days." },
   { id: "home.credit", title: "Credit against stocks", body: "Lock a stock, get a USDC line, pay in 3." },
   { id: "home.settings", title: "Settings", body: "Your address, the fork faucet and the region check live here." },
 ];
@@ -89,7 +89,7 @@ export default function Home() {
       }
     >
       <View style={{ marginBottom: 14 }}>
-        <Headline parts={SPINE} size={19} c={color.dim} />
+        <Headline parts={TAGLINE} size={24} />
       </View>
 
       {cfgError ? <ErrorBlock message={cfgError} onRetry={app.refresh} /> : null}
