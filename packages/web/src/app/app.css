@@ -478,6 +478,7 @@ a.nk-way:hover { border-color: var(--nk-hair-2); background: var(--nk-box); }
 .nk-signin { display: flex; flex-direction: column; gap: 12px; max-width: 460px; margin: 4vh auto 0; padding: 32px 28px 26px; border-radius: 28px; background: var(--nk-card); border: 1px solid var(--nk-hair); box-shadow: 0 1px 2px rgba(23, 32, 63, .04), 0 30px 70px -44px rgba(23, 32, 63, .45); }
 .nk-signin-mark { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 22px; background: var(--nk-ai-wash); }
 .nk-signin h1 { margin: 8px 0 0; font: 700 30px/1.1 var(--nk-sans); letter-spacing: -.02em; color: var(--nk-ink); text-wrap: balance; }
+.nk-signin h1 em { font-style: normal; color: var(--nk-kaki-ink); }
 .nk-signin > p { margin: 0 0 6px; font: 500 15.5px/1.5 var(--nk-sans); color: var(--nk-dim); text-wrap: pretty; }
 .nk-signin .nk-cta { margin-top: 0; }
 .nk-signin-notes { list-style: none; margin: 6px 0 0; padding: 14px 0 0; border-top: 1px solid var(--nk-hair); display: grid; gap: 10px; }

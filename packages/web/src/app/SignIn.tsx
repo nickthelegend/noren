@@ -41,8 +41,8 @@ export function SignIn() {
   return (
     <section className="nk-signin" aria-labelledby="nk-signin-h">
       <div className="nk-signin-mark"><Logo size={56} /></div>
-      <h1 id="nk-signin-h">Pay privately with Noren</h1>
-      <p>{browser ? "Connect your browser wallet. It pays with USDC on Base, bridges and swaps, and opens your private balance with one signature." : "Sign in with your email or a wallet. You get a Noren wallet that pays with USDC on Base, bridges and swaps, and opens your private balance."}</p>
+      <h1 id="nk-signin-h">Stablecoins, stocks or credit — <em>privately.</em></h1>
+      <p>{browser ? "Connect your browser wallet. Pay any Noren merchant with your Coinbase stocks, USDC or credit against your stocks, and open your private balance with one signature." : "Sign in with your email or a wallet. Pay any Noren merchant with your Coinbase stocks, USDC or credit against your stocks, privately when you choose."}</p>
       {browser ? <BrowserWallets onError={setErr} /> : !PRIVY_APP_ID ? (
         <div className="nk-setup" role="alert"><span className="nk-tag">Setup required: VITE_PRIVY_APP_ID</span><b>Email sign-in isn't configured.</b><p>Add VITE_PRIVY_APP_ID to the gitignored .env and restart the web app. Until then, use a browser wallet or the test wallet.</p></div>
       ) : (
