@@ -969,3 +969,14 @@ h1, h2, h3, .kpi b, .drawer-amt b, .co-amt, .lp-co-amt, .money.big input, .co-ba
 .co-more-go[aria-selected="true"] { background: var(--ai); color: var(--white); }
 .co-stock-pick button[data-empty="true"] { opacity: .55; }
 .co-stock-pick .co-px { margin-left: 6px; font: 400 11px/1 var(--mono, ui-monospace); font-style: normal; color: var(--faint, #80849a); }
+
+/* Region gate (US users are not served) */
+.gate { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: #efe8db; color: #101a3c; }
+.gate-card { width: min(520px, 100%); background: #fbf8f2; border: 1px solid rgba(16, 26, 60, .12); border-radius: 14px; padding: 28px; display: grid; gap: 14px; box-shadow: 0 18px 50px rgba(16, 26, 60, .08); }
+.gate-card h1 { font-family: "Instrument Serif", serif; font-weight: 400; font-size: 34px; line-height: 1.1; margin: 0; }
+.gate-card p { margin: 0; line-height: 1.55; color: rgba(16, 26, 60, .78); }
+.gate-check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.45; }
+.gate-check input { margin-top: 3px; accent-color: #e8643c; }
+.gate-btn { justify-self: start; display: inline-flex; align-items: center; padding: 11px 18px; border-radius: 10px; border: 0; background: #101a3c; color: #fbf8f2; font: 600 14px/1 "Geist Variable", system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+.gate-btn:hover { background: #e8643c; }
+.gate-btn:disabled { opacity: .35; cursor: not-allowed; background: #101a3c; }
