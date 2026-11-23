@@ -122,7 +122,7 @@ const NUMBERS: { v: string; u?: string; l: string }[] = [
   { v: "5/5", l: "attacks reverted on-chain: stale root, tamper, outsider relay, expiry, replay" },
   { v: "1.0", u: "s", l: "for a new credit line against stock to become spendable" },
   { v: "8/8", l: "steps of the stocks + pay-later run, end to end, in 16 s" },
-  { v: "416", l: "tests passing across 11 suites, on a fork of Base mainnet and live Base reads" },
+  { v: "423", l: "tests passing across 12 suites, on a fork of Base mainnet and live Base reads" },
 ];
 
 function useReveal() {

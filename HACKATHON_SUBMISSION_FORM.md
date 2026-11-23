@@ -5,8 +5,15 @@ Two things count as the submission:
    (Google sign-in required), and
 2. a **public X post with the video demo, tagging @buildonbase**.
 
-**Deadline.** The form's conditions say "Ends December 5, 2026, 11:59pm EST" (Dec 6, 04:59 UTC). Our event brief
-says Dec 5, 23:59 UTC. Submit before the earlier one: **Dec 5, 23:59 UTC (Dec 6, 05:29 IST)**.
+**Track:** Programmable Stock Markets ($23,000 on the event page): "net-new stock market primitives, e.g. …
+financing tools …". Noren's are pay-with-stocks, credit against stocks, protected payments and programmable gifts.
+
+**Deadline.** The sources disagree:
+- the rules page (base.org/stocksmaxxing/rules, §2, read Nov 24) runs the Quest **Nov 5 – Dec 12, 2026 UTC**;
+- the form's conditions say "Ends December 5, 2026, 11:59pm EST";
+- our event brief says Dec 5, 23:59 UTC.
+
+Submit before the earliest: **Dec 5, 23:59 UTC (Dec 6, 05:29 IST)**.
 
 > **Nick, before you press submit:**
 > 1. Decide the Current stage. Today it is **Prototype**: Noren runs on a fork of Base mainnet. After the mainnet
@@ -15,6 +22,30 @@ says Dec 5, 23:59 UTC. Submit before the earlier one: **Dec 5, 23:59 UTC (Dec 6,
 > 3. Post the film on X tagging @buildonbase and keep build-in-public posts going until Dec 5 (25% of the score).
 > 4. Traction is 50% of the score and counts only real onchain usage on Base. Never loop payments between your own
 >    wallets (inflating traction disqualifies).
+
+## What was built during the Quest Period (rules §6.2)
+
+The rules allow pre-existing code if the form "clearly describes what was built during the Quest Period". Paste the
+paragraph below wherever the form asks about prior work, and keep the ranges in the README.
+
+> Every commit of Noren is inside the Quest Period (Nov 5 – Dec 12, 2026): the repository's first commit is
+> Nov 5, 22:27 UTC. Two stretches:
+>
+> - **Nov 5–6 (408 commits, `5e6448e..afd3322`):** Noren began as our ETHGlobal entry, on Arc testnet and Robinhood
+>   Chain. That build had the privacy checkout (Kohaku Privacy Pools), Noren Merchant, the shop SDK, and credit and
+>   pay-with-stocks contracts on Robinhood's stock tokens. It was not on Base.
+> - **Nov 22–24 so far (98 commits, `d4c1bcf..ea59ee4`, still growing): the Base edition, built for this Quest.**
+>   - Base port: every contract and app moved to Base and Coinbase tokenized stocks (B20 precompiles, Chainlink
+>     tokenized-equity feeds, 1inch Aqua makers on Base); Arc, Robinhood Chain, CCTP and World ID removed.
+>   - New stock-market primitives: NorenProtect (protected payments with on-chain disputes, refund bonds, public
+>     merchant records, UMA's oracle as arbiter) and NorenGifts (time-lock, market-lock on a Chainlink price, group
+>     stockings, Secret Santa, all bought as real stock).
+>   - New products: the Noren Android app; the web Gifts and Disputes; Noren Merchant's Protection page; the server's
+>     dispute index.
+>   - Readiness: a security pass with fixes; 423 tests on a fork of Base mainnet; a one-command mainnet deploy
+>     dry run.
+>
+> No Noren contract is on Base mainnet yet; the deploy needs a funded deployer.
 
 ## Form answers (copy-paste)
 
@@ -27,7 +58,7 @@ says Dec 5, 23:59 UTC. Submit before the earlier one: **Dec 5, 23:59 UTC (Dec 6,
 | Describe your project in 1–2 sentences | Stablecoins, stocks or credit — privately. Noren lets merchants on Base take payments in USDC, Coinbase tokenized stocks (priced by Chainlink, sold through 1inch Aqua makers) or credit against those stocks, the customer can pay privately, the merchant always gets USDC, and every payment is protected by an on-chain dispute that settles in days, not a card chargeback's ~100. |
 | Current stage | **Prototype** (switch to Live product after the mainnet deploy) |
 | Does your project have a token? | No |
-| Entry type | Build New |
+| Entry type | Build Something New (no token). All code was written during the Quest Period; the Base edition (Nov 22 on) is the work for this Quest, disclosed below. |
 | Intended Base track | **Programmable Stock Markets** |
 | Launch partners | None (Noren has no token; the launchpad partners are for token launches) |
 | What support is most valuable for you? | Introductions to Base merchants and to market makers who want to quote Coinbase tokenized stocks against USDC; a review of the B20 transfer-policy integration by the Coinbase stocks team. |
@@ -45,7 +76,7 @@ transaction. Customers can also borrow against their stocks without selling (a U
 with a zero-knowledge proof so the shop never learns who paid. Two features sit under that: every payment is protected
 (the merchant has 48 h, a named arbiter 72 h, silence refunds the buyer, a losing merchant is slashed in public, so a
 dispute ends in days, not the ~100 of a card chargeback), and Gifts (time-lock, market-lock, group stockings and Secret
-Santa, bought as real stock). Web app, Noren Merchant, a demo shop and an Android app, with 416 passing tests on a fork
+Santa, bought as real stock). Web app, Noren Merchant, a demo shop and an Android app, with 423 passing tests on a fork
 of Base mainnet. US users are blocked.
 
 ## X post (draft, ≤ 280 characters, attach the film)
@@ -80,7 +111,7 @@ this season it was moved to one chain, Base:
 - buyer protection (NorenProtect: escrow or bond, 48 h merchant, 72 h arbiter, default refunds, slashing, public record);
 - gifts (NorenGifts: time-lock gifts with Aave interest on USDC, Secret Santa circles);
 - the Noren Android app (Expo), rebuilt in this season from our own earlier Expo codebase (polaris-clockin);
-- a Base fork dev stack, 416 tests on Base, and the deployment runbook.
+- a Base fork dev stack, 423 tests on Base, and the deployment runbook.
 
 The full ETHGlobal submission is kept in [docs/ethglobal/HACKATHON_SUBMISSION_FORM.md](docs/ethglobal/HACKATHON_SUBMISSION_FORM.md).
 

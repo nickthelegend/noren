@@ -77,12 +77,12 @@ If ports 8790/8791 are taken: `NOREN_SERVER_PORT=8794 NOREN_UNDERWRITER_PORT=879
 
 ## Tests
 
-**416 tests pass** across 11 suites (all rerun Nov 24), on a fork of Base mainnet (run by `base-anvil`) and live Base reads; details,
+**423 tests pass** across 12 suites (all rerun Nov 24), on a fork of Base mainnet (run by `base-anvil`) and live Base reads; details,
 commands and what isn't covered are in [TESTING.md](TESTING.md).
 
 | Suite | Passed |
 |---|---|
-| Stock contracts on a fresh Base mainnet fork (incl. NorenProtect 22, NorenGifts 19, NorenUmaArbiter 4) | 234 / 234 (weekday block) |
+| Stock contracts on a fresh Base mainnet fork (incl. NorenProtect 22, NorenProtect 26, NorenGifts 21, NorenUmaArbiter 4; security pass in docs/SECURITY-BASE.md) | 240 / 240 (weekday block) |
 | Stocks SDK + underwriter (fork + live Base) | 27 / 27 |
 | Unit (`pnpm test`, live Base Chainlink pricing) | 58 / 58 |
 | NorenCreditLine | 47 / 47 |
@@ -92,6 +92,7 @@ commands and what isn't covered are in [TESTING.md](TESTING.md).
 | Aubelle | 5 / 5 |
 | Noren mobile (pure logic) | 25 / 25 |
 | Server invoice watcher (NorenProtect `Paid` → invoice, fork) | 1 / 1 |
+| Server NorenProtect index (real pay + dispute, fork) | 1 / 1 |
 | Web Secret Santa e2e: four browsers, four test wallets (fork) | 1 / 1 |
 
 End to end: `pnpm e2e:credit` runs credit against stocks → pay later → pay with stocks → relay → repay in **8/8 steps,
