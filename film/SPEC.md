@@ -1,10 +1,11 @@
 # Noren on Base film: spec
 
-**Length** set by the edit (about 4:30; Base Stocks Maxxing sets no video limit), 1920×1080, 30 fps.
-**Order:** the live landing (no title card) · Noren Merchant · Aubelle · **pay with stocks** · the Noren app · stocks →
-credit (lock, limit, Coinbase Verify, Reclaim, the line, Pay in 3, pay later privately, the merchant's "Private",
-repay, fees pay the line down) · private by default + Noren Merchant's payments · swap · built on Base + end card.
-Stocks come first: the first payment in the film is a Coinbase tokenized stock.
+**Length** set by the edit (v2: 4:06; Base Stocks Maxxing sets no video limit), 1920×1080, 30 fps.
+**Order (v2, Nov 23):** the story (a card dispute the bank expects to resolve in ~100 days, quoted from its written
+reply; the merchant is not named) · the spine · the Android app (Home; a protected payment; a one-tap dispute; the
+merchant silent for 48 h, shown by moving the fork's clock and captioned so; the default refund and the merchant's
+public record; credit against stocks; gifts) · the web (landing, Noren Merchant, Aubelle paid with NVDAc) · built on
+Base + end card. Phone scenes put the phone (adb screenrecord, 720×1600) on the right and the caption on the left.
 
 **Look (Noren, unchanged from ETHGlobal).** Linen ground `#efe8db`, navy `#101a3c`, persimmon `#e8643c` for the one
 accent per line. Geist captions (38 px), Geist Mono chapter tags and network badges (28 px), Instrument Serif italic for

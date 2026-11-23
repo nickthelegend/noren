@@ -1,0 +1,1 @@
+Pay a merchant with protection. The merchant is paid right away, and its staked bond backs your refund.

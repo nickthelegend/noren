@@ -50,53 +50,33 @@
     .dia .lane .st.live { color: #7fe0a8; border-color: rgba(31,164,99,.7); background: rgba(31,164,99,.12); }
     .dia .arrow { position: absolute; top: 198px; left: 400px; right: 400px; height: 4px; background: linear-gradient(90deg, #e8643c, #e8a33c); border-radius: 2px; transform-origin: 0 50%; }
     .dia p { position: absolute; left: 90px; bottom: 34px; font: 500 24px/1 "Geist Mono", monospace; color: #8f96b2; }
+    .win.phone { left: 1150px; top: 40px; width: 450px; height: 1000px; border-radius: 50px; background: #f4efe4; box-shadow: 0 34px 90px rgba(16,26,60,.30), 0 0 0 10px #101a3c, 0 0 0 11px rgba(239,232,219,.4); }
+    .win.phone .cam, .win.phone .cam video { width: 450px; height: 1000px; }
+    .bar.ph { left: 160px; width: 860px; top: 300px; height: 480px; }
+    .bar.ph .tag { top: 0; }
+    .bar.ph .net { left: 0; right: auto; top: 64px; }
+    .bar.ph .cap { top: 150px; height: auto; justify-content: flex-start; align-items: flex-start; text-align: left; }
+    .bar.ph .cap .in { white-space: normal; font: 500 56px/1.14 "Geist", sans-serif; letter-spacing: -.02em; }
+    .bar.ph .cap em { font-size: 66px; }
+    .bar.ph .cap img.tk { width: 54px; height: 54px; vertical-align: -10px; }
     .redact { position: absolute; background: #101a3c; border: 3px solid #e8643c; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
     .redact span { font: 600 28px/1 "Geist Mono", monospace; color: #efe8db; letter-spacing: .02em; }
 
   </style>
   <div id="root" data-composition-id="credit" data-width="1920" data-height="1080">
-    <div class="win" id="credit-win">
-      <div class="cam" id="credit-cam0"><video id="credit-v0" class="clip" data-start="0.000" data-duration="4.600" data-track-index="1" src="assets/footage/credit-0.mp4" muted playsinline></video></div>
-      <div class="cam" id="credit-cam1"><video id="credit-v1" class="clip" data-start="4.600" data-duration="2.600" data-track-index="1" src="assets/footage/credit-1.mp4" muted playsinline></video></div>
-      <div class="cam" id="credit-cam2"><video id="credit-v2" class="clip" data-start="7.200" data-duration="5.800" data-track-index="1" src="assets/footage/credit-2.mp4" muted playsinline></video></div>
-      <div class="cam" id="credit-cam3"><video id="credit-v3" class="clip" data-start="13.000" data-duration="4.200" data-track-index="1" src="assets/footage/credit-3.mp4" muted playsinline></video></div>
-      <div class="cam" id="credit-cam4"><video id="credit-v4" class="clip" data-start="17.200" data-duration="2.600" data-track-index="1" src="assets/footage/credit-4.mp4" muted playsinline></video></div>
-      <div class="cam" id="credit-cam5"><video id="credit-v5" class="clip" data-start="19.800" data-duration="5.200" data-track-index="1" src="assets/footage/credit-5.mp4" muted playsinline></video></div>
-      <div class="cam" id="credit-cam6"><video id="credit-v6" class="clip" data-start="25.000" data-duration="8.800" data-track-index="1" src="assets/footage/credit-6.mp4" muted playsinline></video></div>
-      <div class="cam" id="credit-cam7"><video id="credit-v7" class="clip" data-start="33.800" data-duration="9.800" data-track-index="1" src="assets/footage/credit-7.mp4" muted playsinline></video></div>
-      <div class="cam" id="credit-cam8"><video id="credit-v8" class="clip" data-start="43.600" data-duration="6.800" data-track-index="1" src="assets/footage/credit-8.mp4" muted playsinline></video></div>
-      <div class="cam" id="credit-cam9"><video id="credit-v9" class="clip" data-start="50.400" data-duration="3.900" data-track-index="1" src="assets/footage/credit-9.mp4" muted playsinline></video></div>
-      <div class="cam" id="credit-cam10"><video id="credit-v10" class="clip" data-start="54.300" data-duration="9.600" data-track-index="1" src="assets/footage/credit-10.mp4" muted playsinline></video></div>
-      <div class="cam" id="credit-cam11"><video id="credit-v11" class="clip" data-start="63.900" data-duration="4.700" data-track-index="1" src="assets/footage/credit-11.mp4" muted playsinline></video></div>
-      <div class="cam" id="credit-cam12"><video id="credit-v12" class="clip" data-start="68.600" data-duration="6.200" data-track-index="1" src="assets/footage/credit-12.mp4" muted playsinline></video></div>
-      <div class="cam" id="credit-cam13"><video id="credit-v13" class="clip" data-start="74.800" data-duration="5.700" data-track-index="1" src="assets/footage/credit-13.mp4" muted playsinline></video></div>
-      <div class="cam" id="credit-cam14"><video id="credit-v14" class="clip" data-start="80.500" data-duration="8.400" data-track-index="1" src="assets/footage/credit-14.mp4" muted playsinline></video></div>
-      <div class="cam" id="credit-cam15"><video id="credit-v15" class="clip" data-start="88.900" data-duration="6.200" data-track-index="1" src="assets/footage/credit-15.mp4" muted playsinline></video></div>
-      <div class="cam" id="credit-cam16"><video id="credit-v16" class="clip" data-start="95.100" data-duration="7.700" data-track-index="1" src="assets/footage/credit-16.mp4" muted playsinline></video></div>
+    <div class="win phone" id="credit-win">
+      <div class="cam" id="credit-cam0"><video id="credit-v0" class="clip" data-start="0.000" data-duration="9.000" data-track-index="1" src="assets/footage/credit-0.mp4" muted playsinline></video></div>
+      <div class="cam" id="credit-cam1"><video id="credit-v1" class="clip" data-start="9.000" data-duration="3.000" data-track-index="1" src="assets/footage/credit-1.mp4" muted playsinline></video></div>
+      <div class="cam" id="credit-cam2"><video id="credit-v2" class="clip" data-start="12.000" data-duration="5.000" data-track-index="1" src="assets/footage/credit-2.mp4" muted playsinline></video></div>
       
       
     </div>
-    <div class="bar">
-      <div class="tag" id="credit-tag"><i></i>06 · Stocks → credit</div>
-      <div id="credit-c0" class="cap clip" data-start="0.100" data-duration="4.400" data-track-index="3"><span class="in">Lock 1 <img class="tk" src="assets/logos/nvda.svg" alt="NVDA" /> NVDAc into the Aqua pool</span></div>
-      <div id="credit-c1" class="cap clip" data-start="4.700" data-duration="2.400" data-track-index="3"><span class="in">Credit tab: the $0.00 on top is the line, not opened yet</span></div>
-      <div id="credit-c2" class="cap clip" data-start="7.300" data-duration="5.600" data-track-index="3"><span class="in">Credit limit: $0 → <em>$83.21</em> (66%, weekend haircut)</span></div>
-      <div id="credit-c3" class="cap clip" data-start="13.100" data-duration="4.000" data-track-index="3"><span class="in">Lock 2 more <img class="tk" src="assets/logos/nvda.svg" alt="NVDA" /> NVDAc</span></div>
-      <div id="credit-c4" class="cap clip" data-start="17.300" data-duration="2.400" data-track-index="3"><span class="in">Credit tab, from the top</span></div>
-      <div id="credit-c5" class="cap clip" data-start="19.900" data-duration="5.000" data-track-index="3"><span class="in">Credit limit: $83.21 → <em>$249.62</em>: it grows with every share</span></div>
-      <div id="credit-c6" class="cap clip" data-start="25.100" data-duration="3.600" data-track-index="3"><span class="in">Raise it: <em>Verify with Coinbase</em> (EAS on Base)</span></div>
-      <div id="credit-c7" class="cap clip" data-start="28.900" data-duration="4.800" data-track-index="3"><span class="in">This test wallet has no Coinbase Verification: the app says so</span></div>
-      <div id="credit-c8" class="cap clip" data-start="33.900" data-duration="9.600" data-track-index="3"><span class="in">Reclaim (zkTLS): a real request · waiting for the phone</span></div>
-      <div id="credit-c9" class="cap clip" data-start="43.700" data-duration="6.600" data-track-index="3"><span class="in">Open a credit line with the nNVDA shares</span></div>
-      <div id="credit-c10" class="cap clip" data-start="50.500" data-duration="3.800" data-track-index="3"><span class="in">cut: 34 s · <em>249.58 <img class="tk" src="assets/logos/usdc.svg" alt="USDC" /> USDC</em> line live on Base</span></div>
-      <div id="credit-c11" class="cap clip" data-start="54.400" data-duration="9.400" data-track-index="3"><span class="in">Pay in 3: 24.00 <img class="tk" src="assets/logos/usdc.svg" alt="USDC" /> USDC from the credit line</span></div>
-      <div id="credit-c12" class="cap clip" data-start="64.000" data-duration="4.600" data-track-index="3"><span class="in">cut: 6 s · paid on credit</span></div>
-      <div id="credit-c13" class="cap clip" data-start="68.700" data-duration="6.000" data-track-index="3"><span class="in">Pay later, privately: 20.00 <img class="tk" src="assets/logos/usdc.svg" alt="USDC" /> USDC</span></div>
-      <div id="credit-c14" class="cap clip" data-start="74.900" data-duration="5.400" data-track-index="3"><span class="in">cut: 6 s · proof 1.75 s · your address in it: <em>none</em></span></div>
-      <div id="credit-c15" class="cap clip" data-start="80.600" data-duration="8.200" data-track-index="3"><span class="in">Juhu Chai House: Customer: <em>Private</em></span></div>
-      <div id="credit-c16" class="cap clip" data-start="89.000" data-duration="6.000" data-track-index="3"><span class="in">Repay an installment: 14.67 <img class="tk" src="assets/logos/usdc.svg" alt="USDC" /> USDC</span></div>
-      <div id="credit-c17" class="cap clip" data-start="95.200" data-duration="7.600" data-track-index="3"><span class="in">3 real Aqua fills: nNVDA fees pay the line down by <em>4.71 <img class="tk" src="assets/logos/usdc.svg" alt="USDC" /></em></span></div>
-      <div id="credit-net" class="net">Base mainnet fork · real Base state · test funds</div>
+    <div class="bar ph">
+      <div class="tag" id="credit-tag"><i></i>05 · Credit against stocks</div>
+      <div id="credit-c0" class="cap clip" data-start="0.100" data-duration="8.800" data-track-index="3"><span class="in">Credit against stocks: lock 1 <img class="tk" src="assets/logos/nvda.svg" alt="NVDA" /> NVDAc, limit <em>84.49 USDC</em> at 66%</span></div>
+      <div id="credit-c1" class="cap clip" data-start="9.100" data-duration="2.800" data-track-index="3"><span class="in">The underwriter signs the terms</span></div>
+      <div id="credit-c2" class="cap clip" data-start="12.100" data-duration="4.800" data-track-index="3"><span class="in">Line live on Base: <em>84.48 USDC</em></span></div>
+      <div id="credit-net" class="net">Base mainnet fork · Android app · test funds</div>
     </div>
   </div>
   <script>
@@ -104,41 +84,11 @@
     tl.fromTo("#credit-tag", { x: -16, opacity: 0 }, { x: 0, opacity: 1, duration: 0.4, ease: "power3.out" }, 0.05);
     tl.fromTo("#credit-win", { y: 24, opacity: 0.0 }, { y: 0, opacity: 1, duration: 0.45, ease: "power3.out" }, 0.000);
     tl.fromTo("#credit-c0 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 0.120);
-    tl.to("#credit-c0 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 4.200);
-    tl.fromTo("#credit-c1 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 4.720);
-    tl.to("#credit-c1 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 6.800);
-    tl.fromTo("#credit-c2 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 7.320);
-    tl.to("#credit-c2 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 12.600);
-    tl.fromTo("#credit-c3 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 13.120);
-    tl.to("#credit-c3 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 16.800);
-    tl.fromTo("#credit-c4 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 17.320);
-    tl.to("#credit-c4 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 19.400);
-    tl.fromTo("#credit-c5 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 19.920);
-    tl.to("#credit-c5 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 24.600);
-    tl.fromTo("#credit-c6 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 25.120);
-    tl.to("#credit-c6 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 28.400);
-    tl.fromTo("#credit-c7 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 28.920);
-    tl.to("#credit-c7 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 33.400);
-    tl.fromTo("#credit-c8 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 33.920);
-    tl.to("#credit-c8 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 43.200);
-    tl.fromTo("#credit-c9 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 43.720);
-    tl.to("#credit-c9 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 50.000);
-    tl.fromTo("#credit-c10 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 50.520);
-    tl.to("#credit-c10 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 54.000);
-    tl.fromTo("#credit-c11 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 54.420);
-    tl.to("#credit-c11 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 63.500);
-    tl.fromTo("#credit-c12 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 64.020);
-    tl.to("#credit-c12 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 68.300);
-    tl.fromTo("#credit-c13 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 68.720);
-    tl.to("#credit-c13 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 74.400);
-    tl.fromTo("#credit-c14 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 74.920);
-    tl.to("#credit-c14 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 80.000);
-    tl.fromTo("#credit-c15 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 80.620);
-    tl.to("#credit-c15 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 88.500);
-    tl.fromTo("#credit-c16 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 89.020);
-    tl.to("#credit-c16 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 94.700);
-    tl.fromTo("#credit-c17 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 95.220);
-    tl.to("#credit-c17 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 102.500);
+    tl.to("#credit-c0 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 8.600);
+    tl.fromTo("#credit-c1 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 9.120);
+    tl.to("#credit-c1 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 11.600);
+    tl.fromTo("#credit-c2 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 12.120);
+    tl.to("#credit-c2 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 16.600);
     window.__timelines["credit"] = tl;
   </script>
 </template>

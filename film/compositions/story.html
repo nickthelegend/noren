@@ -1,0 +1,62 @@
+<template>
+  <style>
+    @font-face { font-family: "Geist"; src: url("assets/fonts/Geist.woff2") format("woff2"); font-weight: 100 900; }
+    @font-face { font-family: "Geist Mono"; src: url("assets/fonts/GeistMono.woff2") format("woff2"); font-weight: 100 900; }
+    @font-face { font-family: "Instrument Serif"; src: url("assets/fonts/InstrumentSerif.woff2") format("woff2"); }
+    @font-face { font-family: "Instrument Serif"; src: url("assets/fonts/InstrumentSerif-Italic.woff2") format("woff2"); font-style: italic; }
+    #root { position: absolute; inset: 0; background: #101a3c; overflow: hidden; font-family: "Geist", sans-serif; color: #efe8db; }
+    .glow { position: absolute; left: 50%; top: 46%; width: 1500px; height: 900px; margin: -450px 0 0 -750px; border-radius: 50%; background: radial-gradient(closest-side, rgba(232,100,60,.16), rgba(16,26,60,0)); }
+    .tag { position: absolute; left: 160px; top: 82px; font: 600 28px/1 "Geist Mono", monospace; letter-spacing: .03em; color: #aab0c8; }
+    .tag i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #e8643c; margin-right: 12px; vertical-align: 3px; }
+    .block { position: absolute; left: 160px; right: 160px; top: 220px; }
+    .l { font: 400 88px/1.08 "Instrument Serif", serif; color: #efe8db; letter-spacing: -.01em; }
+    .l em { font-style: italic; color: #e8643c; }
+    .quote { margin-top: 56px; padding: 34px 40px; border-left: 6px solid #e8643c; background: rgba(239,232,219,.06); border-radius: 0 18px 18px 0; }
+    .quote q { display: block; font: italic 400 64px/1.12 "Instrument Serif", serif; color: #efe8db; quotes: "\201C" "\201D"; }
+    .quote small { display: block; margin-top: 18px; font: 500 26px/1.3 "Geist Mono", monospace; color: #aab0c8; letter-spacing: .02em; }
+    .days { position: absolute; right: 160px; top: 240px; text-align: right; }
+    .days b { display: block; font: 400 240px/0.9 "Instrument Serif", serif; color: #e8643c; }
+    .days span { font: 500 30px/1 "Geist Mono", monospace; color: #aab0c8; letter-spacing: .06em; }
+    .spine { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 200px; }
+    .spine img { width: 170px; height: 170px; border-radius: 40px; margin-bottom: 44px; }
+    .spine h1 { font: 400 84px/1.1 "Instrument Serif", serif; color: #efe8db; letter-spacing: -.01em; }
+    .spine h1 em { font-style: italic; color: #e8643c; }
+    .spine p { margin-top: 34px; font: 500 28px/1 "Geist Mono", monospace; color: #aab0c8; letter-spacing: .05em; }
+  </style>
+  <div id="root" data-composition-id="story" data-width="1920" data-height="1080">
+    <div class="glow" id="st-glow"></div>
+    <div id="st-problem" class="clip" data-start="0" data-duration="14.0" data-track-index="1" style="position:absolute;inset:0">
+      <div class="tag" id="st-tag"><i></i>01 · WHY</div>
+      <div class="block">
+        <div class="l" id="st-l1">A card payment to an AI video app.</div>
+        <div class="l" id="st-l2">Nothing was ever <em>delivered.</em></div>
+        <div class="quote" id="st-q">
+          <q>We expect to resolve this matter by 02nd March 2027</q>
+          <small>THE BANK'S WRITTEN REPLY TO THE DISPUTE · NOV 23 2026</small>
+        </div>
+      </div>
+      <div class="days" id="st-days"><b>~100</b><span>DAYS TO A REFUND</span></div>
+    </div>
+    <div id="st-answer" class="clip" data-start="14.0" data-duration="8.5" data-track-index="2" style="position:absolute;inset:0">
+      <div class="spine">
+        <img id="st-icon" src="assets/icon.jpg" alt="Noren" />
+        <h1 id="st-h">Noren: pay, borrow and gift with your stocks on Base, and every payment can be refunded in <em>days</em>, not 100.</h1>
+        <p id="st-p">ON BASE · NOT FOR US USERS</p>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#st-glow", { scale: 0.85, opacity: 0.5 }, { scale: 1.12, opacity: 1, duration: 22.5, ease: "sine.inOut" }, 0);
+    tl.fromTo("#st-tag", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 0.1);
+    tl.fromTo("#st-l1", { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: "power3.out" }, 0.3);
+    tl.fromTo("#st-l2", { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: "power3.out" }, 2.6);
+    tl.fromTo("#st-q", { x: -30, opacity: 0 }, { x: 0, opacity: 1, duration: 0.7, ease: "power3.out" }, 5.2);
+    tl.fromTo("#st-days", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease: "power3.out" }, 11.2);
+    tl.to("#st-problem .block, #st-days, #st-tag", { opacity: 0, y: -24, duration: 0.4, ease: "power2.in" }, 13.6);
+    tl.fromTo("#st-icon", { scale: 0.6, opacity: 0, rotation: -6 }, { scale: 1, opacity: 1, rotation: 0, duration: 0.7, ease: "back.out(1.6)" }, 14.1);
+    tl.fromTo("#st-h", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: "power3.out" }, 14.4);
+    tl.fromTo("#st-p", { opacity: 0 }, { opacity: 1, duration: 0.5 }, 15.4);
+    window.__timelines["story"] = tl;
+  </script>
+</template>

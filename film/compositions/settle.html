@@ -50,35 +50,49 @@
     .dia .lane .st.live { color: #7fe0a8; border-color: rgba(31,164,99,.7); background: rgba(31,164,99,.12); }
     .dia .arrow { position: absolute; top: 198px; left: 400px; right: 400px; height: 4px; background: linear-gradient(90deg, #e8643c, #e8a33c); border-radius: 2px; transform-origin: 0 50%; }
     .dia p { position: absolute; left: 90px; bottom: 34px; font: 500 24px/1 "Geist Mono", monospace; color: #8f96b2; }
+    .win.phone { left: 1150px; top: 40px; width: 450px; height: 1000px; border-radius: 50px; background: #f4efe4; box-shadow: 0 34px 90px rgba(16,26,60,.30), 0 0 0 10px #101a3c, 0 0 0 11px rgba(239,232,219,.4); }
+    .win.phone .cam, .win.phone .cam video { width: 450px; height: 1000px; }
+    .bar.ph { left: 160px; width: 860px; top: 300px; height: 480px; }
+    .bar.ph .tag { top: 0; }
+    .bar.ph .net { left: 0; right: auto; top: 64px; }
+    .bar.ph .cap { top: 150px; height: auto; justify-content: flex-start; align-items: flex-start; text-align: left; }
+    .bar.ph .cap .in { white-space: normal; font: 500 56px/1.14 "Geist", sans-serif; letter-spacing: -.02em; }
+    .bar.ph .cap em { font-size: 66px; }
+    .bar.ph .cap img.tk { width: 54px; height: 54px; vertical-align: -10px; }
     .redact { position: absolute; background: #101a3c; border: 3px solid #e8643c; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
     .redact span { font: 600 28px/1 "Geist Mono", monospace; color: #efe8db; letter-spacing: .02em; }
 
   </style>
-  <div id="root" data-composition-id="app" data-width="1920" data-height="1080">
-    <div class="win" id="app-win">
-      <div class="cam" id="app-cam0"><video id="app-v0" class="clip" data-start="0.000" data-duration="7.600" data-track-index="1" src="assets/footage/app-0.mp4" muted playsinline></video></div>
-      <div class="cam" id="app-cam1"><video id="app-v1" class="clip" data-start="7.600" data-duration="14.200" data-track-index="1" src="assets/footage/app-1.mp4" muted playsinline></video></div>
+  <div id="root" data-composition-id="settle" data-width="1920" data-height="1080">
+    <div class="win phone" id="settle-win">
+      <div class="cam" id="settle-cam0"><video id="settle-v0" class="clip" data-start="0.000" data-duration="4.000" data-track-index="1" src="assets/footage/settle-0.mp4" muted playsinline></video></div>
+      <div class="cam" id="settle-cam1"><video id="settle-v1" class="clip" data-start="4.000" data-duration="6.000" data-track-index="1" src="assets/footage/settle-1.mp4" muted playsinline></video></div>
+      <div class="cam" id="settle-cam2"><video id="settle-v2" class="clip" data-start="10.000" data-duration="6.000" data-track-index="1" src="assets/footage/settle-2.mp4" muted playsinline></video></div>
+      <div class="cam" id="settle-cam3"><video id="settle-v3" class="clip" data-start="16.000" data-duration="12.000" data-track-index="1" src="assets/footage/settle-3.mp4" muted playsinline></video></div>
       
       
     </div>
-    <div class="bar">
-      <div class="tag" id="app-tag"><i></i>05 · Noren app</div>
-      <div id="app-c0" class="cap clip" data-start="0.100" data-duration="7.400" data-track-index="3"><span class="in">One balance: private · public · <em>stocks on Base</em> · credit</span></div>
-      <div id="app-c1" class="cap clip" data-start="7.700" data-duration="5.000" data-track-index="3"><span class="in">Earn: the nNVDA vault</span></div>
-      <div id="app-c2" class="cap clip" data-start="12.800" data-duration="9.000" data-track-index="3"><span class="in"><em>1inch Aqua maker</em>: backs loans · earns fees · runs liquidations</span></div>
-      <div id="app-net" class="net">Base mainnet fork · real Base state · test funds</div>
+    <div class="bar ph">
+      <div class="tag" id="settle-tag"><i></i>04 · Refunded in days</div>
+      <div id="settle-c0" class="cap clip" data-start="0.100" data-duration="3.800" data-track-index="3"><span class="in">Fork clock moved 48 h (fork only): the merchant never answered</span></div>
+      <div id="settle-c1" class="cap clip" data-start="4.100" data-duration="5.800" data-track-index="3"><span class="in">Anyone can settle: <em>resolveByDefault</em></span></div>
+      <div id="settle-c2" class="cap clip" data-start="10.100" data-duration="5.800" data-track-index="3"><span class="in">Refunded: 120 <img class="tk" src="assets/logos/usdc.svg" alt="USDC" /> + 12 slashed from the bond</span></div>
+      <div id="settle-c3" class="cap clip" data-start="16.100" data-duration="11.800" data-track-index="3"><span class="in">The merchant's public record: <em>lost by default 1</em> · slashed 12 USDC</span></div>
+      <div id="settle-net0" class="clip" data-start="0.000" data-duration="4.000" data-track-index="6"><div class="net">Fork clock moved 48 h · fork only</div></div><div id="settle-net1" class="clip" data-start="4.000" data-duration="24.000" data-track-index="6"><div class="net">Base mainnet fork · Android app · test funds</div></div>
     </div>
   </div>
   <script>
     const tl = gsap.timeline({ paused: true });
-    tl.fromTo("#app-tag", { x: -16, opacity: 0 }, { x: 0, opacity: 1, duration: 0.4, ease: "power3.out" }, 0.05);
-    tl.fromTo("#app-win", { y: 24, opacity: 0.0 }, { y: 0, opacity: 1, duration: 0.45, ease: "power3.out" }, 0.000);
-    tl.fromTo("#app-c0 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 0.120);
-    tl.to("#app-c0 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 7.200);
-    tl.fromTo("#app-c1 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 7.720);
-    tl.to("#app-c1 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 12.400);
-    tl.fromTo("#app-c2 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 12.820);
-    tl.to("#app-c2 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 21.500);
-    window.__timelines["app"] = tl;
+    tl.fromTo("#settle-tag", { x: -16, opacity: 0 }, { x: 0, opacity: 1, duration: 0.4, ease: "power3.out" }, 0.05);
+    tl.fromTo("#settle-win", { y: 24, opacity: 0.0 }, { y: 0, opacity: 1, duration: 0.45, ease: "power3.out" }, 0.000);
+    tl.fromTo("#settle-c0 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 0.120);
+    tl.to("#settle-c0 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 3.600);
+    tl.fromTo("#settle-c1 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 4.120);
+    tl.to("#settle-c1 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 9.600);
+    tl.fromTo("#settle-c2 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 10.120);
+    tl.to("#settle-c2 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 15.600);
+    tl.fromTo("#settle-c3 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 16.120);
+    tl.to("#settle-c3 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 27.600);
+    window.__timelines["settle"] = tl;
   </script>
 </template>

@@ -113,6 +113,15 @@ def base_css(dark=False):
     .dia .lane .st.live {{ color: #7fe0a8; border-color: rgba(31,164,99,.7); background: rgba(31,164,99,.12); }}
     .dia .arrow {{ position: absolute; top: 198px; left: 400px; right: 400px; height: 4px; background: linear-gradient(90deg, {PERSIMMON}, #e8a33c); border-radius: 2px; transform-origin: 0 50%; }}
     .dia p {{ position: absolute; left: 90px; bottom: 34px; font: 500 24px/1 "Geist Mono", monospace; color: #8f96b2; }}
+    .win.phone {{ left: 1150px; top: 40px; width: 450px; height: 1000px; border-radius: 50px; background: #f4efe4; box-shadow: 0 34px 90px rgba(16,26,60,.30), 0 0 0 10px #101a3c, 0 0 0 11px rgba(239,232,219,.4); }}
+    .win.phone .cam, .win.phone .cam video {{ width: 450px; height: 1000px; }}
+    .bar.ph {{ left: 160px; width: 860px; top: 300px; height: 480px; }}
+    .bar.ph .tag {{ top: 0; }}
+    .bar.ph .net {{ left: 0; right: auto; top: 64px; }}
+    .bar.ph .cap {{ top: 150px; height: auto; justify-content: flex-start; align-items: flex-start; text-align: left; }}
+    .bar.ph .cap .in {{ white-space: normal; font: 500 56px/1.14 "Geist", sans-serif; letter-spacing: -.02em; }}
+    .bar.ph .cap em {{ font-size: 66px; }}
+    .bar.ph .cap img.tk {{ width: 54px; height: 54px; vertical-align: -10px; }}
     .redact {{ position: absolute; background: {NAVY}; border: 3px solid {PERSIMMON}; border-radius: 6px; display: flex; align-items: center; justify-content: center; }}
     .redact span {{ font: 600 28px/1 "Geist Mono", monospace; color: {LINEN}; letter-spacing: .02em; }}
 """
@@ -242,12 +251,12 @@ def scene_html(s):
   <style>{base_css()}
   </style>
   <div id="root" data-composition-id="{sid}" data-width="1920" data-height="1080">
-    <div class="win" id="{sid}-win">
+    <div class="win{" phone" if sid in getattr(edl, "PHONE", set()) else ""}" id="{sid}-win">
       {chr(10).join("      " + v for v in vids).strip()}
       {chr(10).join("      " + r for r in red).strip()}
       {chr(10).join("      " + e for e in extra).strip()}
     </div>
-    <div class="bar">
+    <div class="bar{" ph" if sid in getattr(edl, "PHONE", set()) else ""}">
       <div class="tag" id="{sid}-tag"><i></i>{html.escape(s["tag"])}</div>
       {chr(10).join("      " + c for c in caps).strip()}
       {net}
@@ -263,7 +272,7 @@ def scene_html(s):
     return body
 
 for k in order:
-    if k == "tech": continue
+    if k in ("tech", "story"): continue   # hand-made: compositions/tech.html, compositions/story.html
     (COMP / f"{k}.html").write_text(scene_html(scenes[k]))
     print("wrote", f"compositions/{k}.html")
 
@@ -289,7 +298,7 @@ clicks, last = [], -9
 for k in order:
     s = scenes[k]
     for seg in s["segs"]:
-        if seg["take"].startswith("@"): continue
+        if seg["take"].startswith("@") or not (TAKES / f"{seg['take']}.events.json").exists(): continue   # phone takes (adb screenrecord) log no events
         ev = json.load(open(TAKES / f"{seg['take']}.events.json"))
         for e in ev["events"]:
             if e["type"] != "click" or not (seg["tin"] <= e["t"] < seg["tout"]): continue
@@ -308,7 +317,7 @@ pops = list(edl.POPS)
 for k in order:
     s = scenes[k]
     for seg in s["segs"]:
-        if seg["take"].startswith("@"): continue
+        if seg["take"].startswith("@") or not (TAKES / f"{seg['take']}.events.json").exists(): continue   # phone takes (adb screenrecord) log no events
         ev = json.load(open(TAKES / f"{seg['take']}.events.json"))
         for e in ev["events"]:
             if e["type"] == "result" and e["label"] in POP_LABELS and seg["tin"] <= e["t"] < seg["tout"]:
