@@ -54,7 +54,7 @@ const SURFACES = [
     cap: "Home: today against yesterday, USDC balance on Base, payment-method mix." },
   { k: "app", name: "Noren app", href: "#/app", cta: "Open the Noren app", img: "/art/surface-app.jpg", w: 500, h: 1040,
     line: "The customer's side. A private balance, Coinbase stocks at live Chainlink prices, a credit score from on-chain history and a USDC line on Base.",
-    cap: "At 375 px: private balance, credit limit, stock held." },
+    cap: "At 375 px: one balance across private and public USDC, Coinbase stocks and credit." },
   { k: "sdk", name: "Noren SDK", href: "#developers", cta: "Read the SDK", img: "/art/surface-checkout.jpg", w: 1200, h: 750,
     line: "Drop-in hosted checkout and a TypeScript merchant API. Create a link, send the customer to it, verify the signed webhook.",
     cap: "The hosted checkout the SDK links to, with the four ways to pay." },
