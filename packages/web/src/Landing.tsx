@@ -60,20 +60,21 @@ const SURFACES = [
     cap: "The hosted checkout the SDK links to, with the four ways to pay." },
 ];
 
+const WAYS: { k: string; t: string; d: string; m: string; marks: string[] }[] = [
+  { k: "stocks", t: "Pay with stocks", marks: ["NVDA", "TSLA", "AAPL"], d: "Spend any Coinbase tokenized stock the customer holds. Chainlink prices it, a 1inch Aqua maker buys exactly enough, and you get USDC in the same transaction.", m: "1.251646 NVDAc → 168.00 USDC" },
+  { k: "usdc", t: "Pay with USDC", marks: ["USDC"], d: "A plain USDC transfer on Base, straight to your payout address, checked by the Noren server.", m: "Settles in one Base block" },
+  { k: "credit", t: "Pay on credit", marks: ["BASE"], d: "Customers borrow against their stocks without selling, then pay now or in 3 parts. You are paid in full at checkout.", m: "66% of collateral to start" },
+  { k: "private", t: "Pay privately", marks: ["KOHAKU"], d: "A zero-knowledge proof made in the customer's browser spends from a Kohaku privacy pool, so you are paid without ever learning who paid.", m: "Proof in 1.09–1.13 s" },
+];
+
 type Power = { k: string; t: string; s: Status[]; d: string; m?: string; art?: string; alt?: string; tone?: "dark" };
 const POWERS: Power[] = [
-  { k: "private", t: "Pay privately", s: ["live"], art: "/art/iso-privacy.jpg", alt: "A coin stack passes behind a noren curtain; only a receipt comes out the other side",
-    d: "Pay from a Kohaku privacy pool. Your browser makes a zero-knowledge proof for exactly this invoice, and the shop gets paid without ever learning your address.",
-    m: "Proof in the browser: 1.09–1.13 s" },
   { k: "stocks", t: "Pay with stocks or crypto", s: ["live"],
     d: "Spend any Coinbase stock you hold (NVDA, TSLA, AAPL…) or ETH. A 1inch Aqua maker buys it at the Chainlink price and the merchant receives USDC.",
     m: "0.05979697 NVDAc at $129.82 → 7.50 USDC" },
   { k: "in3", t: "Pay in 3", s: [HOSTED ? "local" : "live"],
     d: "Pay later on your credit line, then repay in three parts in USDC before the line expires.",
     m: "Three equal parts, from your credit line" },
-  { k: "protect", t: "Refunds in days, not months", s: ["live"],
-    d: "Protected payments wait in escrow (or the merchant stakes a refund bond). Open a dispute and the merchant has 48 hours to refund or contest, then a named arbiter has 72. Silence refunds you, and a merchant that loses pays a penalty from its bond, in public.",
-    m: "Card dispute: ~100 days · Noren: 5 days at most" },
   { k: "earn", t: "Deposit stock, get credit", s: ["live"], art: "/art/render-earn.jpg", alt: "Stock and ether tokens float into a softly glowing glass vault", tone: "dark",
     d: "Deposit NVDA, TSLA, AAPL or ETH into Noren's 1inch Aqua pools instead of selling. Borrow up to 80% of their value. The fees they earn pay the loan back. $100 of NVDA borrows $66 today, up to $80 at the top tier. You get receipt shares; the vault is a 1inch Aqua maker: your deposit stays in it, its spread on real fills is your yield, and the same shares are collateral in Borrow. Withdraw any time." },
   { k: "borrow", t: "Borrow at a Chainlink price", s: ["live"],
@@ -82,6 +83,9 @@ const POWERS: Power[] = [
   { k: "human", t: "Credit for real humans", s: ["live"], art: "/art/render-credit.jpg", alt: "A card made of light floats in front of a glowing orb", tone: "dark",
     d: "Verify with Coinbase: a Coinbase Verified Account attestation on Base makes your wallet a verified human, one per person, and raises your limit. Noren reads it on-chain and keeps only the attestation id. US-verified wallets are refused.",
     m: "Coinbase Verifications (EAS on Base)" },
+  { k: "private", t: "Pay privately", s: ["live"], art: "/art/iso-privacy.jpg", alt: "A coin stack passes behind a noren curtain; only a receipt comes out the other side",
+    d: "Pay from a Kohaku privacy pool. Your browser makes a zero-knowledge proof for exactly this invoice, and the shop gets paid without ever learning your address.",
+    m: "Proof in the browser: 1.09–1.13 s" },
   { k: "bridge", t: "USDC on Base", s: ["wip"], art: "/art/iso-bridge.jpg", alt: "Two chain platforms joined by an arched bridge; one coin crosses",
     d: "Every payment settles as USDC on Base, stock payments included. Bring USDC from any exchange or wallet; a CCTP route into Base is next, not in this build.",
     m: "One chain: Base" },
@@ -197,12 +201,12 @@ export function Landing() {
       <section className="lx-hero">
         <GlyphField />
         <div className="lx-hero-in">
-          <span className="lx-pill mono"><i />{MAINNET ? "Live on Base" : "On Base · real Coinbase tokenized stocks"}</span>
-          <h1>Stablecoin Payments That <em>Never See</em><br /><em>Who</em> Paid You</h1>
-          <p>Noren lets merchants accept stablecoins, stocks or credit — privately. A payment network on Base: private settlement for merchants, Coinbase tokenized stocks spent at the Chainlink price, and credit against your stocks from lending pools that are 1inch Aqua liquidity.</p>
+          <span className="lx-pill mono"><i />{MAINNET ? "Live on Base" : "For merchants on Base · real Coinbase tokenized stocks"}</span>
+          <h1>Stablecoins, stocks or credit <em>— privately.</em></h1>
+          <p>Noren is the payment provider for merchants on Base. Your customers pay with the Coinbase stocks they hold at the Chainlink price, with USDC, or on credit against their stocks, and can keep who paid hidden from you. You always receive USDC.</p>
           <div className="lx-ctas">
-            <a className="lx-btn light" href="#/dashboard">Open dashboard</a>
-            <a className="lx-btn dark" href="#developers">Read the API</a>
+            <a className="lx-btn light" href="#/dashboard/onboard">Start taking payments</a>
+            <a className="lx-btn dark" href="#/app">Open the Noren app</a>
           </div>
         </div>
         <div className="lx-horizon" aria-hidden />
@@ -221,11 +225,29 @@ export function Landing() {
         </div>
       </section>
 
+      {/* ---------------------------------------------------------------- four ways to pay, stocks first */}
+      <section className="nx-sec nx-ways" id="ways" aria-label="Four ways to pay">
+        <div className="nx-head" data-reveal>
+          <Tag>Four ways to pay, one payout</Tag>
+          <h2>Customers choose how they pay. <span>You always get USDC on Base.</span></h2>
+        </div>
+        <ol className="nx-ways-grid">
+          {WAYS.map((x, i) => (
+            <li key={x.k} className={x.k === "stocks" ? "lead" : ""} data-reveal style={{ transitionDelay: `${i * 70}ms` }}>
+              <span className="nx-ways-m" aria-hidden>{x.marks.map((m) => <Mark key={m} id={m} size={26} />)}</span>
+              <b>{x.t}</b>
+              <p>{x.d}</p>
+              <span className="nx-pw-m mono">{x.m}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
       {/* ---------------------------------------------------------------- (a) what Noren is */}
       <section className="nx-one">
         <div className="nx-one-in">
           <div data-reveal><Tag dark>What Noren is</Tag></div>
-          <h2 data-reveal>A DEX and payment rails on Base, and the merchant <em>never</em> learns who paid. <span>Liquidity from 1inch Aqua makers, Coinbase tokenized stocks and credit lines, all landing as USDC on Base.</span></h2>
+          <h2 data-reveal>Payments for merchants, <em>stocks first.</em> <span>Liquidity from 1inch Aqua makers, Coinbase tokenized stocks and credit lines, all landing as USDC on Base.</span></h2>
           <figure className="nx-film" data-reveal>
             <Film src="/art/vault.mp4" poster="/art/vault-poster.jpg" label="Glossy coins drift behind a noren curtain; only a point of light reaches the vault" />
             <figcaption className="mono">The coins go behind the curtain. Only the payment comes out. <span>Film generated with Google Gemini (Veo); Gemini's mark is kept, bottom right.</span></figcaption>
@@ -263,7 +285,7 @@ export function Landing() {
         <div className="nx-head split" data-reveal>
           <div>
             <Tag>In the Noren app</Tag>
-            <h2>Everything your money can do. <span>Only one of them shows nobody who you are.</span></h2>
+            <h2>Everything your stocks can do at the till. <span>Spend them, borrow against them, or pay without showing who you are.</span></h2>
           </div>
           <p>Pay privately and Pay later, privately hide you from the shop. Paying with USDC or stocks, Pay in 3 and borrowing come from your public wallets, and the app says so on every screen. Swaps are public.</p>
         </div>
@@ -280,6 +302,30 @@ export function Landing() {
           ))}
         </div>
         <p className="nx-legend mono"><Chip s="live" /> runs end to end against the real contracts, on a fork of Base mainnet. <Chip s="quotes" /> real third-party quotes, not filled on a test chain. <Chip s="key" /> code ready, waiting for an API key. <Chip s="wip" /> being built now.</p>
+      </section>
+
+      {/* ---------------------------------------------------------------- features under every payment */}
+      <section className="nx-sec nx-feat" id="protection" aria-label="Every payment protected, and Gifts">
+        <div className="nx-head" data-reveal>
+          <Tag>Under every payment</Tag>
+          <h2>Two features your customers will notice. <span>Refunds in days when something goes wrong, and gifts that are real stock.</span></h2>
+        </div>
+        <div className="nx-feat-grid">
+          <article className="nx-feat-card" data-reveal>
+            <img src="/art/gifts/empty-disputes.webp" alt="A calm shield with a check mark" width={168} height={168} loading="lazy" />
+            <Chip s="live" />
+            <h3>Every payment protected</h3>
+            <p>A protected payment waits in escrow, or you are paid at once against a refund bond you stake. A buyer opens a dispute in one tap; you have 48 hours to refund or answer, then your named arbiter has 72. Silence refunds the buyer, a lost dispute is paid from your bond, and your record is public. An arbiter can be UMA's Optimistic Oracle on Base.</p>
+            <ul className="nx-feat-facts mono"><li><b>~100 days</b>a card chargeback (a real bank's written estimate)</li><li><b>≤ 5 days</b>a Noren dispute, start to refund or ruling</li></ul>
+          </article>
+          <article className="nx-feat-card" data-reveal style={{ transitionDelay: "90ms" }}>
+            <img src="/art/gifts/santa-circle.webp" alt="Small wrapped gifts in a ring" width={168} height={168} loading="lazy" />
+            <Chip s="live" />
+            <h3>Gifts</h3>
+            <p>Give a Coinbase stock or USDC that opens on a date, when a stock reaches a price on the Chainlink feed, or when a group stocking closes. USDC earns Aave interest while it waits. Secret Santa circles draw names on Base, keep every pick sealed, and buy each gift as real stock on unwrap day.</p>
+            <ul className="nx-feat-facts mono"><li><b>4 kinds</b>time-lock · market-lock · group stocking · Secret Santa</li><li><b>Real stock</b>bought from 1inch Aqua makers at the Chainlink price</li></ul>
+          </article>
+        </div>
       </section>
 
       {/* ---------------------------------------------------------------- (d) built with */}
@@ -311,7 +357,7 @@ export function Landing() {
         <div>
           <div className="nx-head" data-reveal>
             <Tag>For merchants</Tag>
-            <h2>Start taking private payments <em>in three steps.</em></h2>
+            <h2>Take stocks, stablecoins and credit <em>in three steps.</em></h2>
           </div>
           <ol className="nx-steps">
             {ONBOARD.map(([t, d], i) => (

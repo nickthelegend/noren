@@ -33,7 +33,7 @@ function Site({ children, solid = false }: { children: ReactNode; solid?: boolea
         <a className="site-brand" href="#/"><Logo /><span>Noren</span></a>
         <nav className="mono">
           <a href="#/" className="hide-s">Home</a>
-          <a href="#developers" className="hide-s">Developers</a>
+          <a href="#/docs" className="hide-s">Docs</a>
           <a href="#/app" className="hide-s">Noren app</a>
           <a href="#/dashboard">Noren Merchant</a>
           <a href="https://github.com/nickthelegend/noren" target="_blank" rel="noreferrer" className="hide-s">GitHub</a>

@@ -292,3 +292,28 @@
 .nx-live-m > * + * { margin-left: -6px; }
 .nx-live p { margin: 12px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--nx-faint); }
 @media (max-width: 420px) { .nx-live ul { grid-template-columns: minmax(0, 1fr); } }
+
+/* ------------------------------------------------------------ four ways to pay (stocks first) */
+.nx-ways-grid { list-style: none; display: grid; grid-template-columns: 1.35fr repeat(3, minmax(0, 1fr)); gap: 14px; margin: 48px 0 0; padding: 0; }
+.nx-ways-grid li { display: flex; flex-direction: column; gap: 10px; padding: 22px; border: 1px solid var(--nx-line); border-radius: 8px; background: var(--nx-card); }
+.nx-ways-grid li.lead { background: #050b24; border-color: #1a2550; color: #fff; }
+.nx-ways-grid li.lead p { color: rgba(215, 225, 255, .74); }
+.nx-ways-grid li.lead .nx-pw-m { color: #fff; border-top-color: rgba(255, 255, 255, .16); }
+.nx-ways-m { display: flex; gap: 6px; }
+.nx-ways-grid b { font: 500 22px/1.15 var(--disp); letter-spacing: -.035em; }
+.nx-ways-grid p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--nx-mute); }
+
+/* ------------------------------------------------------------ features under every payment */
+.nx-feat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 48px; }
+.nx-feat-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 26px 26px 24px; border: 1px solid var(--nx-line); border-radius: 8px; background: var(--nx-card); overflow: hidden; }
+.nx-feat-card img { position: absolute; top: 14px; right: 14px; width: 150px; height: 150px; object-fit: contain; }
+.nx-feat-card h3 { margin: 6px 0 0; max-width: calc(100% - 150px); font: 500 30px/1.1 var(--disp); letter-spacing: -.04em; }
+.nx-feat-card p { margin: 0; font-size: 15px; line-height: 1.65; color: var(--nx-mute); }
+.nx-feat-facts { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin: auto 0 0; padding: 14px 0 0; border-top: 1px dashed var(--nx-line); font-size: 12px; color: var(--nx-mute); }
+.nx-feat-facts b { display: block; margin-bottom: 4px; font: 500 20px/1.1 var(--disp); letter-spacing: -.03em; color: var(--nx-ink); }
+@media (max-width: 1080px) { .nx-ways-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .nx-ways-grid, .nx-feat-grid { grid-template-columns: minmax(0, 1fr); margin-top: 32px; }
+  .nx-feat-card img { width: 104px; height: 104px; }
+  .nx-feat-card h3 { max-width: calc(100% - 100px); font-size: 26px; }
+}
