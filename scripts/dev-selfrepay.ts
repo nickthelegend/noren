@@ -32,14 +32,11 @@ export type SelfRepayDeployment = { borrow: Address; liquidity: Address; demoMak
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export function startSelfRepayFills(rpc: string, d: SelfRepayDeployment, log: (s: string) => void = console.log) {
-  if (process.env.NOREN_DEMO_FILLS === '0') return { stop() {} };
+/** The demo trader (fork only): three real Aqua fills against one deposit vault's strategy. */
+function filler(rpc: string, d: SelfRepayDeployment, log: (s: string) => void) {
   if (!/^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(rpc)) throw new Error('Demo fills run only on a local fork');
   const c: any = createPublicClient({ transport: http(rpc), cacheTime: 0 });
   const trader = d.demoMaker;
-  let from = BigInt(d.deployBlock);
-  let stopped = false;
-  let busy = false;
 
   // The trader is an Anvil dev account on the fork; impersonation sends from it without a key.
   let impersonated = false;
@@ -86,6 +83,15 @@ export function startSelfRepayFills(rpc: string, d: SelfRepayDeployment, log: (s
     const tx = await send(d.liquidity, encodeFunctionData({ abi: liqAbi, functionName: 'sellExactAsset', args: [asset, small, 0n, trader] }), 'sellExactAsset');
     log(`Demo fills (fork): trader sold ${Number(small) / unit} ${name} back to ${sym}'s bid (tx ${tx})`);
   };
+  return { c, trader, fillsFor, ensureAllowance };
+}
+
+export function startSelfRepayFills(rpc: string, d: SelfRepayDeployment, log: (s: string) => void = console.log) {
+  if (process.env.NOREN_DEMO_FILLS === '0') return { stop() {} };
+  const { c, trader, fillsFor, ensureAllowance } = filler(rpc, d, log);
+  let from = BigInt(d.deployBlock);
+  let stopped = false;
+  let busy = false;
 
   const tick = async () => {
     if (busy || stopped) return;
@@ -116,4 +122,22 @@ export function startSelfRepayFills(rpc: string, d: SelfRepayDeployment, log: (s
   const timer = setInterval(() => void tick(), 3000);
   log(`Demo fills (fork): after each borrow, a trader makes 3 real Aqua fills against every vault the borrower locked (NOREN_DEMO_FILLS=0 turns it off)`);
   return { stop() { stopped = true; clearInterval(timer); } };
+}
+
+/**
+ * One-shot, for a vault that backs a credit line rather than a NorenBorrow loan:
+ *   pnpm exec tsx scripts/dev-selfrepay.ts nNVDA [rpc]
+ * reads packages/stocks/.fork/deployment.json and makes the same three real fills against that vault.
+ */
+if (process.argv[1]?.endsWith('dev-selfrepay.ts') && process.argv[2]) {
+  const { readFileSync } = await import('node:fs');
+  const rpc = process.argv[3] ?? process.env.NOREN_BASE_FORK_RPC ?? 'http://127.0.0.1:8645';
+  const dep = JSON.parse(readFileSync(new URL('../packages/stocks/.fork/deployment.json', import.meta.url), 'utf8'));
+  const d: SelfRepayDeployment = { borrow: dep.borrow, liquidity: dep.liquidity, demoMaker: dep.demoMaker, depositVaults: dep.depositVaults ?? [], deployBlock: dep.deployBlock };
+  const { c, fillsFor, ensureAllowance } = filler(rpc, d, console.log);
+  let vault: Address | undefined;
+  for (const { vault: v } of d.depositVaults) if ((await c.readContract({ address: v, abi: vaultAbi, functionName: 'symbol' })) === process.argv[2]) vault = v;
+  if (!vault) throw new Error(`No deposit vault named ${process.argv[2]} in the fork deployment`);
+  await ensureAllowance(USDC);
+  await fillsFor(vault);
 }
