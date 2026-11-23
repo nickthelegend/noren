@@ -40,3 +40,10 @@ test("gift and circle links carry id and key", () => {
   assert.equal(linkKind(`https://x/#/pay/${ID}`), "pay");
   assert.equal(linkKind("noren://gift/abc"), null);
 });
+
+test("stocking links have no key and open the stocking screen", async () => {
+  const { stockingLink, stockingIdFrom } = await import("./links");
+  assert.equal(stockingIdFrom(stockingLink(4n)), "4");
+  assert.equal(linkKind(stockingLink("4")), "stocking");
+  assert.equal(stockingIdFrom("noren://stocking/x"), null);
+});

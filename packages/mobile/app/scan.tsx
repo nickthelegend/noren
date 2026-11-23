@@ -7,7 +7,7 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Haptics from "expo-haptics";
 import { Button, SheetHeader, StateBlock, Text } from "../src/ui/kit";
 import { color, gutter, radius } from "../src/ui/theme";
-import { claimKeyFrom, giftIdFrom, invoiceIdFrom, linkKeyFrom, linkKind } from "../src/lib/links";
+import { claimKeyFrom, giftIdFrom, invoiceIdFrom, linkKeyFrom, linkKind, stockingIdFrom } from "../src/lib/links";
 
 export default function Scan() {
   const router = useRouter();
@@ -24,6 +24,7 @@ export default function Scan() {
     if (kind === "pay") router.replace({ pathname: "/invoice/[id]", params: { id: invoiceIdFrom(data)!, link: data } });
     else if (kind === "claim") router.replace({ pathname: "/claim", params: { k: claimKeyFrom(data)! } });
     else if (kind === "gift") router.replace({ pathname: "/gift/[id]", params: { id: giftIdFrom(data, "gift")!, k: linkKeyFrom(data) ?? "" } });
+    else if (kind === "stocking") router.replace({ pathname: "/stocking/[id]", params: { id: stockingIdFrom(data)! } });
     else router.replace({ pathname: "/circle/[id]", params: { id: giftIdFrom(data, "circle")!, k: linkKeyFrom(data) ?? "" } });
   }
 

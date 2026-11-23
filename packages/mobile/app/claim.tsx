@@ -6,7 +6,7 @@ import { Button, ErrorBlock, Headline, Money, SheetHeader, Skeleton, StateBlock,
 import { Receipt } from "../src/ui/Receipt";
 import { color, gutter, radius, shadow } from "../src/ui/theme";
 import { useApp } from "../src/state/AppProvider";
-import { useWallet, explainError, WALLET_LABEL } from "../src/wallet/WalletProvider";
+import { useWallet, explainError, walletLabel } from "../src/wallet/WalletProvider";
 import { useToast } from "../src/ui/Toast";
 import { claimKeyFrom } from "../src/lib/links";
 import { short, usdc } from "../src/lib/format";
@@ -16,7 +16,7 @@ export default function Claim() {
   const { k } = useLocalSearchParams<{ k?: string }>();
   const router = useRouter();
   const { oc, cfg, cfgError, refresh } = useApp();
-  const { address, createTestWallet } = useWallet();
+  const { address, createTestWallet, slot } = useWallet();
   const toast = useToast();
   const key = claimKeyFrom(k ?? "");
   const [left, setLeft] = useState<bigint | null | undefined>(undefined);
@@ -90,7 +90,7 @@ export default function Claim() {
           <View style={{ gap: 10 }}>
             <Headline parts={["Claim into a ", "wallet", "."]} size={26} />
             <Text size={14} color={color.dim}>
-              {WALLET_LABEL}: a key made on this phone.
+              {walletLabel(slot)}: a key made on this phone.
             </Text>
           </View>
         ) : null}

@@ -8,7 +8,7 @@ import { Spot, useTour } from "../../src/ui/Tour";
 import { color, radius } from "../../src/ui/theme";
 import { useApp } from "../../src/state/AppProvider";
 import { useMerchant } from "../../src/state/useMerchant";
-import { claimKeyFrom, giftIdFrom, invoiceIdFrom, linkKeyFrom, linkKind } from "../../src/lib/links";
+import { claimKeyFrom, giftIdFrom, invoiceIdFrom, linkKeyFrom, linkKind, stockingIdFrom } from "../../src/lib/links";
 import { bps, duration, short } from "../../src/lib/format";
 
 const TOUR = [
@@ -32,6 +32,7 @@ export default function Pay() {
     if (kind === "pay") return router.push({ pathname: "/invoice/[id]", params: { id: invoiceIdFrom(t)!, link: t.trim() } });
     if (kind === "claim") return router.push({ pathname: "/claim", params: { k: claimKeyFrom(t)! } });
     if (kind === "gift") return router.push({ pathname: "/gift/[id]", params: { id: giftIdFrom(t, "gift")!, k: linkKeyFrom(t) ?? "" } });
+    if (kind === "stocking") return router.push({ pathname: "/stocking/[id]", params: { id: stockingIdFrom(t)! } });
     if (kind === "circle") return router.push({ pathname: "/circle/[id]", params: { id: giftIdFrom(t, "circle")!, k: linkKeyFrom(t) ?? "" } });
     setErr("That isn't a Noren link. A checkout link ends in #/pay/0x… (64 hex characters).");
   }

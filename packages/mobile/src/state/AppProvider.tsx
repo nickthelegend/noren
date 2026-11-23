@@ -86,6 +86,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [cfg, oc]);
 
+  // A different test wallet: drop the previous wallet's numbers before reading the new one's.
+  useEffect(() => {
+    setHold(null);
+    setLines(null);
+    setPosition(null);
+    setPp(null);
+  }, [account]);
+
   useEffect(() => {
     if (account) refresh();
   }, [account, oc]); // eslint-disable-line react-hooks/exhaustive-deps

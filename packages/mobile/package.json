@@ -12,7 +12,11 @@
     "sync-logos": "node scripts/sync-logos.mjs",
     "typecheck": "tsc --noEmit",
     "postinstall": "node scripts/patch-space-paths.mjs",
-    "test": "tsx --test src/lib/*.test.ts"
+    "test": "tsx --test src/lib/*.test.ts",
+    "sync-art": "node scripts/sync-art.mjs",
+    "prestart": "node scripts/sync-art.mjs",
+    "preandroid": "node scripts/sync-art.mjs",
+    "pretypecheck": "node scripts/sync-art.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/instrument-serif": "^0.4.1",
@@ -31,6 +35,7 @@
     "expo-linking": "~57.0.11",
     "expo-router": "~57.0.24",
     "expo-secure-store": "~57.0.4",
+    "expo-sharing": "~57.0.26",
     "expo-splash-screen": "~57.0.9",
     "expo-status-bar": "~57.0.1",
     "expo-system-ui": "~57.0.4",
@@ -38,9 +43,12 @@
     "react-native": "0.86.3",
     "react-native-get-random-values": "^2.0.0",
     "react-native-qrcode-svg": "^6.3.26",
+    "react-native-reanimated": "~4.5.1",
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "~4.26.0",
     "react-native-svg": "15.15.4",
+    "react-native-view-shot": "5.1.0",
+    "react-native-worklets": "0.10.1",
     "viem": "2.51.3"
   },
   "devDependencies": {

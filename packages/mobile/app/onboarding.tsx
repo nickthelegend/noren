@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { Button, Headline, StateBlock, Text, tap } from "../src/ui/kit";
 import { color, radius, shadow } from "../src/ui/theme";
-import { useWallet, explainError, WALLET_LABEL } from "../src/wallet/WalletProvider";
+import { useWallet, explainError, walletLabel } from "../src/wallet/WalletProvider";
 import { useToast } from "../src/ui/Toast";
 import { confirmNotUS, confirmedNotUS, geoCountry, NOT_US_TEXT } from "../src/state/region";
 import { PRIVY_APP_ID } from "../src/lib/config";
@@ -16,7 +16,7 @@ type Step = "pitch" | "region" | "wallet";
 
 export default function Onboarding() {
   const router = useRouter();
-  const { createTestWallet } = useWallet();
+  const { createTestWallet, slot } = useWallet();
   const toast = useToast();
   const [step, setStep] = useState<Step>("pitch");
   const [country, setCountry] = useState<string | null | undefined>(undefined);
@@ -120,7 +120,7 @@ export default function Onboarding() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text weight="bold" size={16}>
-                  {WALLET_LABEL}
+                  {walletLabel(slot)}
                 </Text>
                 <Text size={13} color={color.dim}>
                   A key made on this phone, kept in secure storage

@@ -57,6 +57,8 @@ export default function RootLayout() {
                 <Stack.Screen name="gift/new" options={sheet} />
                 <Stack.Screen name="gift/[id]" options={sheet} />
                 <Stack.Screen name="circle/new" options={sheet} />
+                <Stack.Screen name="gift/market" options={sheet} />
+                <Stack.Screen name="stocking/new" options={sheet} />
               </Stack>
             </TourProvider>
           </ToastProvider>

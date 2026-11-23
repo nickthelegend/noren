@@ -6,9 +6,10 @@ import * as Clipboard from "expo-clipboard";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import { Button, Card, ErrorBlock, KV, Row, SectionTitle, SheetHeader, Tag, Text, TxHash, tap } from "../src/ui/kit";
+import { short } from "../src/lib/format";
 import { color, gutter } from "../src/ui/theme";
 import { useApp } from "../src/state/AppProvider";
-import { useWallet, explainError, WALLET_LABEL } from "../src/wallet/WalletProvider";
+import { useWallet, explainError, walletLabel, SLOTS, type Slot } from "../src/wallet/WalletProvider";
 import { useToast } from "../src/ui/Toast";
 import { API, VERSION, WEB, api, isFork } from "../src/lib/config";
 import { confirmedNotUS, geoCountry } from "../src/state/region";
@@ -16,7 +17,7 @@ import { confirmedNotUS, geoCountry } from "../src/state/region";
 export default function Settings() {
   const router = useRouter();
   const { cfg, cfgError, refresh, oc } = useApp();
-  const { address } = useWallet();
+  const { address, slot, known, switchTo } = useWallet();
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -59,7 +60,7 @@ export default function Settings() {
             <Text weight="bold" size={16}>
               Wallet
             </Text>
-            <Tag label={WALLET_LABEL} tone="kaki" />
+            <Tag label={walletLabel(slot)} tone="kaki" />
           </View>
           <Pressable
             accessibilityRole="button"
@@ -79,6 +80,49 @@ export default function Settings() {
             <Ionicons name={copied ? "checkmark" : "copy-outline"} size={18} color={copied ? color.ok : color.ai} />
           </Pressable>
         </Card>
+
+        {fork ? (
+          <>
+            <SectionTitle title="Switch test wallet" />
+            <Card style={{ paddingVertical: 4 }}>
+              {SLOTS.map((n: Slot) => (
+                <Pressable
+                  key={n}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: n === slot }}
+                  accessibilityLabel={walletLabel(n)}
+                  disabled={!!busy}
+                  onPress={async () => {
+                    if (n === slot) return;
+                    tap();
+                    setBusy(`slot${n}`);
+                    try {
+                      await switchTo(n);
+                      setTxs([]);
+                      toast({ kind: "ok", text: `Now using ${walletLabel(n)}` });
+                    } catch (e) {
+                      toast({ kind: "error", text: explainError(e) });
+                    } finally {
+                      setBusy(null);
+                    }
+                  }}
+                  style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56 }}
+                >
+                  <Ionicons name={n === slot ? "radio-button-on" : "radio-button-off"} size={22} color={n === slot ? color.ai : color.faint} />
+                  <View style={{ flex: 1 }}>
+                    <Text weight="bold" size={15}>
+                      {walletLabel(n)}
+                    </Text>
+                    <Text size={12} mono color={color.faint}>
+                      {known[n] ? short(known[n], 8) : busy === `slot${n}` ? "creating…" : "not created yet"}
+                    </Text>
+                  </View>
+                  {n === slot ? <Tag label="Active" tone="ai" /> : null}
+                </Pressable>
+              ))}
+            </Card>
+          </>
+        ) : null}
 
         <SectionTitle title="Network" />
         <Card>

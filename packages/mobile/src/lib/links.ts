@@ -38,6 +38,12 @@ export function giftIdFrom(text: string, kind: "gift" | "circle" = "gift"): stri
   const m = new RegExp(`^noren://${kind}/([0-9]+)(?:\\?k=0x[0-9a-fA-F]{64})?$`).exec(text.trim());
   return m ? m[1] : null;
 }
+/** A group stocking has no key: anyone may chip in. noren://stocking/<id> */
+export const stockingLink = (id: string | bigint) => `noren://stocking/${id}`;
+export function stockingIdFrom(text: string): string | null {
+  const m = /^noren:\/\/stocking\/([0-9]+)$/.exec(text.trim());
+  return m ? m[1] : null;
+}
 /** The one-time key in a gift or circle link, else null. */
 export function linkKeyFrom(text: string): `0x${string}` | null {
   const m = /^noren:\/\/(?:gift|circle)\/[0-9]+\?k=(0x[0-9a-fA-F]{64})$/.exec(text.trim());
@@ -45,11 +51,12 @@ export function linkKeyFrom(text: string): `0x${string}` | null {
 }
 
 /** Is `text` a Noren link of any kind we can open? */
-export function linkKind(text: string): "pay" | "claim" | "gift" | "circle" | null {
+export function linkKind(text: string): "pay" | "claim" | "gift" | "circle" | "stocking" | null {
   if (invoiceIdFrom(text)) return "pay";
   if (/^noren:\/\/claim\?/.test(text.trim()) && claimKeyFrom(text)) return "claim";
   if (giftIdFrom(text, "gift")) return "gift";
   if (giftIdFrom(text, "circle")) return "circle";
+  if (stockingIdFrom(text)) return "stocking";
   return null;
 }
 

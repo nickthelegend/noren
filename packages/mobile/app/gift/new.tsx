@@ -8,6 +8,8 @@ import type { Address } from "viem";
 import { Ionicons } from "@expo/vector-icons";
 import { Button, Card, Chip, ErrorBlock, Field, KV, SheetHeader, StateBlock, Text, TxHash } from "../../src/ui/kit";
 import { Mark } from "../../src/ui/Logo";
+import { Art } from "../../src/ui/Art";
+import { ShareCard, useShareCard } from "../../src/ui/ShareCard";
 import { color, gutter, radius } from "../../src/ui/theme";
 import { useApp } from "../../src/state/AppProvider";
 import { useToast } from "../../src/ui/Toast";
@@ -35,7 +37,8 @@ export default function NewGift() {
   const [text, setText] = useState("");
   const [opens, setOpens] = useState(OPENS[1].s);
   const [busy, setBusy] = useState(false);
-  const [made, setMade] = useState<{ url: string; hash: string; unlockAt: number; claimBy: number; label: string } | null>(null);
+  const [made, setMade] = useState<{ url: string; hash: string; unlockAt: number; claimBy: number; label: string; sym: string } | null>(null);
+  const card = useShareCard();
   const stock = hold?.stocks.find((x) => x.sym === sym);
   const token: Address = sym === "USDC" ? USDC : stock?.token ?? USDC;
   const dec = sym === "USDC" ? 6 : STOCK_DECIMALS;
@@ -51,7 +54,7 @@ export default function NewGift() {
       const unlockAt = Math.floor(Date.now() / 1000) + opens;
       const claimBy = unlockAt + CLAIM_GRACE_S;
       const r = await giftTimeLock(oc, { token, amount, unlockAt, claimBy });
-      setMade({ url: giftLink(r.id, r.key), hash: r.hash, unlockAt, claimBy, label: `${units(amount, dec, 6)} ${sym}` });
+      setMade({ url: giftLink(r.id, r.key), hash: r.hash, unlockAt, claimBy, label: `${units(amount, dec, 6)} ${sym}`, sym });
       app.refresh();
     } catch (e) {
       toast({ kind: "error", text: explainError(e) });
@@ -65,7 +68,8 @@ export default function NewGift() {
       <SafeAreaView style={s.root} edges={["top", "bottom"]}>
         <SheetHeader title="Gift ready" onClose={() => router.back()} />
         <ScrollView contentContainerStyle={{ padding: gutter, alignItems: "center", gap: 14 }}>
-          <Text weight="bold" size={36}>
+          <Art name="gift-box" size={120} />
+          <Text weight="bold" size={36} mono>
             {made.label}
           </Text>
           <Text size={14} color={color.dim}>
@@ -80,9 +84,11 @@ export default function NewGift() {
           </View>
         </ScrollView>
         <View style={{ padding: gutter, gap: 10 }}>
+          <Button title="Share image" kind="paper" icon="image-outline" onPress={() => card.share().catch((e) => toast({ kind: "error", text: explainError(e) }))} />
           <Button title="Copy link" kind="paper" icon="copy-outline" onPress={() => Clipboard.setStringAsync(made.url).then(() => toast({ kind: "ok", text: "Gift link copied" }))} />
           <Button title="Share gift" kind="kaki" icon="share-outline" onPress={() => Share.share({ message: `A gift for you on Noren: ${made.label}, opens ${day(made.unlockAt)}. ${made.url}` })} />
         </View>
+        <ShareCard ref={card.ref} data={{ art: "gift-box", amount: made.label, sym: made.sym, headline: "A gift for you on Noren", line: `opens ${day(made.unlockAt)}`, link: made.url }} />
       </SafeAreaView>
     );
 

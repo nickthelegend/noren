@@ -15,7 +15,7 @@ import { availableOf } from "../../src/lib/credit";
 import { statusLabel } from "../../src/lib/disputes";
 import { SPINE } from "../../src/lib/copy";
 import { STOCK_DECIMALS, symOf, decimalsOf } from "../../src/chain/onchain";
-import { explainError } from "../../src/wallet/WalletProvider";
+import { explainError, useWallet, walletLabel } from "../../src/wallet/WalletProvider";
 
 const TOUR = [
   { id: "home.total", title: "One balance", body: "USDC, your Coinbase stocks at the Chainlink price, and the credit you can spend." },
@@ -27,6 +27,7 @@ const TOUR = [
 export default function Home() {
   const router = useRouter();
   const app = useApp();
+  const { slot } = useWallet();
   const { hold, holdError, cfg, cfgError, line, position, creditAvailable, protectedPayments, oc } = app;
   const pull = usePullRefresh(app.refresh);
   const [acts, setActs] = useState<Activity[] | null>(null);
@@ -71,10 +72,13 @@ export default function Home() {
             </Text>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Pressable onPress={() => router.push("/settings")} style={s.chip} accessibilityRole="button" accessibilityLabel={`Test wallet ${oc?.address ?? ""}, Base fork`}>
+            <Pressable onPress={() => router.push("/settings")} style={s.chip} accessibilityRole="button" accessibilityLabel={`${walletLabel(slot)}, ${oc?.address ?? ""}`}>
               <View style={s.dot} />
+              <Text size={13} weight="bold" color={color.kakiInk}>
+                W{slot}
+              </Text>
               <Text size={13} mono color={color.dim}>
-                {short(oc?.address, 6)}
+                {short(oc?.address, 4)}
               </Text>
             </Pressable>
             <Spot id="home.settings">

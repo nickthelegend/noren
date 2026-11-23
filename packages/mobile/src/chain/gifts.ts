@@ -8,7 +8,7 @@
  * key alone can't redirect funds to someone else. Secrets the organiser or a Santa must keep (the circle seed, the
  * invite key, a pick's salt, a gift's link key) live in this device's secure storage, never on-chain or in logs.
  */
-import { encodeAbiParameters, erc20Abi, keccak256, type Address, type Hex } from "viem";
+import { encodeAbiParameters, erc20Abi, keccak256, parseAbi, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import * as SecureStore from "expo-secure-store";
 import { norenGiftsAbi } from "./abi";
@@ -82,7 +82,9 @@ async function idFrom(oc: Onchain, hash: Hex, eventName: "Gifted" | "CircleCreat
 // ---------------------------------------------------------------- device secrets
 
 const SECRETS = "noren.gifts.secrets.v1";
-type Secrets = { gifts: Record<string, Hex>; circles: Record<string, { seed?: Hex; invite?: Hex; pick?: { token: Address; salt: Hex } }> };
+type Pick = { token: Address; salt: Hex };
+/** Picks are kept per wallet and circle (one phone can hold several test wallets). */
+type Secrets = { gifts: Record<string, Hex>; circles: Record<string, { seed?: Hex; invite?: Hex; picks?: Record<string, Pick> }> };
 async function secrets(): Promise<Secrets> {
   try {
     return { gifts: {}, circles: {}, ...JSON.parse((await SecureStore.getItemAsync(SECRETS)) ?? "{}") };
@@ -95,6 +97,8 @@ async function saveSecrets(s: Secrets) {
 }
 export const giftKey = async (id: bigint) => (await secrets()).gifts[String(id)] ?? null;
 export const circleSecrets = async (id: bigint) => (await secrets()).circles[String(id)] ?? {};
+/** The sealed pick (token + salt) this wallet committed in this circle, if this phone holds it. */
+export const myPick = async (id: bigint, wallet: Address): Promise<Pick | null> => (await circleSecrets(id)).picks?.[wallet.toLowerCase()] ?? null;
 const randomHex = () => generatePrivateKey(); // 32 random bytes from the device RNG
 
 // ---------------------------------------------------------------- time-lock gifts
@@ -209,14 +213,15 @@ export const pickHashOf = (token: Address, salt: Hex, santa: Address, id: bigint
 export async function commitPick(oc: Onchain, id: bigint, token: Address): Promise<Hex> {
   const salt = randomHex();
   const s = await secrets();
-  s.circles[String(id)] = { ...s.circles[String(id)], pick: { token, salt } };
+  const c = s.circles[String(id)] ?? {};
+  s.circles[String(id)] = { ...c, picks: { ...c.picks, [oc.address.toLowerCase()]: { token, salt } } };
   await saveSecrets(s);
   return send(oc, "commitPick", [id, pickHashOf(token, salt, oc.address, id)]);
 }
 /** Santa, on reveal day: opens the sealed pick with the salt kept on this phone. */
 export async function revealPick(oc: Onchain, id: bigint): Promise<Hex> {
-  const { pick } = await circleSecrets(id);
-  if (!pick) throw new Error("This phone doesn't hold your sealed pick's salt.");
+  const pick = await myPick(id, oc.address);
+  if (!pick) throw new Error("This phone doesn't hold this wallet's sealed pick (its salt).");
   return send(oc, "revealPick", [id, pick.token, pick.salt]);
 }
 /** Giftee: receive USDC whatever was picked (US persons always). */
@@ -254,4 +259,119 @@ export async function myCircles(oc: Onchain): Promise<Circle[]> {
   ]);
   const ids = [...new Set([...made, ...joined].map((l) => String(l.args.id)))].map(BigInt).sort((a, b) => (a < b ? 1 : -1));
   return Promise.all(ids.map((id) => readCircle(oc, id)));
+}
+
+/** What each Santa's pick became on reveal day (Delivered events of this circle). */
+export type Delivery = { santa: Address; giftee: Address; token: Address; amount: bigint; tx: Hex };
+export async function deliveries(oc: Onchain, id: bigint): Promise<Delivery[]> {
+  const logs = (await oc.pub.getContractEvents({ address: giftsAddress(oc), abi: norenGiftsAbi, eventName: "Delivered", args: { id }, fromBlock: oc.stocksFrom } as any)) as any[];
+  return logs.map((l) => ({ santa: l.args.santa, giftee: l.args.giftee, token: l.args.token, amount: l.args.amount, tx: l.transactionHash }));
+}
+
+// ---------------------------------------------------------------- what a waiting gift earns
+
+const b20Abi = parseAbi(["function multiplier() view returns (uint256)"]);
+/** The block the gift was made in (its Gifted event). */
+export async function giftBlock(oc: Onchain, id: bigint): Promise<bigint | null> {
+  const logs = (await oc.pub.getContractEvents({ address: giftsAddress(oc), abi: norenGiftsAbi, eventName: "Gifted", args: { id }, fromBlock: oc.stocksFrom } as any)) as any[];
+  return logs[0]?.blockNumber ?? null;
+}
+/** A B20 stock's dividend multiplier now, and at `blockNumber` (cash dividends are reinvested by raising it). */
+export const stockMultiplier = (oc: Onchain, token: Address, blockNumber?: bigint) =>
+  oc.pub.readContract({ address: token, abi: b20Abi, functionName: "multiplier", ...(blockNumber ? { blockNumber } : {}) }) as Promise<bigint>;
+/** For a stock gift: the multiplier now and at the gift's block (equal → "+0.00% so far"). */
+export async function giftMultipliers(oc: Onchain, g: Gift): Promise<{ now: bigint; atGift: bigint } | null> {
+  const block = await giftBlock(oc, g.id);
+  if (block === null) return null;
+  const [now, atGift] = await Promise.all([stockMultiplier(oc, g.token), stockMultiplier(oc, g.token, block)]);
+  return { now, atGift };
+}
+
+// ---------------------------------------------------------------- market-lock gifts
+
+/**
+ * A market-lock gift is a link gift (claimed like a time-lock one) that opens with `open(id, …)` only when `asset`'s
+ * Noren oracle price (Chainlink, with staleness, pause and sequencer guards) is ≥ (`above`) or ≤ the threshold. A
+ * stale or paused price can't open it. `claimBy` is also its deadline: after it the giver can take it back.
+ */
+export async function giftMarketLock(
+  oc: Onchain,
+  a: { token: Address; amount: bigint; asset: Address; above: boolean; thresholdUsd8: bigint; claimBy: number },
+): Promise<{ id: bigint; key: Hex; hash: Hex }> {
+  const key = randomHex();
+  await approve(oc, a.token, a.amount);
+  const hash = await send(oc, "giftMarketLock", [a.token, a.amount, a.asset, a.above, a.thresholdUsd8, BigInt(a.claimBy), ZERO, privateKeyToAccount(key).address]);
+  const id = await idFrom(oc, hash, "Gifted");
+  const s = await secrets();
+  s.gifts[String(id)] = key;
+  await saveSecrets(s);
+  return { id, key, hash };
+}
+
+export type MarketLock = { asset: Address; thresholdUsd8: bigint; above: boolean };
+/** The gift's market condition, or null for a gift that isn't market-locked. */
+export async function marketLockOf(oc: Onchain, id: bigint): Promise<MarketLock | null> {
+  const [asset, thresholdUsd8, above] = await read<[Address, bigint, boolean]>(oc, "marketLock", [id]);
+  return asset === ZERO ? null : { asset, thresholdUsd8, above };
+}
+/**
+ * NorenGifts.marketConditionMet: "met" / "not met", or "frozen" when the contract refuses the price (stale, paused,
+ * sequencer down). A frozen feed is never reported as met.
+ */
+export async function marketCondition(oc: Onchain, id: bigint): Promise<"met" | "not met" | "frozen"> {
+  try {
+    return (await read<boolean>(oc, "marketConditionMet", [id])) ? "met" : "not met";
+  } catch (e) {
+    if (/Setup required/.test(String((e as Error)?.message))) throw e;
+    return "frozen";
+  }
+}
+/** Market-lock gifts this wallet gave or received are ordinary gifts (readGift / myGifts); open them with openGift. */
+export const openMarketGift = openGift;
+
+// ---------------------------------------------------------------- group stocking
+
+export type Stocking = { id: bigint; organiser: Address; recipient: Address; token: Address; closesAt: number; closed: boolean; wantsUsdc: boolean; total: bigint; chippers: Address[] };
+
+/** An organiser opens a stocking for `recipient`; on close the USDC pot buys `token` (a stock, or stays USDC). */
+export async function createStocking(oc: Onchain, a: { recipient: Address; token: Address; closesAt: number }): Promise<{ id: bigint; hash: Hex }> {
+  const hash = await send(oc, "createStocking", [a.recipient, a.token, BigInt(a.closesAt)]);
+  const r = await oc.pub.getTransactionReceipt({ hash });
+  const logs = (await oc.pub.getContractEvents({ address: giftsAddress(oc), abi: norenGiftsAbi, eventName: "StockingCreated", fromBlock: r.blockNumber, toBlock: r.blockNumber } as any)) as any[];
+  const ev = logs.find((l) => l.transactionHash === hash);
+  if (!ev) throw new Error(`no StockingCreated event in ${hash}`);
+  return { id: ev.args.id as bigint, hash };
+}
+/** Chip in USDC (approved first). Chip-ins are public: every one is a ChippedIn event. */
+export async function chipIn(oc: Onchain, id: bigint, amountUsdc: bigint): Promise<Hex> {
+  await approve(oc, USDC, amountUsdc);
+  return send(oc, "chipIn", [id, amountUsdc]);
+}
+/** Recipient only: take the pot as USDC (a US person must). */
+export const setStockingWantsUsdc = (oc: Onchain, id: bigint, wants: boolean) => send(oc, "setStockingWantsUsdc", [id, wants]);
+/** Anyone after the close time: the pot buys the stock from the makers (USDC on a stale price / no liquidity / wantsUsdc). */
+export const closeStocking = (oc: Onchain, id: bigint) => send(oc, "closeStocking", [id]);
+
+export async function readStocking(oc: Onchain, id: bigint): Promise<Stocking> {
+  const [k, chippers] = await read<[any, readonly Address[]]>(oc, "stocking", [id]);
+  return { id, organiser: k.organiser, recipient: k.recipient, token: k.token, closesAt: Number(k.closesAt), closed: k.closed, wantsUsdc: k.wantsUsdc, total: k.total, chippers: [...chippers] };
+}
+/** Who chipped in how much (ChippedIn events). */
+export async function stockingChips(oc: Onchain, id: bigint): Promise<{ from: Address; amount: bigint; tx: Hex }[]> {
+  const logs = (await oc.pub.getContractEvents({ address: giftsAddress(oc), abi: norenGiftsAbi, eventName: "ChippedIn", args: { id }, fromBlock: oc.stocksFrom } as any)) as any[];
+  return logs.map((l) => ({ from: l.args.from, amount: l.args.amount, tx: l.transactionHash }));
+}
+/** What the closed pot became (StockingClosed). */
+export async function stockingResult(oc: Onchain, id: bigint): Promise<{ token: Address; amount: bigint; total: bigint; tx: Hex } | null> {
+  const logs = (await oc.pub.getContractEvents({ address: giftsAddress(oc), abi: norenGiftsAbi, eventName: "StockingClosed", args: { id }, fromBlock: oc.stocksFrom } as any)) as any[];
+  const l = logs[0];
+  return l ? { token: l.args.token, amount: l.args.amount, total: l.args.total, tx: l.transactionHash } : null;
+}
+/** Stockings this wallet organises, receives or chipped into, newest first. */
+export async function myStockings(oc: Onchain): Promise<Stocking[]> {
+  const address = giftsAddress(oc);
+  const q = (eventName: string, args: Record<string, Address>) => oc.pub.getContractEvents({ address, abi: norenGiftsAbi, eventName, args, fromBlock: oc.stocksFrom } as any) as Promise<any[]>;
+  const [made, mine, chipped] = await Promise.all([q("StockingCreated", { organiser: oc.address }), q("StockingCreated", { recipient: oc.address }), q("ChippedIn", { from: oc.address })]);
+  const ids = [...new Set([...made, ...mine, ...chipped].map((l) => String(l.args.id)))].map(BigInt).sort((a, b) => (a < b ? 1 : -1));
+  return Promise.all(ids.map((id) => readStocking(oc, id)));
 }
