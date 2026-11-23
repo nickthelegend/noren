@@ -1,10 +1,13 @@
 # Noren (暖簾) on Base
 
-> **Noren: pay, borrow and gift with your stocks on Base, and every payment can be refunded in days, not 100.**
+> **Stablecoins, stocks or credit — privately.**
 >
-> Noren lets merchants accept stablecoins, stocks or credit, privately. On Base, customers **pay with Coinbase
-> tokenized stocks** (NVDAc, TSLAc, AAPLc and five more) at the Chainlink price, or **borrow against them without
-> selling**, and pay any Noren checkout without the shop learning who paid. The merchant always receives USDC on Base.
+> Noren is a payment provider for merchants. Their customers **pay with Coinbase tokenized stocks** (NVDAc, TSLAc,
+> AAPLc and five more) at the Chainlink price, with USDC, or **on credit against their stocks without selling**, and
+> can pay any Noren checkout **privately**, so the shop never learns who paid. The merchant always receives USDC on Base.
+>
+> Under that, two features: **every payment protected** (a dispute settles on-chain in days, not the ~100 of a card
+> chargeback) and **Gifts** (stocks and USDC that open on a date, a price or Christmas).
 
 Built for Base's **Stocks Maxxing Season**, track **Programmable Stock Markets** ("financing tools"). This is the
 ETHGlobal Noren ([showcase](https://ethglobal.com/showcase/noren-bh8wb)) moved to one chain, Base: same product, same
@@ -126,7 +129,9 @@ signed webhook.
   invite key and pick salts live on the phone that created them. A gift that buys a stock needs a maker that holds
   that stock; on a fresh fork the makers hold only USDC until someone sells them stock, and a pick then arrives as USDC.
   Mystery box and red envelopes are not built.
-- **Mobile.** Android test APK on the fork only; Privy sign-in is Setup required; "Pay privately" opens the web checkout.
+- **Mobile.** Android test APK on the fork only; Privy sign-in is Setup required. "Pay privately" opens Noren's private
+  checkout in an in-app browser: its Groth16 proof needs WebAssembly, which React Native's Hermes engine lacks, so the
+  private balance lives in that browser rather than in the app's wallet.
 - **All contracts are unaudited hackathon code.** The ETHGlobal security review (most contracts are shared) is in
   [docs/ethglobal/SECURITY.md](docs/ethglobal/SECURITY.md); the Base changes and the fixes the Base tests found are in
   [TESTING.md](TESTING.md#product-fixes-the-base-tests-found).

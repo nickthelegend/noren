@@ -24,7 +24,7 @@ says Dec 5, 23:59 UTC. Submit before the earlier one: **Dec 5, 23:59 UTC (Dec 6,
 | Project name | Noren |
 | Full name | Nivesh Gajengi |
 | X Handle | Nick's handle |
-| Describe your project in 1–2 sentences | Noren: pay, borrow and gift with your stocks on Base, and every payment can be refunded in days, not 100. Shoppers pay with USDC, Coinbase tokenized stocks or credit against them (the merchant always gets USDC), and a dispute settles in at most 5 days on-chain instead of a card chargeback's ~100. |
+| Describe your project in 1–2 sentences | Stablecoins, stocks or credit — privately. Noren lets merchants on Base take payments in USDC, Coinbase tokenized stocks (priced by Chainlink, sold through 1inch Aqua makers) or credit against those stocks, the customer can pay privately, the merchant always gets USDC, and every payment is protected by an on-chain dispute that settles in days, not a card chargeback's ~100. |
 | Current stage | **Prototype** (switch to Live product after the mainnet deploy) |
 | Does your project have a token? | No |
 | Entry type | Build New |
@@ -39,20 +39,21 @@ says Dec 5, 23:59 UTC. Submit before the earlier one: **Dec 5, 23:59 UTC (Dec 6,
 
 ### Why should we select you? (≈ 900 characters)
 
-A card chargeback takes about 100 days; one of us is waiting until March 2027 for a bank to answer one. Noren is one
-finance app on Base where every payment can be refunded in days: a protected payment sits in escrow (or behind the
-merchant's staked bond), a dispute gives the merchant 48 h and a named arbiter 72 h, silence refunds the buyer, and a
-merchant that loses is slashed in public. On top of that, Programmable Stock Markets in practice: pay with Coinbase
-tokenized stocks at the Chainlink price through 1inch Aqua makers, borrow against them without selling (Pay in 3,
-pay later, privately), and gift them (time-lock gifts, Secret Santa circles; USDC gifts earn Aave interest). Web app,
-Noren Merchant, a demo shop and an Android app, with 394 passing tests on a fork of Base mainnet. US users are blocked.
+Programmable Stock Markets, at the till. Noren lets any merchant on Base take payment in Coinbase tokenized stocks: the
+customer picks a stock, Chainlink prices it, a 1inch Aqua maker buys exactly enough, and the shop gets USDC in the same
+transaction. Customers can also borrow against their stocks without selling (a USDC line, Pay in 3), and pay privately
+with a zero-knowledge proof so the shop never learns who paid. Two features sit under that: every payment is protected
+(the merchant has 48 h, a named arbiter 72 h, silence refunds the buyer, a losing merchant is slashed in public, so a
+dispute ends in days, not the ~100 of a card chargeback), and Gifts (time-lock, market-lock, group stockings and Secret
+Santa, bought as real stock). Web app, Noren Merchant, a demo shop and an Android app, with 394 passing tests on a fork
+of Base mainnet. US users are blocked.
 
 ## X post (draft, ≤ 280 characters, attach the film)
 
-> Noren on @buildonbase: pay, borrow and gift with your stocks, and every payment can be refunded in days, not 100.
+> Noren on @buildonbase: stablecoins, stocks or credit — privately.
 >
-> Coinbase tokenized stocks at the Chainlink price, credit without selling, disputes settled on-chain in ≤ 5 days.
-> Not for US users.
+> Shops get USDC; you pay with Coinbase tokenized stocks at the Chainlink price, borrow against them without selling,
+> or pay privately. Every payment refundable in days, not 100. Not for US users.
 
 ## Build in public (drafts; post from Nick's account, one every day or two)
 
