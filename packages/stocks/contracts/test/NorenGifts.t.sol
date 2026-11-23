@@ -4,6 +4,7 @@ pragma solidity 0.8.28;
 import {IERC20} from '@oz/token/ERC20/IERC20.sol';
 import {MessageHashUtils} from '@oz/utils/cryptography/MessageHashUtils.sol';
 import {NorenGifts, IAaveV3Pool, IGiftLiquidity} from '../src/NorenGifts.sol';
+import {IB20Asset} from '../src/interfaces/IB20Asset.sol';
 import {NorenLiquidity} from '../src/NorenLiquidity.sol';
 import {ISwapVMRouter} from '../src/interfaces/IAquaSwapVM.sol';
 import {BaseMainnet as BM} from '../script/BaseMainnet.sol';
@@ -100,6 +101,19 @@ contract NorenGiftsTest is BaseFork {
     vm.prank(friend);
     gifts.open(id, false, 0);
     assertEq(nvda.balanceOf(friend), 1e8, '1 NVDAc, B20 dividends included through the multiplier');
+  }
+
+  /// A stock gift keeps its B20 multiplier from the day it was made, so the apps show reinvested dividends from one
+  /// read now (an old-block read of a B20 needs an archive node, and a fork can't serve it).
+  function test_StockGiftRecordsItsDividendMultiplier() public {
+    vm.startPrank(giver);
+    uint256 stockId = gifts.giftTimeLock(BM.NVDA, 1e8, uint64(block.timestamp + 1 days), uint64(block.timestamp + 30 days), friend, address(0));
+    uint256 usdcId = gifts.giftTimeLock(BM.USDC, 10e6, uint64(block.timestamp + 1 days), uint64(block.timestamp + 30 days), friend, address(0));
+    vm.stopPrank();
+    uint256 m = IB20Asset(BM.NVDA).multiplier();
+    assertGt(m, 1e18, 'NVDA has reinvested dividends');
+    assertEq(gifts.multiplierAtGift(stockId), m, 'recorded at gift time');
+    assertEq(gifts.multiplierAtGift(usdcId), 0, 'USDC has no multiplier');
   }
 
   function test_StockGiftOpensAsUsdcForAUsClaimant() public {

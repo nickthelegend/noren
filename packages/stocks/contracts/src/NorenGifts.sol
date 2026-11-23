@@ -8,6 +8,11 @@ import {ECDSA} from '@oz/utils/cryptography/ECDSA.sol';
 import {MessageHashUtils} from '@oz/utils/cryptography/MessageHashUtils.sol';
 import {NorenAssetOracle} from './NorenAssetOracle.sol';
 
+/// @dev The one B20 read gifts need: shares per raw token, which rises as dividends are reinvested.
+interface IB20Multiplier {
+  function multiplier() external view returns (uint256);
+}
+
 /// @notice Aave V3 Pool (Base: 0xA238Dd80C259a72e81d7e4664a9801593F98d1c5).
 interface IAaveV3Pool {
   function supply(address asset, uint256 amount, address onBehalfOf, uint16 referralCode) external;
@@ -74,6 +79,9 @@ contract NorenGifts is ReentrancyGuard {
     bool above;
   }
   mapping(uint256 id => MarketLock) public marketLock;
+  /// @notice A stock gift's B20 dividend multiplier when it was made (0 for USDC or a token without one). Clients
+  /// compare it with the multiplier now to show reinvested dividends without an archive read of an old block.
+  mapping(uint256 id => uint256) public multiplierAtGift;
 
   // ---------------------------------------------------------------- group stocking
 
@@ -209,6 +217,9 @@ contract NorenGifts is ReentrancyGuard {
       usdc.forceApprove(address(aave), amount);
       aave.supply(address(usdc), amount, address(this), 0);
       g.scaled = uint128((uint256(amount) * RAY) / aave.getReserveNormalizedIncome(address(usdc)));
+    }
+    if (!earning) {
+      try IB20Multiplier(token).multiplier() returns (uint256 m) { multiplierAtGift[id] = m; } catch {}
     }
     emit Gifted(id, msg.sender, token, amount, recipient, unlockAt, claimBy, earning);
   }
