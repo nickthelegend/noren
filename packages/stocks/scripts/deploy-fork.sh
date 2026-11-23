@@ -66,7 +66,7 @@ OUT="$(NOREN_BASE_OWNER=$OWNER NOREN_BASE_UNDERWRITER=$UNDERWRITER NOREN_BASE_FO
 pick() { sed -nE "s/.*$1[[:space:]]+(0x[[:xdigit:]]{40}).*/\1/p" <<<"$OUT" | tail -1; }
 ORACLE=$(pick NOREN_BASE_ORACLE); VAULT=$(pick NOREN_BASE_VAULT); GATEWAY=$(pick NOREN_BASE_GATEWAY); CREDIT=$(pick NOREN_BASE_CREDIT)
 ROUTER=$(pick NOREN_BASE_SWAPVM_ROUTER); LIQUIDITY=$(pick NOREN_BASE_LIQUIDITY); DUTCH=$(pick NOREN_BASE_DUTCH_AUCTION)
-REPUTATION=$(pick NOREN_BASE_REPUTATION); BORROW=$(pick NOREN_BASE_BORROW); CREDIT_LENS=$(pick NOREN_BASE_CREDIT_LENS)
+REPUTATION=$(pick NOREN_BASE_REPUTATION); BORROW=$(pick NOREN_BASE_BORROW); CREDIT_LENS=$(pick NOREN_BASE_CREDIT_LENS); PROTECT=$(pick NOREN_BASE_PROTECT)
 DEPOSIT_VAULTS=$(sed -nE 's/.*NOREN_BASE_DEPOSIT_VAULT[[:space:]]+(0x[[:xdigit:]]{40})[[:space:]]+(0x[[:xdigit:]]{40}).*/{"asset":"\1","vault":"\2"}/p' <<<"$OUT" | paste -sd, - | sed 's/^/[/;s/$/]/')
 [ -n "$BORROW" ] && [ -n "$REPUTATION" ] || { echo "$OUT" >&2; exit 1; }
 [ -n "$CREDIT" ] && [ -n "$LIQUIDITY" ] || { echo "$OUT" >&2; exit 1; }
@@ -99,6 +99,18 @@ if [ "${NOREN_AQUA_SEED_MAKERS:-1}" = 1 ]; then
   STRATEGIES=$(sed -nE 's/.*NOREN_AQUA_STRATEGY[[:space:]]+(0x[[:xdigit:]]{40})[[:space:]]+(0x[[:xdigit:]]{64}).*/{"asset":"\1","strategyHash":"\2"}/p' <<<"$SEED" | paste -sd, - | sed 's/^/[/;s/$/]/')
 fi
 
+# Buyer protection demo (fork only): the demo merchant (Anvil #2) takes protected payments in bond mode with a
+# 7-day window, a 10% penalty on lost disputes and Anvil #6 as its named arbiter, and stakes a 1,000 USDC bond.
+ARBITER=0x976EA74026E726554dB657fA54763abd0C3a0aa9
+cast rpc --rpc-url "$RPC" anvil_impersonateAccount "$MERCHANT" >/dev/null
+cast send --rpc-url "$RPC" --unlocked --from "$MERCHANT" "$PROTECT" 'setTerms(address,uint64,uint16,bool)' "$ARBITER" 604800 1000 true >/dev/null
+cast rpc --rpc-url "$RPC" anvil_impersonateAccount "$POOL_MANAGER" >/dev/null
+send_from $POOL_MANAGER $USDC $MERCHANT 1000000000 >/dev/null
+cast rpc --rpc-url "$RPC" anvil_stopImpersonatingAccount "$POOL_MANAGER" >/dev/null
+cast send --rpc-url "$RPC" --unlocked --from "$MERCHANT" $USDC 'approve(address,uint256)' "$PROTECT" 1000000000 >/dev/null
+TX_PROTECT_BOND=$(cast send --rpc-url "$RPC" --unlocked --from "$MERCHANT" "$PROTECT" 'stakeBond(address,uint256)' $USDC 1000000000 --json | jq -r .transactionHash)
+cast rpc --rpc-url "$RPC" anvil_stopImpersonatingAccount "$MERCHANT" >/dev/null
+
 mkdir -p "$ROOT/.fork"
 cat >"$ROOT/.fork/deployment.json" <<JSON
 {
@@ -115,6 +127,8 @@ cat >"$ROOT/.fork/deployment.json" <<JSON
   "reputation": "$REPUTATION",
   "borrow": "$BORROW",
   "creditLens": "$CREDIT_LENS",
+  "protect": "$PROTECT",
+  "protectDemo": {"merchant": "$MERCHANT", "arbiter": "$ARBITER", "windowSeconds": 604800, "penaltyBps": 1000, "bondUsdc": 1000000000, "bondTx": "$TX_PROTECT_BOND"},
   "depositVaults": $DEPOSIT_VAULTS,
   "worldIdSigner": "$WORLD_ID_SIGNER",
   "swapRouter": "$ROUTER",

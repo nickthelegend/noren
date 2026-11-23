@@ -12,6 +12,7 @@ import {NorenDepositVault} from '../src/NorenDepositVault.sol';
 import {NorenReputation, INorenCreditHistory} from '../src/NorenReputation.sol';
 import {NorenBorrow} from '../src/NorenBorrow.sol';
 import {NorenCreditLens} from '../src/NorenCreditLens.sol';
+import {NorenProtect} from '../src/NorenProtect.sol';
 import {INorenReputationLtv} from '../src/NorenCredit.sol';
 import {NorenDutchAuction} from '../src/NorenDutchAuction.sol';
 import {INorenReceivables} from '../src/interfaces/INorenVault.sol';
@@ -88,6 +89,8 @@ contract Deploy is Script {
     // limit rises with recorded attestations. NOREN_BASE_REPUTATION_CAP=0 leaves the attested ratio alone.
     if (vm.envOr('NOREN_BASE_REPUTATION_CAP', uint256(1)) == 1) credit.setReputation(INorenReputationLtv(address(reputation)));
     NorenCreditLens lens = new NorenCreditLens{salt: SALT}(credit);
+    // Buyer protection (escrow or merchant bond, 48 h reply, 72 h arbiter); no owner, no admin key.
+    NorenProtect protect = new NorenProtect{salt: SALT}();
     vm.stopBroadcast();
 
     console2.log('NOREN_BASE_ORACLE', address(oracle));
@@ -100,6 +103,7 @@ contract Deploy is Script {
     console2.log('NOREN_BASE_REPUTATION', address(reputation));
     console2.log('NOREN_BASE_BORROW', address(borrow));
     console2.log('NOREN_BASE_CREDIT_LENS', address(lens));
+    console2.log('NOREN_BASE_PROTECT', address(protect));
     NorenDepositVault[] memory vs = borrow.vaults();
     for (uint256 i; i < vs.length; ++i) console2.log('NOREN_BASE_DEPOSIT_VAULT', vs[i].asset(), address(vs[i]));
   }
