@@ -23,7 +23,7 @@ export function useRoute(): Route {
   if (t) return { page: "tx", chain: t[1], hash: t[2] };
   const m = /^#\/pay\/(0x[0-9a-fA-F]{64})/.exec(hash);
   if (m) return { page: "pay", id: m[1] };
-  if (/^#\/(app|credit)\b/.test(hash)) return { page: "app" };
+  if (/^#\/(app|credit|gift|circle|stocking)\b/.test(hash)) return { page: "app" };
   const l = /^#\/legal\/(terms|privacy|us)\b/.exec(hash);
   if (l) return { page: "legal", doc: l[1] as "terms" | "privacy" | "us" };
   const d = /^#\/(dashboard|merchant)(?:\/(balances|payments|links|developers|settings|onboard))?(?:\/([\w-]+))?/.exec(hash);

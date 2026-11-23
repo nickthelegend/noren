@@ -1,6 +1,6 @@
 /**
  * The Noren app: the customer's side of Noren. Home (balance, Pay, recent activity), then one card per task: Pay,
- * Bridge, Earn, Credit, Borrow, Swap.
+ * Credit, Gifts, Disputes, Earn, Borrow, Swap, Bridge (the same Pay · Gifts · Disputes as the Noren phone app).
  * Every number is read from Base (a local fork of Base mainnet in dev) or a Noren service; anything not running says "Setup required".
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -23,15 +23,20 @@ import { BorrowTab } from "./BorrowTab";
 import { CreditTab } from "./CreditTab";
 import { PayTab } from "./PayTab";
 import { HomeTab } from "./HomeTab";
+import { GiftsTab } from "./GiftsTab";
+import { DisputesTab } from "./DisputesTab";
 import { HOSTED, MAINNET, NET_LABEL } from "../network";
 import { Mark } from "../logos";
 import { PRIVY_APP_ID, restoreBrowserWallet, useSigner } from "../signer";
 import { SignIn, WalletSwitch } from "./SignIn";
 
-export const TABS = ["home", "pay", "bridge", "earn", "credit", "borrow", "swap"] as const;
+export const TABS = ["home", "pay", "credit", "gifts", "disputes", "earn", "borrow", "swap", "bridge"] as const;
 export type Tab = (typeof TABS)[number];
-const LABEL: Record<Tab, string> = { home: "Home", pay: "Pay", bridge: "Bridge", earn: "Earn", credit: "Credit", borrow: "Borrow", swap: "Swap" };
-const tabFromHash = (): Tab => { const m = /^#\/(?:app|credit)\/(\w+)/.exec(location.hash); return (TABS as readonly string[]).includes(m?.[1] ?? "") ? (m![1] as Tab) : "home"; };
+const LABEL: Record<Tab, string> = { home: "Home", pay: "Pay", credit: "Credit", gifts: "Gifts", disputes: "Disputes", earn: "Earn", borrow: "Borrow", swap: "Swap", bridge: "Bridge" };
+const tabFromHash = (): Tab => {
+  if (/^#\/(gift|circle|stocking)\//.test(location.hash)) return "gifts"; // shared gift, circle and stocking links
+  const m = /^#\/(?:app|credit)\/(\w+)/.exec(location.hash); return (TABS as readonly string[]).includes(m?.[1] ?? "") ? (m![1] as Tab) : "home";
+};
 
 export type Wallet = {
   cfg: Config; oc: Onchain;
@@ -43,7 +48,7 @@ export function NorenApp() {
   const { cfg, err } = useConfig();
   const [tab, setTab] = useState<Tab>(tabFromHash);
   useEffect(() => { const on = () => setTab(tabFromHash()); addEventListener("hashchange", on); return () => removeEventListener("hashchange", on); }, []);
-  const go = (t: Tab) => { history.replaceState(null, "", `#/app/${t}`); setTab(t); scrollTo({ top: 0 }); };
+  const go = (t: Tab) => { history.replaceState(null, "", `#/app/${t}`); setTab(t); scrollTo({ top: 0 }); dispatchEvent(new HashChangeEvent("hashchange")); };
   const signer = useSigner();
   // Privy chosen but not signed in: the home screen is the sign-in. Otherwise every card signs with the active wallet.
   const needsSignIn = (!!PRIVY_APP_ID && signer.mode === "privy" && signer.status !== "in") || (signer.mode === "browser" && !signer.browser);
@@ -108,6 +113,8 @@ export function NorenApp() {
                 {tab === "borrow" && <BorrowTab w={w} />}
                 {tab === "credit" && <CreditTab w={w} />}
                 {tab === "pay" && <PayTab w={w} />}
+                {tab === "gifts" && <GiftsTab w={w} />}
+                {tab === "disputes" && <DisputesTab w={w} />}
               </motion.div>
             </AnimatePresence>
           )}
