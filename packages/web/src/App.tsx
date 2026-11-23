@@ -6,6 +6,7 @@ import { Checkout } from "./Checkout";
 import { NorenApp } from "./app/NorenApp";
 import { TxPage } from "./tx";
 import { Legal } from "./Legal";
+import { Docs } from "./Docs";
 import { Icon, Logo, useRoute } from "./ui";
 import { SERVER } from "./api";
 import { PRIVY_APP_ID } from "./signer";
@@ -21,7 +22,10 @@ export function App() {
   if (route.page === "pay") return <RegionGate><WithPrivy><Checkout key={location.hash} id={route.id} /></WithPrivy></RegionGate>;
   if (route.page === "app") return <RegionGate><WithPrivy><NorenApp /></WithPrivy></RegionGate>;
   if (route.page === "tx") return <TxPage chain={route.chain} hash={route.hash} />;
-  return <Site solid={route.page === "legal"}>{route.page === "legal" ? <Legal page={route.doc} /> : <Landing />}</Site>;
+  if (route.page === "legal") return <Site solid><Legal page={route.doc} /></Site>;
+  if (route.page === "docs") return <Site solid><Docs /></Site>;
+  if (route.page === "notfound") return <Site solid><NotFound /></Site>;
+  return <Site><Landing /></Site>;
 }
 
 function Site({ children, solid = false }: { children: ReactNode; solid?: boolean }) {
@@ -48,6 +52,17 @@ function Site({ children, solid = false }: { children: ReactNode; solid?: boolea
         <p className="faint">{HOSTED ? "Test mode: a fork of Base mainnet. No real funds." : "Test mode: a local fork of Base mainnet. No real money moves."}</p>
       </footer>
     </div>
+  );
+}
+
+function NotFound() {
+  return (
+    <main className="legal nf">
+      <img src="/art/gifts/empty-gifts.webp" alt="An open, empty gift box" width={160} height={160} />
+      <h1>This page isn't here.</h1>
+      <p className="legal-lede">The link may be old, or mistyped. Everything Noren does starts from one of these:</p>
+      <nav className="nf-links"><a className="lx-btn dark" href="#/">Home</a><a className="lx-btn dark" href="#/app">Noren app</a><a className="lx-btn dark" href="#/dashboard">Noren Merchant</a><a className="lx-btn dark" href="#/docs">Docs</a></nav>
+    </main>
   );
 }
 

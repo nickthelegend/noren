@@ -11,11 +11,13 @@ export const msgOf = (e: unknown) => {
 
 export type Route =
   | { page: "home" }
-  | { page: "dashboard"; tab: "home" | "balances" | "payments" | "links" | "developers" | "settings" | "onboard"; sub?: string }
+  | { page: "dashboard"; tab: "home" | "balances" | "payments" | "links" | "protection" | "developers" | "settings" | "onboard"; sub?: string }
   | { page: "pay"; id: string }
   | { page: "app" }
   | { page: "tx"; chain: string; hash: string }
-  | { page: "legal"; doc: "terms" | "privacy" | "us" };
+  | { page: "legal"; doc: "terms" | "privacy" | "us" }
+  | { page: "docs" }
+  | { page: "notfound" };
 export function useRoute(): Route {
   const [hash, setHash] = useState(() => location.hash);
   useEffect(() => { const on = () => { setHash(location.hash); window.scrollTo(0, 0); }; addEventListener("hashchange", on); return () => removeEventListener("hashchange", on); }, []);
@@ -26,8 +28,11 @@ export function useRoute(): Route {
   if (/^#\/(app|credit|gift|circle|stocking)\b/.test(hash)) return { page: "app" };
   const l = /^#\/legal\/(terms|privacy|us)\b/.exec(hash);
   if (l) return { page: "legal", doc: l[1] as "terms" | "privacy" | "us" };
-  const d = /^#\/(dashboard|merchant)(?:\/(balances|payments|links|developers|settings|onboard))?(?:\/([\w-]+))?/.exec(hash);
+  const d = /^#\/(dashboard|merchant)(?:\/(balances|payments|links|protection|developers|settings|onboard))?(?:\/([\w-]+))?/.exec(hash);
   if (d) return { page: "dashboard", tab: (d[2] as never) ?? "home", sub: d[3] };
+  if (/^#\/docs\b/.test(hash)) return { page: "docs" };
+  // "#/" and in-page anchors ("#developers") are the landing; any other "#/…" path doesn't exist.
+  if (/^#\/[^/?#]/.test(hash)) return { page: "notfound" };
   return { page: "home" };
 }
 

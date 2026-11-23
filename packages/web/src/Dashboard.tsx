@@ -8,9 +8,10 @@ import { TxLink } from "./tx";
 import { Mark } from "./logos";
 import { HOSTED, MAINNET, NET_LABEL } from "./network";
 import { privyActions } from "./signer";
+import { Protection } from "./Protection";
 import { Onboard, listStores, readSession, readStoreId, saveSession, saveStoreId, type Session, type StoreView } from "./Onboard";
 
-export type Tab = "home" | "balances" | "payments" | "links" | "developers" | "settings" | "onboard";
+export type Tab = "home" | "balances" | "payments" | "links" | "protection" | "developers" | "settings" | "onboard";
 type Quote = { currency: string; fiatAmount: string; usdcAmount: string; rate?: string; quotedAt?: number | string; fiatUsd?: Feed; usdcUsd?: Feed };
 type Feed = { feed: string; answer: string; decimals: number; roundId: string; updatedAt: number | string };
 type Row = InvoiceView & { quote?: Quote };
@@ -104,7 +105,7 @@ export function Dashboard({ tab, sub }: { tab: Tab; sub?: string }) {
     </div>
   );
   const shop = name ?? "Your shop";
-  const nav: [Tab, string, () => JSX.Element, number?][] = [["home", "Home", Icon.home], ["balances", "Balances", Icon.receipt], ["payments", "Payments", Icon.card, rows?.length], ["links", "Payment links", Icon.link]];
+  const nav: [Tab, string, () => JSX.Element, number?][] = [["home", "Home", Icon.home], ["balances", "Balances", Icon.receipt], ["payments", "Payments", Icon.card, rows?.length], ["links", "Payment links", Icon.link], ["protection", "Protection", Icon.shield]];
 
   return (
     <div className="sd">
@@ -144,6 +145,7 @@ export function Dashboard({ tab, sub }: { tab: Tab; sub?: string }) {
               {tab === "balances" && <Balances rows={rows} cfg={cfg} token={token} />}
               {tab === "payments" && (sub ? <PaymentPage id={sub} rows={rows} cfg={cfg} token={token} onDone={refresh} tick={tick} /> : <Payments rows={rows} cfg={cfg} />)}
               {tab === "links" && <Links rows={rows} onCreate={() => setCreating(true)} token={token} />}
+              {tab === "protection" && <Protection cfg={cfg} token={token} />}
               {tab === "developers" && <Developers cfg={cfg} token={token} setToken={setToken} sub={sub} tick={tick} store={store} session={session} onStores={() => session && listStores(session.session).then(setStores).catch(() => {})} />}
               {tab === "settings" && <Settings cfg={cfg} token={token} name={name} onSaved={setName} />}
             </>

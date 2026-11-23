@@ -60,6 +60,9 @@ export const api = {
   refund: (id: string, amount: bigint, token: string) => call<InvoiceView>(`/invoices/${id}/refund`, { method: "POST", token, body: JSON.stringify({ amount: amount.toString() }) }),
   profile: (merchant: string) => call<{ merchant: string; name: string | null }>(`/merchants/${merchant}/profile`),
   setProfile: (merchant: string, name: string, token: string) => call<{ merchant: string; name: string | null }>(`/merchants/${merchant}/profile`, { method: "POST", token, body: JSON.stringify({ name }) }),
+  /** NorenProtect setup, signed by the store's merchant account on the server. */
+  setProtectTerms: (merchant: string, t: { arbiter: string; windowSeconds: number; penaltyBps: number; bondMode: boolean }, token: string) => call<{ tx: `0x${string}` }>(`/merchants/${merchant}/protect`, { method: "POST", token, body: JSON.stringify(t) }),
+  stakeProtectBond: (merchant: string, amount: bigint, token: string) => call<{ approveTx: `0x${string}`; tx: `0x${string}` }>(`/merchants/${merchant}/protect/bond`, { method: "POST", token, body: JSON.stringify({ amount: amount.toString() }) }),
   webhooks: (merchant: string, token: string) => call<Webhook[]>(`/merchants/${merchant}/webhooks`, { token }),
   addWebhook: (merchant: string, url: string, token: string) => call<Webhook>(`/merchants/${merchant}/webhooks`, { method: "POST", token, body: JSON.stringify({ url }) }),
   deleteWebhook: (merchant: string, id: string, token: string) => call<{ deleted: boolean }>(`/merchants/${merchant}/webhooks/${id}`, { method: "DELETE", token }),

@@ -995,3 +995,46 @@ h1, h2, h3, .kpi b, .drawer-amt b, .co-amt, .lp-co-amt, .money.big input, .co-ba
 .gate-btn { justify-self: start; display: inline-flex; align-items: center; padding: 11px 18px; border-radius: 10px; border: 0; background: #101a3c; color: #fbf8f2; font: 600 14px/1 "Geist Variable", system-ui, sans-serif; text-decoration: none; cursor: pointer; }
 .gate-btn:hover { background: #e8643c; }
 .gate-btn:disabled { opacity: .35; cursor: not-allowed; background: #101a3c; }
+
+/* Noren Merchant · Protection */
+.sd-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px; }
+.sd-kpi { padding: 16px 18px; border: 1px solid var(--sd-line); border-radius: 12px; background: #fff; min-width: 0; }
+.sd-kpi small { display: block; font: 500 12.5px var(--sans); color: var(--sd-muted); }
+.sd-kpi b { display: block; margin-top: 6px; font: 600 24px/1.15 var(--sans); letter-spacing: -.03em; color: var(--sd-ink); font-variant-numeric: tabular-nums; }
+.sd-kpi b.bad { color: var(--sd-bad); }
+.sd-kpi span { display: block; margin-top: 4px; font: 400 12.5px/1.4 var(--sans); color: var(--sd-muted); }
+.sd-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; align-items: start; }
+.sd-two .sd-seg { display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; margin-bottom: 4px; }
+.sd-two .sd-input { width: 100%; }
+.sd-two .sd-label { display: block; margin-top: 14px; }
+.sd-linkbtn { appearance: none; border: 0; background: none; padding: 0; font: inherit; color: var(--sd-accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+@media (max-width: 960px) { .sd-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sd-two { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+
+/* Docs (#/docs) and 404 */
+.docs { display: grid; grid-template-columns: 200px minmax(0, 760px); gap: 48px; justify-content: center; padding: 120px 20px 80px; color: var(--ink); }
+.docs-toc { position: sticky; top: 96px; align-self: start; display: grid; gap: 4px; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+.docs-toc a { padding: 6px 10px; border-radius: 8px; color: var(--muted); text-decoration: none; }
+.docs-toc a:hover { color: var(--ai); background: var(--ai-wash); }
+.docs article { min-width: 0; font-size: 16px; line-height: 1.65; }
+.docs-kicker { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.docs h1 { margin: 12px 0 14px; font: 600 clamp(32px, 5vw, 48px)/1.08 var(--sans); letter-spacing: -.02em; }
+.docs h1 em { font-style: normal; color: var(--kaki-ink, #a4520f); }
+.docs h2 { margin: 44px 0 10px; padding-top: 18px; border-top: 1px solid var(--hair); font: 600 22px/1.25 var(--sans); scroll-margin-top: 96px; }
+.docs p, .docs li, .docs dd { color: var(--muted); }
+.docs a { color: var(--ai); }
+.docs code { font-size: .88em; padding: 1px 6px; border-radius: 6px; background: var(--ai-wash); color: var(--ink); }
+.docs ul { padding-left: 20px; display: grid; gap: 8px; }
+.docs-lede { font-size: 18px; color: var(--ink) !important; }
+.docs-code { margin: 14px 0; padding: 16px 18px; border-radius: 12px; background: #0e1530; color: #dfe6ff; font-size: 13px; line-height: 1.6; overflow-x: auto; white-space: pre; }
+.docs-dl { display: grid; gap: 14px; margin: 14px 0 0; }
+.docs-dl dt { font-weight: 600; color: var(--ink); }
+.docs-dl dd { margin: 2px 0 0; }
+.docs-table-wrap { margin: 14px 0; overflow-x: auto; border: 1px solid var(--hair); border-radius: 12px; }
+.docs-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.docs-table th, .docs-table td { padding: 10px 12px; text-align: left; border-top: 1px solid var(--hair); vertical-align: top; color: var(--muted); }
+.docs-table th { border-top: 0; font-weight: 600; color: var(--ink); background: var(--paper); }
+.docs-table td.mono { white-space: nowrap; color: var(--ink); font-size: 12.5px; }
+.nf { text-align: center; }
+.nf img { display: block; margin: 0 auto 8px; }
+.nf-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }
+@media (max-width: 860px) { .docs { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 96px; } .docs-toc { position: static; display: flex; flex-wrap: wrap; } }
