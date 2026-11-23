@@ -69,7 +69,7 @@ If ports 8790/8791 are taken: `NOREN_SERVER_PORT=8794 NOREN_UNDERWRITER_PORT=879
 | **Credit** | NorenCredit (stock and share collateral, Pay in 3 plans, Dutch-auction partial liquidations), NorenCreditLine (the spendable line, pays merchants, draws privately into the pool), and a **credit relay** keeper that carries line reports between them (on ETHGlobal a Chainlink CRE workflow did this across two chains; on one chain a keeper does). |
 | **Reputation** | NorenReputation: LTV 66 → 70 → 75 → 80% from points. **Coinbase Verifications** (EAS on Base: Verified Account) mark a verified human; on-time repayments and Reclaim zkTLS proofs add points. Only a proof kind and a salted commitment go on-chain. |
 | **Buyer protection** (NorenProtect) | A protected payment waits in escrow, or the merchant is paid at once against a staked refund bond. The buyer opens a dispute on-chain (reason + evidence hash); the merchant has 48 h to refund or contest, then the merchant's named arbiter has 72 h; silence from either refunds the buyer. Prepaid credits refund pro-rata from the merchant's published usage. A merchant that loses pays a penalty slashed from its bond, and its record (payments, disputes, refunded, lost by default, lost by ruling, won) is public. Worst case: 5 days after a dispute opens, against about 100 days for a card chargeback. |
-| **Gifts** (NorenGifts) | Time-lock gifts of a Coinbase stock or USDC (USDC earns Aave V3 interest on Base while it waits; a stock keeps its B20 dividends), for a wallet or for whoever opens a link (the claim is bound to the claimer); a US claimant takes USDC instead; unclaimed gifts go back to the giver. Secret Santa circles: one invite link, a committed draw, sealed picks bought through the Aqua makers on reveal day, "organiser pays". |
+| **Gifts** (NorenGifts) | Time-lock gifts of a Coinbase stock or USDC (USDC earns Aave V3 interest on Base while it waits; a stock keeps its B20 dividends), for a wallet or for whoever opens a link (the claim is bound to the claimer); a US claimant takes USDC instead; unclaimed gifts go back to the giver. Secret Santa circles: one invite link, a committed draw, sealed picks bought through the Aqua makers on reveal day, "organiser pays". **Market-lock** gifts open only once a stock reaches a price on the live Chainlink feed (a stale feed never opens one), and a **group stocking** pools chip-ins from several wallets into one stock gift. |
 | **Privacy** | 0xbow Privacy Pools via the Ethereum Foundation's Kohaku SDK: USDC shielded on Base, a Groth16 proof made in the browser and bound to one invoice; the merchant relays it and the payer's address never appears. Refunds go to a shielded inbox. |
 
 ## Tests
@@ -116,12 +116,16 @@ signed webhook.
 - **Weekends.** Stock feeds hold Friday's close; Noren widens spreads and haircuts new risk while US markets are closed.
 - **CCTP into Base** isn't built; the Bridge tab says so. Swaps are public; only "pay privately" and "pay later,
   privately" hide the payer, and the checkout says which is which.
-- **Arbiters.** Each merchant names its arbiter (an address: a person, a multisig or an adapter contract). UMA's
-  OptimisticOracleV3 is live on Base (`0x2aBf…500c`, checked Nov 23) and could sit behind that address; it isn't
-  integrated in this build. The demo merchant's arbiter is a fork dev account.
+- **Arbiters.** Each merchant names its arbiter (an address: a person, a multisig or an adapter contract). Noren ships
+  one adapter, **NorenUmaArbiter**, on UMA's OptimisticOracleV3 on Base (`0x2aBf…500c`): after a merchant contests,
+  anyone asserts the fair refund with UMA's USDC bond (identifier `ASSERT_TRUTH2`; Base's whitelist doesn't take the
+  oracle's default `ASSERT_TRUTH`), and an undisputed assertion rules it on NorenProtect. It works end to end against
+  the real oracle on the fork (4 tests). A disputed assertion goes to UMA's DVM vote, which a fork can't run; NorenProtect
+  then refunds the buyer when the 72 h arbiter window closes. The demo merchant in the app names a fork dev account.
 - **Gifts.** A Santa draw is public on Base once drawn (the app shows each member only theirs); the organiser's seed,
-  invite key and pick salts live on the phone that created them. Mystery box, red envelopes, market-lock and group
-  stocking are not built yet.
+  invite key and pick salts live on the phone that created them. A gift that buys a stock needs a maker that holds
+  that stock; on a fresh fork the makers hold only USDC until someone sells them stock, and a pick then arrives as USDC.
+  Mystery box and red envelopes are not built.
 - **Mobile.** Android test APK on the fork only; Privy sign-in is Setup required; "Pay privately" opens the web checkout.
 - **All contracts are unaudited hackathon code.** The ETHGlobal security review (most contracts are shared) is in
   [docs/ethglobal/SECURITY.md](docs/ethglobal/SECURITY.md); the Base changes and the fixes the Base tests found are in
