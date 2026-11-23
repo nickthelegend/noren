@@ -31,13 +31,13 @@ describe('local merchant API', () => {
     const rpc = createServer(async (req, res) => {
       let raw = ''; for await (const chunk of req) raw += chunk;
       const { method } = JSON.parse(raw);
-      const result = method === 'eth_chainId' ? '0x4cef52' : method === 'anvil_nodeInfo' ? { forkConfig: { forkUrl: 'https://rpc.testnet.arc.io' } } : method === 'eth_getBlockByNumber' ? { number: '0x1', timestamp: '0x3e8' } : method === 'eth_call' ? encodeAbiParameters([{ type: 'address' }], [merchant]) : method === 'anvil_setBalance' ? (balances++, true) : method === 'eth_sendTransaction' ? `0x${(++sent).toString(16).padStart(64, '0')}` : method === 'eth_getTransactionReceipt' ? { transactionHash: `0x${sent.toString(16).padStart(64, '0')}`, status: '0x1', blockNumber: '0x1', logs: [] } : null;
+      const result = method === 'eth_chainId' ? '0x2105' : method === 'anvil_nodeInfo' ? { forkConfig: { forkUrl: 'https://mainnet.base.org' } } : method === 'eth_getBlockByNumber' ? { number: '0x1', timestamp: '0x3e8' } : method === 'eth_call' ? encodeAbiParameters([{ type: 'address' }], [merchant]) : method === 'anvil_setBalance' ? (balances++, true) : method === 'eth_sendTransaction' ? `0x${(++sent).toString(16).padStart(64, '0')}` : method === 'eth_getTransactionReceipt' ? { transactionHash: `0x${sent.toString(16).padStart(64, '0')}`, status: '0x1', blockNumber: '0x1', logs: [] } : null;
       res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ jsonrpc: '2.0', id: 1, result }));
     });
     await listen(rpc, 8713);
     const rpcUrl = 'http://127.0.0.1:8713';
     const dir = await mkdtemp(join(tmpdir(), 'noren-server-test-'));
-    const server = createMerchantServer({ deployment: { chainId: 5042002, deploymentBlock: '1', usdc: merchant, entrypoint: merchant, pool: merchant, checkout }, rpcUrl, localUnlockedMerchant: merchant, dataFile: join(dir, 'rows.json'), dev: { aspUrl: 'http://127.0.0.1:8788', merchantToken: 'test-token' } });
+    const server = createMerchantServer({ deployment: { chainId: 8453, deploymentBlock: '1', usdc: merchant, entrypoint: merchant, pool: merchant, checkout }, rpcUrl, localUnlockedMerchant: merchant, dataFile: join(dir, 'rows.json'), dev: { aspUrl: 'http://127.0.0.1:8788', merchantToken: 'test-token' } });
     await listen(server, 8714);
     const base = 'http://127.0.0.1:8714';
     const call = async (path: string, method = 'GET', data?: unknown, token?: string) => { const r = await fetch(base + path, { method, headers: { 'content-type': 'application/json', origin: 'http://localhost:5190', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: data && JSON.stringify(data) }); return { status: r.status, cors: r.headers.get('access-control-allow-origin'), body: await r.json() }; };
@@ -74,11 +74,11 @@ describe('local merchant API', () => {
       const faucet = await call('/dev/faucet', 'POST', { address: merchant });
       expect(faucet.status).toBe(200);
       expect(faucet.body).toHaveProperty('gasTx'); expect(faucet.body).toHaveProperty('usdcTx');
-      expect(balances).toBe(1); expect(sent).toBe(2);
+      expect(balances).toBe(2); expect(sent).toBe(2); // gas for the customer and for the impersonated USDC holder; the gas tx and the USDC transfer
       expect((await call('/dev/faucet', 'POST', { address: merchant })).status).toBe(429);
     } finally {
       await new Promise<void>(r => server.close(() => r())); await new Promise<void>(r => rpc.close(() => r())); await rm(dir, { recursive: true, force: true });
     }
-    await expect(assertLocalFork('https://rpc.testnet.arc.io')).rejects.toThrow(/loopback/);
+    await expect(assertLocalFork('https://mainnet.base.org')).rejects.toThrow(/loopback/);
   }, 30_000);
 });

@@ -12,9 +12,9 @@ import { findStoreBySecret, mayAct, newSecretKey, validateMetadata, validateRedi
 const account = privateKeyToAccount(`0x${'11'.repeat(32)}`);
 const client = createPublicClient({ transport: http('http://127.0.0.1:1') });
 const now = Date.now();
-const auth = () => new AuthState(client, 5042002, ['localhost:5190'], () => now);
+const auth = () => new AuthState(client, 8453, ['localhost:5190'], () => now);
 async function signed(state: AuthState, options: { domain?: string; chainId?: number; issuedAt?: Date; expirationTime?: Date } = {}) {
-  const message = createSiweMessage({ address: account.address, chainId: options.chainId ?? 5042002, domain: options.domain ?? 'localhost:5190', nonce: state.nonce(), uri: 'http://localhost:5190', version: '1', issuedAt: options.issuedAt ?? new Date(now), expirationTime: options.expirationTime });
+  const message = createSiweMessage({ address: account.address, chainId: options.chainId ?? 8453, domain: options.domain ?? 'localhost:5190', nonce: state.nonce(), uri: 'http://localhost:5190', version: '1', issuedAt: options.issuedAt ?? new Date(now), expirationTime: options.expirationTime });
   return { message, signature: await account.signMessage({ message }) };
 }
 describe('SIWE and merchant credentials (offline)', () => {
@@ -30,11 +30,11 @@ describe('SIWE and merchant credentials (offline)', () => {
     const addrA = `0x${'aa'.repeat(20)}`, addrB = `0x${'bb'.repeat(20)}`;
     const stores = [{ id: 'st_' + '1'.repeat(16), owner: account.address, name: 'A', payout: addrA, merchant: addrA, relayerKey: `0x${'11'.repeat(32)}`, publishableKey: 'pk_test_' + '1'.repeat(32), keys: [key], createdAt: 1, registerTx: `0x${'11'.repeat(32)}` }, { id: 'st_' + '2'.repeat(16), owner: account.address, name: 'B', payout: addrB, merchant: addrB, relayerKey: `0x${'22'.repeat(32)}`, publishableKey: 'pk_test_' + '2'.repeat(32), keys: [], createdAt: 1, registerTx: `0x${'22'.repeat(32)}` }];
     await writeFile(dataFile + '.stores.json', JSON.stringify(stores));
-    const server = createMerchantServer({ dataFile, rpcUrl: 'http://127.0.0.1:1', deployment: { chainId: 5042002 } as any });
+    const server = createMerchantServer({ dataFile, rpcUrl: 'http://127.0.0.1:1', deployment: { chainId: 8453 } as any });
     await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
     try { const port = (server.address() as any).port; const call = (address: string) => fetch(`http://127.0.0.1:${port}/merchants/${address}/events`, { headers: { authorization: `Bearer ${secretKey}` } }); expect((await call(addrA)).status).toBe(200); expect((await call(addrB)).status).toBe(403); key.revokedAt = Math.floor(now / 1000); stores[0].keys = [key]; await writeFile(dataFile + '.stores.json', JSON.stringify(stores)); /* a new process loads the revoked sidecar */ }
     finally { await new Promise<void>(resolve => server.close(() => resolve())); }
-    const restarted = createMerchantServer({ dataFile, rpcUrl: 'http://127.0.0.1:1', deployment: { chainId: 5042002 } as any });
+    const restarted = createMerchantServer({ dataFile, rpcUrl: 'http://127.0.0.1:1', deployment: { chainId: 8453 } as any });
     await new Promise<void>(resolve => restarted.listen(0, '127.0.0.1', resolve));
     try { const response = await fetch(`http://127.0.0.1:${(restarted.address() as any).port}/merchants/${addrA}/events`, { headers: { authorization: `Bearer ${secretKey}` } }); expect(response.status).toBe(401); }
     finally { await new Promise<void>(resolve => restarted.close(() => resolve())); await rm(dir, { recursive: true, force: true }); }

@@ -17,33 +17,33 @@ interface IDescribedFeed is INorenPriceFeed {
 
 contract NorenQuoterTest {
   VmQuoter private constant vm = VmQuoter(address(uint160(uint256(keccak256('hevm cheat code')))));
-  address private constant EUR = 0xDd5B15443cd733D3966a50a3E48cB7DF9Fb5DE0D;
-  address private constant JPY = 0xF9Fc1C20C82d774A3787845E73E41BCbF7F38F25;
-  address private constant USDC = 0x84EA90AC252Dc437031461836DB5164219147905;
+  // Chainlink on Base mainnet (the same feeds packages/core/src/pricing.ts quotes invoices with).
+  address private constant EUR = 0xc91D87E81faB8f93699ECf7Ee9B44D11e1D53F0F;
+  address private constant CHF = 0x3A1d6444fb6a402470098E23DaD0B7E86E14252F;
+  address private constant USDC = 0x7e860098F58bBFC8648a4311b374B1D669a2bc6B;
   uint256 private constant MAX_AGE = 86400 + 3600;
   NorenQuoter private quoter;
 
   function setUp() public {
-    try vm.createSelectFork(vm.envOr('ARC_MAINNET_RPC', 'https://arc-rpc.publicnode.com')) returns (uint256) {}
-    catch { revert('network required: Arc mainnet RPC for Chainlink fork tests'); }
+    try vm.createSelectFork(vm.envOr('BASE_RPC', string('https://mainnet.base.org'))) returns (uint256) {}
+    catch { revert('network required: Base mainnet RPC for Chainlink fork tests'); }
     quoter = new NorenQuoter();
   }
 
   function testAllFeedDescriptions() public view {
-    address[10] memory feeds = [
-      EUR, 0x3E0a1296e6CBF0a8fa54F2b4909643214EfCeE4D, JPY,
-      0x5024DF70A748e5f1E720AAe8EEfc590430d71573,
-      0xaF452c2EA72b6E08AB64a67133a13C4ED35343eb,
-      0x302eaa6cd6f7AdDdc973fAC2Bb8fa32e9Ce19f21,
-      0x3406DB72AC5136b89eba6808CFcaD83aF523B3C2,
-      0x07040A33A0204596e927595D0994C5D841d7d61D,
-      0x361b95c10b76Ca3f35C686d423e43A951755Bf23, USDC
+    address[9] memory feeds = [
+      EUR, 0xCceA6576904C118037695eB71195a5425E69Fa15, CHF,
+      0xA840145F87572E82519d578b1F36340368a25D5d,
+      0x46e51B8cA41d709928EdA9Ae43e42193E6CDf229,
+      0x9e8Ee77c76d4fa41306056D1C3196AF5da1600bd,
+      0x0b0E64c05083FdF9ED7C5D3d8262c4216eFc9394,
+      0x81575495532fB311Efc5C993B612564274F0949b, USDC
     ];
     for (uint256 i; i < feeds.length; i++) require(bytes(IDescribedFeed(feeds[i]).description()).length > 0, 'feed description unavailable');
   }
 
   function testLiveEUR() public view { _assertQuote(EUR, 690, 2); }
-  function testLiveJPY() public view { _assertQuote(JPY, 1000, 0); }
+  function testLiveCHF() public view { _assertQuote(CHF, 1000, 2); }
 
   function testStalePrice() public {
     (,,,uint256 fiatUpdated,) = INorenPriceFeed(EUR).latestRoundData();

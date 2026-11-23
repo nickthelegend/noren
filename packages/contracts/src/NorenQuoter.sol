@@ -8,7 +8,7 @@ interface INorenPriceFeed {
 
 /// @title NorenQuoter
 /// @notice Reads fiat/USD and USDC/USD Chainlink proxies to quote six-decimal USDC.
-/// @dev Unaudited example consumer. Call this on Arc mainnet for pricing; settlement remains on Arc testnet.
+/// @dev Unaudited example consumer. Base has these Chainlink proxies on the settlement chain itself.
 contract NorenQuoter {
   error ZeroAmount();
   error InvalidPrice(address feed);
@@ -16,10 +16,10 @@ contract NorenQuoter {
   error StalePrice(address feed, uint256 updatedAt, uint256 maxAge);
 
   /// @notice Quote fiat minor units in USDC base units, rounding upward.
-  /// @param fiatUsdFeed Fiat/USD proxy on Arc mainnet.
-  /// @param usdcUsdFeed USDC/USD proxy on Arc mainnet.
+  /// @param fiatUsdFeed Fiat/USD proxy (Chainlink on Base).
+  /// @param usdcUsdFeed USDC/USD proxy (Chainlink on Base).
   /// @param fiatAmount Amount in fiat minor units.
-  /// @param fiatDecimals Fiat minor-unit decimal places (for example EUR 2, JPY 0).
+  /// @param fiatDecimals Fiat minor-unit decimal places (for example EUR 2).
   /// @param maxAge Maximum allowed age of either feed round, in seconds.
   /// @return usdcAmount USDC base units (6 decimals).
   /// @return fiatRound Fiat/USD proxy round ID for audit.

@@ -12,7 +12,7 @@ import { connectWallet, discoverWallets, injectedTransport, type Eip1193 } from 
 import { AuthState } from "../../server/src/auth";
 
 const PORT = 8891, RPC = `http://127.0.0.1:${PORT}`;
-const USDC: Address = "0x3600000000000000000000000000000000000000";
+const USDC: Address = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"; // USDC on Base
 const KEY: Hex = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d"; // anvil dev account #1 (public)
 
 /** An injected wallet: EIP-1193 requests, EIP-6963 announcement, chain list built by wallet_addEthereumChain. */
@@ -48,14 +48,14 @@ function injectWallet(target: EventTarget, opts: { broadcast?: boolean } = {}) {
 
 let anvil: ChildProcess;
 beforeAll(async () => {
-  anvil = spawn("anvil", ["--silent", "--fork-url", "https://rpc.testnet.arc.io", "--chain-id", "5042002", "--port", String(PORT)], { stdio: "ignore" });
+  anvil = spawn(process.env.BASE_ANVIL ?? `${process.env.HOME}/.foundry/bin/base-anvil`, ["--silent", "--fork-url", "https://mainnet.base.org", "--port", String(PORT)], { stdio: "ignore" });
   const pub = createPublicClient({ transport: http(RPC) });
   for (let i = 0; i < 60; i++) { try { await pub.getChainId(); return; } catch { await new Promise((r) => setTimeout(r, 500)); } }
-  throw new Error("anvil fork of Arc testnet didn't start");
+  throw new Error("base-anvil fork of Base mainnet didn't start");
 }, 40_000);
 afterAll(() => { anvil?.kill(); });
 
-describe("Browser wallet (EIP-6963 + EIP-1193) on an Base fork", () => {
+describe("Browser wallet (EIP-6963 + EIP-1193) on a Base fork", () => {
   it("finds the wallet over EIP-6963, and window.ethereum when nothing announces", async () => {
     const page = new EventTarget(); injectWallet(page);
     const list = await discoverWallets(page as never);
@@ -74,12 +74,12 @@ describe("Browser wallet (EIP-6963 + EIP-1193) on an Base fork", () => {
     const wallet = createWalletClient({ chain, account: { address, type: "json-rpc" }, transport: injectedTransport(w.provider, RPC) });
 
     // SIWE, exactly as Noren Merchant signs it, checked by the server's AuthState.
-    const auth = new AuthState(pub, 5042002, ["localhost:5190"]);
-    const message = createSiweMessage({ domain: "localhost:5190", address, uri: "http://localhost:5190", version: "1", chainId: 5042002, nonce: auth.nonce(), issuedAt: new Date(), statement: "Sign in to Noren Merchant." });
+    const auth = new AuthState(pub, 8453, ["localhost:5190"]);
+    const message = createSiweMessage({ domain: "localhost:5190", address, uri: "http://localhost:5190", version: "1", chainId: 8453, nonce: auth.nonce(), issuedAt: new Date(), statement: "Sign in to Noren Merchant." });
     const session = await auth.siwe(message, await wallet.signMessage({ message }));
     expect(session.address).toBe(address);
 
-    // One real transaction on the fork: approve USDC. The wallet starts on chain 1, gets 4902, adds Arc with our RPC.
+    // One real transaction on the fork: approve USDC. The wallet starts on chain 1, gets 4902, adds Base with our RPC.
     await pub.request({ method: "anvil_setBalance" as never, params: [address, toHex(10n ** 21n)] as never });
     const hash = await wallet.writeContract({ address: USDC, abi: erc20Abi, functionName: "approve", args: [address, maxUint256] });
     const r = await pub.waitForTransactionReceipt({ hash });

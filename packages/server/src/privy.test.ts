@@ -50,9 +50,9 @@ describe('Privy access token verification (offline key set)', () => {
 describe('Sign in with Privy: token plus a wallet signature bound to the Privy user', () => {
   const wallet = privateKeyToAccount(`0x${'42'.repeat(32)}`);
   const client = createPublicClient({ transport: http('http://127.0.0.1:1') });
-  const state = () => new AuthState(client, 5042002, ['localhost:5190'], () => now);
+  const state = () => new AuthState(client, 8453, ['localhost:5190'], () => now);
   const signed = async (a: AuthState, resources: string[]) => {
-    const message = createSiweMessage({ address: wallet.address, chainId: 5042002, domain: 'localhost:5190', nonce: a.nonce(), uri: 'http://localhost:5190', version: '1', issuedAt: new Date(now), resources });
+    const message = createSiweMessage({ address: wallet.address, chainId: 8453, domain: 'localhost:5190', nonce: a.nonce(), uri: 'http://localhost:5190', version: '1', issuedAt: new Date(now), resources });
     return { message, signature: await wallet.signMessage({ message }) };
   };
   it('issues a merchant session for the signing wallet', async () => {
@@ -74,8 +74,8 @@ describe('Sign in with Privy: token plus a wallet signature bound to the Privy u
   it('serves GET/POST /auth/privy: setup state, 401 on a bad token, 503 when unconfigured', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'noren-privy-'));
     const prev = process.env.PRIVY_APP_ID; delete process.env.PRIVY_APP_ID;
-    const on = createMerchantServer({ dataFile: join(dir, 'a.json'), rpcUrl: 'http://127.0.0.1:1', deployment: { chainId: 5042002 } as any, privyAppId: APP });
-    const off = createMerchantServer({ dataFile: join(dir, 'b.json'), rpcUrl: 'http://127.0.0.1:1', deployment: { chainId: 5042002 } as any });
+    const on = createMerchantServer({ dataFile: join(dir, 'a.json'), rpcUrl: 'http://127.0.0.1:1', deployment: { chainId: 8453 } as any, privyAppId: APP });
+    const off = createMerchantServer({ dataFile: join(dir, 'b.json'), rpcUrl: 'http://127.0.0.1:1', deployment: { chainId: 8453 } as any });
     if (prev !== undefined) process.env.PRIVY_APP_ID = prev;
     await Promise.all([on, off].map((s) => new Promise<void>((ok) => s.listen(0, '127.0.0.1', ok))));
     const url = (s: typeof on, p: string) => `http://127.0.0.1:${(s.address() as any).port}${p}`;

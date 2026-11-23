@@ -15,7 +15,7 @@ const until = async (predicate: () => Promise<boolean>) => { for (let i = 0; i <
 
 describe('merchant webhooks and profile', () => {
   it('persists metadata, verifies delivery, and records three failed attempts', async () => {
-    const rpc = createServer(async (req, res) => { let raw = ''; for await (const chunk of req) raw += chunk; const { method } = JSON.parse(raw); const result = method === 'eth_chainId' ? '0x4cef52' : method === 'anvil_nodeInfo' ? { forkConfig: { forkUrl: 'https://rpc.testnet.arc.io' } } : method === 'eth_getBlockByNumber' ? { number: '0x1', timestamp: '0x3e8' } : method === 'eth_call' ? encodeAbiParameters([{ type: 'address' }], [merchant]) : null; res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ jsonrpc: '2.0', id: 1, result })); });
+    const rpc = createServer(async (req, res) => { let raw = ''; for await (const chunk of req) raw += chunk; const { method } = JSON.parse(raw); const result = method === 'eth_chainId' ? '0x2105' : method === 'anvil_nodeInfo' ? { forkConfig: { forkUrl: 'https://mainnet.base.org' } } : method === 'eth_getBlockByNumber' ? { number: '0x1', timestamp: '0x3e8' } : method === 'eth_call' ? encodeAbiParameters([{ type: 'address' }], [merchant]) : null; res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ jsonrpc: '2.0', id: 1, result })); });
     const received: { raw: string; signature: string | null }[] = [];
     const receiver = createServer(async (req, res) => { let raw = ''; for await (const chunk of req) raw += chunk; received.push({ raw, signature: req.headers['noren-signature'] as string }); res.writeHead(200); res.end(); });
     let failed = 0; const failing = createServer(async (req, res) => { for await (const _ of req) { /* consume */ } failed++; res.writeHead(500); res.end(); });
@@ -23,7 +23,7 @@ describe('merchant webhooks and profile', () => {
     let server: ReturnType<typeof createMerchantServer> | undefined;
     try {
       await listen(rpc, 8706); await listen(receiver, 8707); await listen(failing, 8708);
-      server = createMerchantServer({ deployment: { chainId: 5042002, deploymentBlock: '1', usdc: merchant, entrypoint: merchant, pool: merchant, checkout }, rpcUrl: 'http://127.0.0.1:8706', localUnlockedMerchant: merchant, dataFile: join(dir, 'rows.json'), dev: { aspUrl: 'http://127.0.0.1:8709', merchantToken: 'test-token' } });
+      server = createMerchantServer({ deployment: { chainId: 8453, deploymentBlock: '1', usdc: merchant, entrypoint: merchant, pool: merchant, checkout }, rpcUrl: 'http://127.0.0.1:8706', localUnlockedMerchant: merchant, dataFile: join(dir, 'rows.json'), dev: { aspUrl: 'http://127.0.0.1:8709', merchantToken: 'test-token' } });
       await listen(server, 8709);
       const call = async (path: string, method = 'GET', data?: unknown, auth = false) => { const response = await fetch('http://127.0.0.1:8709' + path, { method, headers: { 'content-type': 'application/json', ...(auth ? { authorization: 'Bearer test-token' } : {}) }, body: data === undefined ? undefined : JSON.stringify(data) }); return { status: response.status, body: await response.json() }; };
       const path = `/merchants/${merchant}`;

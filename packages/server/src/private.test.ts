@@ -6,7 +6,7 @@ import { createPrivateRelay, parsePrivateSend } from './private.ts';
 // unreachable RPC below is never contacted; the live relay runs in scripts/live/private-live.ts.
 const relayerKey = '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80' as const;
 const relayer = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266';
-const deployment: Deployment = { chainId: 5042002, deploymentBlock: '1', usdc: '0x3600000000000000000000000000000000000000', entrypoint: '0xa22f3200ecb4319b48dca49677c2f73cd7260ad5', pool: '0x393d8d46e1dff8a719820e36d70ba509896ea57d', checkout: '0xe18a80506fdb7f5498aad7387a21134118a77547' };
+const deployment: Deployment = { chainId: 8453, deploymentBlock: '1', usdc: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', entrypoint: '0xa22f3200ecb4319b48dca49677c2f73cd7260ad5', pool: '0x393d8d46e1dff8a719820e36d70ba509896ea57d', checkout: '0xe18a80506fdb7f5498aad7387a21134118a77547' };
 const recipient = '0x00000000000000000000000000000000000000aa';
 const proof = { pA: ['1', '2'], pB: [['3', '4'], ['5', '6']], pC: ['7', '8'], pubSignals: ['9', '10', '500000', '11', '12', '13', '14', '15'] };
 const relay = createPrivateRelay({ deployment, rpcUrl: 'http://127.0.0.1:1', relayerKey, feeBps: 50n });
