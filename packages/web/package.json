@@ -17,6 +17,7 @@
     "@noren/core": "workspace:*",
     "@noren/stocks": "workspace:*",
     "@privy-io/react-auth": "3.50.0",
+    "@solana/kit": "8.6.0",
     "assert": "2.1.0",
     "motion": "14.6.0",
     "qrcode-generator": "1.4.4",
