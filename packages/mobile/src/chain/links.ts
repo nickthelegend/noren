@@ -6,7 +6,7 @@
  */
 import { createWalletClient, erc20Abi, http, parseEther, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import * as SecureStore from "expo-secure-store";
+import * as SecureStore from "../lib/secure";
 import type { Onchain } from "./onchain";
 
 /** ETH sent with each link so the claim pays its own gas (Base gas is a fraction of a cent; the rest stays with the key). */

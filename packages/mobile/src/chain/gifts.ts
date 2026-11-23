@@ -10,7 +10,7 @@
  */
 import { encodeAbiParameters, erc20Abi, keccak256, parseAbi, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import * as SecureStore from "expo-secure-store";
+import * as SecureStore from "../lib/secure";
 import { norenGiftsAbi } from "./abi";
 import { USDC, type Onchain } from "./onchain";
 

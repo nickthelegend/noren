@@ -4,7 +4,7 @@
 // its own SecureStore key) and switch between them, so a Secret Santa circle can be played member by member.
 // Privy (email or passkey) is listed but not integrated: it shows "Setup required: EXPO_PUBLIC_PRIVY_APP_ID".
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import * as SecureStore from "expo-secure-store";
+import * as SecureStore from "../lib/secure";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import type { Address, LocalAccount } from "viem";
 

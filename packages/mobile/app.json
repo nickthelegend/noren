@@ -58,7 +58,8 @@
         }
       ],
       "./plugins/with-space-safe-paths",
-      "./plugins/with-local-http"
+      "./plugins/with-local-http",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": false
