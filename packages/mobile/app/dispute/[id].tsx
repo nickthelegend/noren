@@ -62,7 +62,8 @@ export default function Dispute() {
   const sym = p ? symOf(p.token) : "";
   const dec = p ? decimalsOf(p.token) : 6;
   const st = p ? statusLabel(p.state, p.bonded) : null;
-  const claim = p ? (p.state === "Held" ? claimOf(p.amount, p.usedUnits, p.totalUnits) : p.claim) : 0n;
+  // Only a dispute about unused prepaid credits (reason 2) is limited to the unused share (NorenProtect.openDispute).
+  const claim = p ? (p.state === "Held" ? (reason === 2 ? claimOf(p.amount, p.usedUnits, p.totalUnits) : p.amount) : p.claim) : 0n;
   const stageStart = p ? (p.state === "Held" ? p.paidAt : p.state === "Disputed" ? p.disputedAt : p.contestedAt) : 0;
   const progress = p && p.deadline > stageStart ? Math.min(1, Math.max(0, (now - stageStart) / (p.deadline - stageStart))) : 1;
   const demo = !!p && cfg?.credit?.protectDemo?.merchant?.toLowerCase() === p.merchant.toLowerCase();

@@ -350,6 +350,9 @@ function GiftView({ w, oc, id, linkKey }: { w: Wallet; oc: Onchain; id: bigint; 
   const isUsdc = g.token.toLowerCase() === USDC.toLowerCase();
   const openable = mine && !g.opened && !g.refunded && (lock ? cond === "met" : now >= g.unlockAt);
   const url = key ? shareUrl(`gift/${g.id}?k=${key}`) : null;
+  // Taking a stock gift as USDC: at least the Chainlink value less 3% (the maker's spread), like the phone app.
+  const price8 = w.hold?.stocks.find((x) => x.token.toLowerCase() === g.token.toLowerCase())?.price8 ?? null;
+  const usdcFloor = price8 ? ((g.amount * price8) / 10n ** 10n * 97n) / 100n : 0n;
   return (
     <>
       <section className="nk-ghero">
@@ -372,7 +375,7 @@ function GiftView({ w, oc, id, linkKey }: { w: Wallet; oc: Onchain; id: bigint; 
           {openable && (
             <>
               {!isUsdc && <div style={{ marginTop: 10 }}><Toggle on={asUsdc} onChange={setAsUsdc} title="Take it as USDC" hint="The stock is sold to a 1inch Aqua maker at the Chainlink price" label="Take it as USDC" /></div>}
-              <button className="nk-cta kaki" disabled={!!busy} onClick={() => run("Opened", () => openGift(oc, g.id, asUsdc, 0n), (h) => setShown({ amount: asUsdc ? "USDC" : `${units(g.value || g.amount, dec, 6)} ${sym}`, tx: h }))}>{busy === "Opened" ? <><Spin /> Opening…</> : "Open the gift"}</button>
+              <button className="nk-cta kaki" disabled={!!busy || (asUsdc && !usdcFloor)} onClick={() => run("Opened", () => openGift(oc, g.id, asUsdc, asUsdc ? usdcFloor : 0n), (h) => setShown({ amount: asUsdc ? "USDC" : `${units(g.value || g.amount, dec, 6)} ${sym}`, tx: h }))}>{busy === "Opened" ? <><Spin /> Opening…</> : "Open the gift"}</button>
             </>
           )}
           {giver && unclaimed && !g.refunded && (now > g.claimBy ? <button className="nk-cta soft" disabled={!!busy} onClick={() => run("Returned", () => refundUnclaimed(oc, g.id))}>Take it back</button> : <p className="nk-fine">Unclaimed by {day(g.claimBy)}, it returns to you.</p>)}

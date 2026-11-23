@@ -102,7 +102,8 @@ function PaymentDetail({ p, w, protect, now, onDone }: { p: ProtectedPayment; w:
   const [res, setRes] = useState<{ t: string; tx?: Hex; bad?: boolean } | null>(null);
   const dec = decimalsOf(p.token), sym = symOf(p.token);
   // Before a dispute the contract's claim is 0; what the buyer could claim is the payment (pro rata for prepaid usage).
-  const claim = p.state === "Held" ? claimOf(p.amount, p.usedUnits, p.totalUnits) : p.claim;
+  // Only a dispute about unused prepaid credits (reason 2) is limited to the unused share (NorenProtect.openDispute).
+  const claim = p.state === "Held" ? (reason === 2 ? claimOf(p.amount, p.usedUnits, p.totalUnits) : p.amount) : p.claim;
   const steps = protectTimeline(p, now);
   const mineToDispute = p.buyer.toLowerCase() === oc.address.toLowerCase() && canDispute(p, now);
   const run = async (label: string, f: () => Promise<Hex>) => {
