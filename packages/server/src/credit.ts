@@ -56,6 +56,23 @@ export function watchCreditDraws(opts: { rpcUrl: string; creditLine: Address; fr
 const protectPaidEvent = parseAbiItem('event Paid(bytes32 indexed id, address indexed merchant, address indexed buyer, address token, uint256 amount, bool bonded, uint64 windowEnd, bytes32 ref)');
 export type ProtectedPaid = { id: Hex; merchant: Address; buyer: Address; token: Address; amount: bigint; bonded: boolean; windowEnd: number; ref: Hex; txHash: Hex; blockNumber: bigint; timestamp: number };
 
+/** Why a NorenProtect payment can't settle `row` (null = it pays the invoice): USDC, to the invoice's merchant, at least
+ *  the invoice amount, before it expired, and the invoice still open. */
+export function protectedPaymentProblem(row: { invoice: { merchant: string; amount: bigint; expiry: bigint }; status: string } | undefined, p: ProtectedPaid, usdc: string): string | null {
+  if (!row) return 'UnknownInvoice: no Noren invoice with that id';
+  if (row.status !== 'draft' && row.status !== 'open') return `AlreadySettled: invoice is ${row.status}`;
+  if (BigInt(p.timestamp) > row.invoice.expiry) return 'Expired: paid after the invoice expired';
+  if (p.merchant.toLowerCase() !== row.invoice.merchant.toLowerCase()) return 'WrongMerchant: paid to another merchant';
+  if (p.token.toLowerCase() !== usdc.toLowerCase()) return 'WrongToken: protected invoices settle in USDC';
+  if (p.amount < row.invoice.amount) return `AmountMismatch: paid ${p.amount}, invoice is ${row.invoice.amount}`;
+  return null;
+}
+
+/** Marks the invoice paid through NorenProtect (the money is in escrow or backed by the merchant's bond). */
+export function applyProtectedPayment(row: Record<string, unknown>, p: ProtectedPaid) {
+  Object.assign(row, { status: 'paid', method: 'protected', protectId: p.id, protectWindowEnd: p.windowEnd, paymentTx: p.txHash, paidAt: p.timestamp, paymentBlock: p.blockNumber.toString() });
+}
+
 /** Follows NorenProtect's Paid logs (the app pays an invoice with protection, ref = the invoice id). */
 export function watchProtectedPayments(opts: { rpcUrl: string; protect: Address; fromBlock?: bigint; intervalMs?: number; onPaid: (p: ProtectedPaid) => Promise<void>; onError?: (e: Error) => void }) {
   const client: any = createPublicClient({ transport: http(opts.rpcUrl), cacheTime: 0 });

@@ -7,7 +7,7 @@ const makerFillAbi = parseAbi(['event MakerFill(bytes32 indexed strategyHash, ad
 import { privateKeyToAccount } from 'viem/accounts';
 import { BASE_CHAIN_ID, checkoutAbi, encodeInvoiceData, invoiceMatches, jsonBigints, localFork, parseInvoice, poolAbi, usdcAbi, type Deployment, type Invoice } from '@noren/core';
 import { CURRENCIES, DEFAULT_PRICE_RPC, feedAbi, quoteUsdc, type UsdcQuote } from '@noren/core/pricing';
-import { BASE_STOCKS, assertBaseFork, creditDrawProblem, gatewayAbi, stockFaucet, watchCreditDraws, watchProtectedPayments, watchStockPayments } from './credit.ts';
+import { BASE_STOCKS, assertBaseFork, creditDrawProblem, gatewayAbi, stockFaucet, watchCreditDraws, watchProtectedPayments, watchStockPayments, protectedPaymentProblem, applyProtectedPayment } from './credit.ts';
 import { AuthState } from './auth.ts';
 import { createPrivyVerifier } from './privy.ts';
 import { createPrivateRelay, type PrivateRelayOptions } from './private.ts';
@@ -164,10 +164,9 @@ export function createMerchantServer(options: ServerOptions): Server {
   const protectWatch = protectAddr && options.credit?.stocksRpc ? watchProtectedPayments({ rpcUrl: options.credit.stocksRpc, protect: protectAddr, fromBlock: options.credit.stocksFromBlock, onError: e => console.error('Protect watcher:', e.message), onPaid: async p => {
     await ready;
     const row = rows.get(p.ref.toLowerCase());
-    const problem = !row ? 'unknown invoice' : row.status !== 'draft' && row.status !== 'open' ? `invoice is ${row.status}` : row.invoice.merchant.toLowerCase() !== p.merchant.toLowerCase() ? 'paid to another merchant'
-      : p.token.toLowerCase() !== options.deployment.usdc.toLowerCase() ? 'not USDC' : p.amount < BigInt(row.invoice.amount) ? 'less than the invoice' : null;
+    const problem = protectedPaymentProblem(row, p, options.deployment.usdc);
     if (problem || !row) { console.warn(`Protected payment ${p.txHash} not applied: ${problem}`); return; }
-    row.status = 'paid'; row.method = 'protected'; row.protectId = p.id; row.protectWindowEnd = p.windowEnd; row.paymentTx = p.txHash; row.paidAt = p.timestamp; row.paymentBlock = p.blockNumber.toString();
+    applyProtectedPayment(row as unknown as Record<string, unknown>, p);
     await save(); emit('paid', row); publish('payment.succeeded', row, row.paidAt);
   } }) : undefined;
   /** Mirrors a Noren invoice onto NorenGateway as the merchant (both settle in Base USDC, 6 decimals). Idempotent. */
