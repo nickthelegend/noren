@@ -24,7 +24,7 @@ says Dec 5, 23:59 UTC. Submit before the earlier one: **Dec 5, 23:59 UTC (Dec 6,
 | Project name | Noren |
 | Full name | Nivesh Gajengi |
 | X Handle | Nick's handle |
-| Describe your project in 1–2 sentences | Noren lets merchants accept stablecoins, stocks or credit — privately. On Base, shoppers pay any Noren checkout with Coinbase tokenized stocks (NVDAc, TSLAc, AAPLc…) at the Chainlink price, or borrow against them without selling, and the merchant always receives USDC. |
+| Describe your project in 1–2 sentences | Noren lets merchants accept stablecoins, stocks or credit — privately. On Base, shoppers borrow against their Coinbase tokenized stocks without selling (a credit line, Pay in 3, pay later privately) or pay with them at the Chainlink price, and the merchant always receives USDC. |
 | Current stage | **Prototype** (switch to Live product after the mainnet deploy) |
 | Does your project have a token? | No |
 | Entry type | Build New |
