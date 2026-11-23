@@ -15347,6 +15347,19 @@ export const norenGiftsAbi = [
   },
   {
     "type": "function",
+    "name": "BUY_GAS",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "MAX_CHIPPERS",
     "inputs": [],
     "outputs": [
@@ -16832,6 +16845,11 @@ export const norenGiftsAbi = [
   {
     "type": "error",
     "name": "Locked",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "NeedMoreGas",
     "inputs": []
   },
   {

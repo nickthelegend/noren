@@ -424,4 +424,16 @@ contract NorenGiftsTest is BaseFork {
     assertEq(nvda.balanceOf(friend), 0);
     assertEq(usdc.balanceOf(friend), 100e6, 'USDC, not a stock bought at a frozen price');
   }
+
+  /// @notice A stock delivery with too little gas reverts instead of quietly falling back to USDC (a gas estimate
+  /// can't stop at the fallback).
+  function test_StockDeliveryNeedsGasForTheBuy() public {
+    _shipTwoSidedMaker(20_000e6, 50e8);
+    uint256 id = _stocking(BM.NVDA);
+    vm.warp(tStart + 1 hours);
+    vm.expectRevert(NorenGifts.NeedMoreGas.selector);
+    gifts.closeStocking{gas: 900_000}(id);
+    gifts.closeStocking(id);
+    assertGt(nvda.balanceOf(friend), 0, 'with enough gas the pot buys NVDAc');
+  }
 }

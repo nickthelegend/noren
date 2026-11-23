@@ -44,6 +44,8 @@ contract NorenGifts is ReentrancyGuard {
   uint256 internal constant RAY = 1e27;
   uint256 public constant MAX_MEMBERS = 20;
   uint256 public constant MIN_MEMBERS = 3;
+  /// @notice Gas reserved for buying one stock gift through the Aqua makers (a buy measured ~0.8M on a Base fork).
+  uint256 public constant BUY_GAS = 1_500_000;
 
   IERC20 public immutable usdc;
   IAaveV3Pool public immutable aave;
@@ -152,6 +154,7 @@ contract NorenGifts is ReentrancyGuard {
   error BadPick();
   error NoSwap();
   error NotYet();
+  error NeedMoreGas();
 
   constructor(IERC20 usdc_, IAaveV3Pool aave_, IGiftLiquidity liquidity_, NorenAssetOracle oracle_) {
     usdc = usdc_;
@@ -470,7 +473,11 @@ contract NorenGifts is ReentrancyGuard {
   /// @dev Buys `token` for at most `budget` USDC through the Aqua makers and sends it with the change; USDC otherwise.
   function _deliver(address token, uint256 budget, address to) internal returns (address, uint256) {
     if (token != address(usdc) && address(liquidity) != address(0) && address(oracle) != address(0)) {
-      try this.buyForGift(token, budget, to) returns (uint256 assetOut, uint256 usdcIn) {
+      // The buy runs in a try so a stale price or no liquidity falls back to USDC. Without this check a wallet's gas
+      // estimate would only cover the fallback (estimation stops at the least gas that succeeds), and every stock
+      // pick would quietly arrive as USDC. So a stock delivery needs BUY_GAS up front, and the buy gets exactly that.
+      if (gasleft() < BUY_GAS + 60_000) revert NeedMoreGas();
+      try this.buyForGift{gas: BUY_GAS}(token, budget, to) returns (uint256 assetOut, uint256 usdcIn) {
         if (budget > usdcIn) usdc.safeTransfer(to, budget - usdcIn);
         return (token, assetOut);
       } catch {}
