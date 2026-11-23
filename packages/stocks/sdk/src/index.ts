@@ -37,6 +37,7 @@ export * from './abi.js'
 export * from './aqua.js'
 export * from './earn.js'
 export * from './dutch.js'
+export * from './protect.js'
 
 export type Attestation = {
   borrower: Address

@@ -47,6 +47,8 @@ export interface NorenAddresses {
   dutchAuction?: Address
   /** NorenCreditLens: maxCreditLimit (collateral x tier LTV) and live share-line yield. */
   creditLens?: Address
+  /** NorenProtect: buyer protection (escrow or bond, 48 h merchant reply, 72 h arbiter). */
+  protect?: Address
   /** NorenReputation: tiers, private attestations (attestationsOf). */
   reputation?: Address
   deployBlock?: number
