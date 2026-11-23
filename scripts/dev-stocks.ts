@@ -18,6 +18,8 @@ export type StocksDeployment = {
   oracle: Address; vault: Address; gateway: Address; credit: Address; liquidity?: Address; dutchAuction?: Address; reputation?: Address; borrow?: Address;
   creditLens?: Address; depositVaults?: { asset: Address; vault: Address }[]; swapRouter?: Address; aqua?: Address; demoMaker?: Address; owner: Address;
   usdc: Address; weth: Address; deployBlock: number; worldIdSigner?: Address;
+  /** NorenProtect (buyer protection) and the fork's demo merchant terms. */
+  protect?: Address; protectDemo?: { merchant: Address; arbiter: Address; windowSeconds: number; penaltyBps: number; bondUsdc: number; bondTx: string };
 };
 
 async function rpc(url: string, method: string, params: unknown[] = []) {
