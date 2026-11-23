@@ -84,6 +84,21 @@ td.unk { display: table-cell; } td.unk svg { vertical-align: -3px; margin-right:
 .site-foot { display: grid; gap: 8px; padding: 36px max(20px, calc((100vw - 1200px) / 2)) 44px; border-top: 1px solid var(--hair); background: var(--paper); font-size: 13.5px; color: var(--muted); }
 .site-foot .site-brand { color: var(--ai); font-size: 18px; }
 .site-foot p { margin: 0; }
+.site-legal { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+.site-legal a { color: var(--muted); text-decoration: none; }
+.site-legal a:hover { color: var(--ai); text-decoration: underline; }
+/* legal pages (#/legal/*) */
+.legal { max-width: 760px; margin: 0 auto; padding: 120px 20px 72px; color: var(--ink, #101a3c); font-size: 16px; line-height: 1.6; }
+.legal h1 { font: 600 clamp(32px, 6vw, 48px)/1.08 var(--sans); letter-spacing: -.02em; margin: 18px 0 14px; }
+.legal h2 { font: 600 19px/1.3 var(--sans); margin: 30px 0 8px; }
+.legal p, .legal li { color: var(--muted); }
+.legal ul { padding-left: 20px; display: grid; gap: 6px; }
+.legal a { color: var(--ai); }
+.legal-lede { font-size: 18px; color: var(--ink, #101a3c) !important; }
+.legal-tabs { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+.legal-tabs a { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--hair); text-decoration: none; color: var(--muted); }
+.legal-tabs a[aria-current="page"] { background: var(--ai); border-color: var(--ai); color: var(--linen); }
+.legal-date { margin-top: 36px; font-size: 12px; }
 
 /* ============================================================== hosted checkout */
 .co-page { min-height: 100vh; background: linear-gradient(90deg, var(--ai-deep) 0 50%, var(--white) 50% 100%); }

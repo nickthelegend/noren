@@ -5,6 +5,7 @@ import { Dashboard } from "./Dashboard";
 import { Checkout } from "./Checkout";
 import { NorenApp } from "./app/NorenApp";
 import { TxPage } from "./tx";
+import { Legal } from "./Legal";
 import { Icon, Logo, useRoute } from "./ui";
 import { SERVER } from "./api";
 import { PRIVY_APP_ID } from "./signer";
@@ -20,15 +21,15 @@ export function App() {
   if (route.page === "pay") return <RegionGate><WithPrivy><Checkout key={location.hash} id={route.id} /></WithPrivy></RegionGate>;
   if (route.page === "app") return <RegionGate><WithPrivy><NorenApp /></WithPrivy></RegionGate>;
   if (route.page === "tx") return <TxPage chain={route.chain} hash={route.hash} />;
-  return <Site />;
+  return <Site solid={route.page === "legal"}>{route.page === "legal" ? <Legal page={route.doc} /> : <Landing />}</Site>;
 }
 
-function Site() {
+function Site({ children, solid = false }: { children: ReactNode; solid?: boolean }) {
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => { const on = () => setScrolled(scrollY > 24); on(); addEventListener("scroll", on, { passive: true }); return () => removeEventListener("scroll", on); }, []);
   return (
     <div className="site">
-      <header className={`site-nav ${scrolled ? "solid" : ""}`}>
+      <header className={`site-nav ${scrolled || solid ? "solid" : ""}`}>
         <a className="site-brand" href="#/"><Logo /><span>Noren</span></a>
         <nav className="mono">
           <a href="#/" className="hide-s">Home</a>
@@ -39,10 +40,11 @@ function Site() {
         </nav>
         <a className="lx-btn light sm" href="#/dashboard">Start <Icon.arrow /></a>
       </header>
-      <Landing />
+      {children}
       <footer className="site-foot">
         <div className="site-brand"><Logo /><span>Noren</span></div>
-        <p>Private payments for EVM. Built on the Ethereum Foundation's Kohaku and 0xbow's Privacy Pools. MIT licensed.</p>
+        <p>Stablecoins, stocks or credit — privately. Payments for merchants on Base: Coinbase tokenized stocks at the Chainlink price, credit against stocks, and private payments built on the Ethereum Foundation's Kohaku and 0xbow's Privacy Pools. MIT licensed.</p>
+        <nav className="site-legal mono" aria-label="Legal"><a href="#/legal/terms">Terms</a><a href="#/legal/privacy">Privacy</a><a href="#/legal/us">Not offered in the US</a></nav>
         <p className="faint">{HOSTED ? "Test mode: a fork of Base mainnet. No real funds." : "Test mode: a local fork of Base mainnet. No real money moves."}</p>
       </footer>
     </div>

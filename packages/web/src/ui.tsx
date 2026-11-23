@@ -14,7 +14,8 @@ export type Route =
   | { page: "dashboard"; tab: "home" | "balances" | "payments" | "links" | "developers" | "settings" | "onboard"; sub?: string }
   | { page: "pay"; id: string }
   | { page: "app" }
-  | { page: "tx"; chain: string; hash: string };
+  | { page: "tx"; chain: string; hash: string }
+  | { page: "legal"; doc: "terms" | "privacy" | "us" };
 export function useRoute(): Route {
   const [hash, setHash] = useState(() => location.hash);
   useEffect(() => { const on = () => { setHash(location.hash); window.scrollTo(0, 0); }; addEventListener("hashchange", on); return () => removeEventListener("hashchange", on); }, []);
@@ -23,6 +24,8 @@ export function useRoute(): Route {
   const m = /^#\/pay\/(0x[0-9a-fA-F]{64})/.exec(hash);
   if (m) return { page: "pay", id: m[1] };
   if (/^#\/(app|credit)\b/.test(hash)) return { page: "app" };
+  const l = /^#\/legal\/(terms|privacy|us)\b/.exec(hash);
+  if (l) return { page: "legal", doc: l[1] as "terms" | "privacy" | "us" };
   const d = /^#\/(dashboard|merchant)(?:\/(balances|payments|links|developers|settings|onboard))?(?:\/([\w-]+))?/.exec(hash);
   if (d) return { page: "dashboard", tab: (d[2] as never) ?? "home", sub: d[3] };
   return { page: "home" };
