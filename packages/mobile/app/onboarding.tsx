@@ -81,8 +81,8 @@ export default function Onboarding() {
                 ["eye-off-outline", "Privately"],
               ].map(([icon, label]) => (
                 <View key={label} style={[s.way, label === "Stocks" && { borderColor: color.ai, backgroundColor: color.aiWash }]}>
-                  <Ionicons name={icon as any} size={18} color={color.ai} />
-                  <Text size={13} weight="bold">
+                  <Ionicons name={icon as any} size={20} color={color.ai} />
+                  <Text size={12} weight="bold" numberOfLines={1}>
                     {label}
                   </Text>
                 </View>
@@ -215,10 +215,10 @@ const s = StyleSheet.create({
   net: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: color.card, borderWidth: 1, borderColor: color.hairline, paddingHorizontal: 12, height: 32, borderRadius: 16 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: color.ok },
   art: { width: 96, height: 96, borderRadius: 26, overflow: "hidden", alignSelf: "flex-start" },
-  ways: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  ways: { flexDirection: "row", gap: 8 },
   features: { gap: 10, paddingTop: 4 },
   feature: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
-  way: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, minHeight: 40, borderRadius: radius.pill, backgroundColor: color.card, borderWidth: 1, borderColor: color.hairline },
+  way: { flex: 1, alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 12, minHeight: 68, borderRadius: radius.surface, backgroundColor: color.card, borderWidth: 1, borderColor: color.hairline },
   check: { flexDirection: "row", gap: 12, alignItems: "flex-start", padding: 16, borderRadius: radius.surface, borderWidth: 1, borderColor: color.hairline2, backgroundColor: color.card, minHeight: 56 },
   box: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, borderColor: color.hairline2, alignItems: "center", justifyContent: "center", marginTop: 1 },
   option: { flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderRadius: radius.surface, borderWidth: 1, borderColor: color.hairline, backgroundColor: color.card, minHeight: 72 },
