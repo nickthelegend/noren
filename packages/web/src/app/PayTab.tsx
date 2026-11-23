@@ -45,7 +45,7 @@ export function PayTab({ w }: { w: Wallet }) {
       <div className="nk-hero" aria-label="Private balance">
         <small className="lg-row"><Mark id="KOHAKU" size={16} />Private balance · Kohaku privacy pool on Base</small>
         <b><i>$</i>{priv ? usdc(priv.approved) : privErr ? "–" : "…"}</b>
-        <p>{privErr ? `Couldn't read the pool: ${privErr}` : priv && priv.pending > 0n ? `+${usdc(priv.pending)} USDC being screened by the ASP` : "Pay any Noren checkout from here and the merchant never learns your wallet."}{w.arcUsdc !== null ? ` · Public Arc wallet: ${usdc(w.arcUsdc)} USDC` : ""}</p>
+        <p>{privErr ? `Couldn't read the pool: ${privErr}` : priv && priv.pending > 0n ? `+${usdc(priv.pending)} USDC being screened by the ASP` : "Pay any Noren checkout from here and the merchant never learns your wallet."}{w.arcUsdc !== null ? ` · Public wallet on Base: ${usdc(w.arcUsdc)} USDC` : ""}</p>
       </div>
       <PayLink w={w} />
       <SendPrivately w={w} spendable={priv?.approved ?? null} />

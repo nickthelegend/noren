@@ -17,12 +17,12 @@ import { Spin, shortHex, pop } from "./kit";
 
 export const invoiceIdIn = (s: string) => /0x[0-9a-fA-F]{64}/.exec(s)?.[0] as Hex | undefined;
 
-/** The four ways to pay, in Noren's order. The checkout uses the same ids (`#/pay/<id>?m=<id>`). */
+/** The four ways to pay, in Noren's order (stocks first). The checkout uses the same ids (`#/pay/<id>?m=<id>`). */
 export const WAYS = [
-  { id: "private", title: "Pay privately", sub: "USDC from your private balance. The shop never learns who paid.", tag: "Private" },
+  { id: "stocks", title: "Pay with stocks", sub: "Any Coinbase stock you hold (or ETH), at the Chainlink price; a 1inch Aqua maker pays the shop USDC.", tag: "Public" },
   { id: "usdc", title: "Pay with USDC", sub: "From your public wallet on Base.", tag: "Public" },
-  { id: "stocks", title: "Pay with stocks or crypto", sub: "Any Coinbase stock you hold, or ETH, sold to the best price for the shop's USDC.", tag: "Public" },
-  { id: "later", title: "Pay in 3 / Pay later, privately", sub: "From your credit line. Pay later, privately keeps you hidden from the shop.", tag: "Private option" },
+  { id: "later", title: "Pay on credit · Pay in 3", sub: "From your line against your stocks. Pay later, privately keeps you hidden from the shop.", tag: "Private option" },
+  { id: "private", title: "Pay privately", sub: "USDC from your private balance. The shop never learns who paid.", tag: "Private" },
 ] as const;
 
 type Step = "idle" | "binding" | "proving" | "relaying" | "paid" | "error";
@@ -102,7 +102,7 @@ export function PayInvoice({ w, initial, onDone }: { w: Wallet; initial?: string
         catch (e) {
           if (!/Faucet already used/i.test(msgOf(e))) throw e;
           const now = await w.oc.arcUsdc();
-          if (now < TOP_UP) throw new Error(`The Arc fork faucet already funded ${address.slice(0, 8)}…, and this wallet holds ${usdc(now)} USDC: not enough to shield 20. Restart pnpm dev:all for a fresh fork, or pay another way.`);
+          if (now < TOP_UP) throw new Error(`The fork faucet already funded ${address.slice(0, 8)}…, and this wallet holds ${usdc(now)} USDC: not enough to shield 20. Restart pnpm dev:all for a fresh fork, or pay another way.`);
         }
       }
       setBusy("Moving 20 USDC into your private balance…");

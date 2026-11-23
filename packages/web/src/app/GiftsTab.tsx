@@ -98,7 +98,7 @@ function Home({ w, oc, go }: { w: Wallet; oc: Onchain; go: (v: View) => void }) 
           {g.given.length > 0 && <Card title="You gave"><GiftList gifts={g.given} now={now} oc={oc} onOpen={(x) => go({ k: "gift", id: x.id, key: null })} /></Card>}
           {circles.length > 0 && (
             <Card title="Secret Santa">
-              <ul className="nk-items">{circles.map((c) => <li key={String(c.id)}><Mark id="USDC" size={28} /><div><b>Secret Santa #{String(c.id)} · ${usdc2(c.budget)}</b><small>{c.state === "Open" ? `Joining · ${c.members.length} members` : c.state === "Drawn" ? (now < c.revealAt ? `Drawn · unwrap in ${countdown(c.revealAt, now)}` : "Reveal day") : `Unwrapped · ${c.members.length} members`}</small></div><button className="nk-btn" onClick={() => go({ k: "circle", id: c.id, key: null })}>Open</button></li>)}</ul>
+              <ul className="nk-items">{circles.map((c) => <li key={String(c.id)}><Mark id="USDC" size={28} /><div><b>Secret Santa #{String(c.id)} · ${usdc2(c.budget)}</b><small>{c.state === "Open" ? `Joining · ${c.members.length} ${c.members.length === 1 ? "member" : "members"}` : c.state === "Drawn" ? (now < c.revealAt ? `Drawn · unwrap in ${countdown(c.revealAt, now)}` : "Reveal day") : `Unwrapped · ${c.members.length} ${c.members.length === 1 ? "member" : "members"}`}</small></div><button className="nk-btn" onClick={() => go({ k: "circle", id: c.id, key: null })}>Open</button></li>)}</ul>
             </Card>
           )}
           {stockings.length > 0 && (
@@ -435,7 +435,7 @@ function CircleView({ w, oc, id, invite: inviteParam }: { w: Wallet; oc: Onchain
         <Art n="circle" alt="" />
         <span className="nk-tag">{c.state === "Open" ? "Joining" : c.state === "Drawn" ? (now < c.revealAt ? "Drawn · picking" : "Reveal day") : "Unwrapped"}</span>
         <b>${usdc2(c.budget)}</b>
-        <p>Secret Santa #{String(c.id)} · per gift · {n} members · {c.organiserPays ? "organiser pays" : "each pays"}</p>
+        <p>Secret Santa #{String(c.id)} · per gift · {n} {n === 1 ? "member" : "members"} · {c.organiserPays ? "organiser pays" : "each pays"}</p>
         <ol className="nk-steps4">{steps.map(([k, on, d]) => <li key={k} data-on={on}><i /><span>{k}</span>{d && <small style={{ display: "block", opacity: .7 }}>{d}</small>}</li>)}</ol>
       </section>
       {giftee && <div className="nk-santa"><img src="/art/gifts/gift-box.webp" alt="" /><div><small>You're Santa for</small><b>{who(giftee)}</b><span className="mono nk-fine" style={{ margin: 0 }}>{shortHex(giftee, 6)}</span></div></div>}

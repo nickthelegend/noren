@@ -106,7 +106,7 @@ export function HomeTab({ w, go }: { w: Wallet; go: (t: Tab) => void }) {
               <ul className="nk-acts">
                 {acts.map((a) => (
                   <li key={a.id} data-kind={a.kind}>
-                    <span className="nk-act-ic" aria-hidden><Mark id={a.private ? "KOHAKU" : "BASE"} size={22} /></span>
+                    <span className="nk-act-ic" aria-hidden><Mark id={a.private ? "KOHAKU" : (/\b(USDC|NVDA|TSLA|AAPL|MSTR|MSFT|GOOGL|AMZN|META|ETH)\b/.exec(a.amount)?.[1] ?? "BASE")} size={22} /></span>
                     <div><b>{a.title}</b><small>{a.detail} · {ago(a.at)}</small></div>
                     <div className="r"><b className={a.sign === "+" ? "ok-t" : ""}>{a.sign}{a.amount}</b>{a.tx && <TxLink chain="base" cfg={w.cfg} hash={a.tx} n={4} />}</div>
                   </li>

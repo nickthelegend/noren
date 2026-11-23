@@ -107,7 +107,7 @@ export default function Gifts() {
                 onPress={() => router.push({ pathname: "/circle/[id]", params: { id: String(c.id) } })}
                 icon={<IconWell icon="people" />}
                 title={`Secret Santa #${c.id}`}
-                meta={c.state === "Unwrapped" ? `Unwrapped · ${c.members.length} members` : `${c.members.length} members · unwrap ${c.revealAt > now ? `in ${countdown(c.revealAt, now)}` : day(c.revealAt)}`}
+                meta={c.state === "Unwrapped" ? `Unwrapped · ${c.members.length} ${c.members.length === 1 ? "member" : "members"}` : `${c.members.length} ${c.members.length === 1 ? "member" : "members"} · unwrap ${c.revealAt > now ? `in ${countdown(c.revealAt, now)}` : day(c.revealAt)}`}
                 right={`$${usdc(c.budget)}`}
                 rightMeta={c.state === "Open" ? "joining" : c.state.toLowerCase()}
               />
