@@ -1,6 +1,6 @@
 # Noren (暖簾) on Base
 
-> **Stablecoins, stocks or credit — privately.**
+> **Noren: pay, borrow and gift with your stocks on Base, and every payment can be refunded in days, not 100.**
 >
 > Noren lets merchants accept stablecoins, stocks or credit, privately. On Base, customers **pay with Coinbase
 > tokenized stocks** (NVDAc, TSLAc, AAPLc and five more) at the Chainlink price, or **borrow against them without
@@ -26,6 +26,7 @@ One product, three surfaces:
 | **Noren Merchant** (`#/dashboard`) | Sign in, create a store (registered on-chain), API keys, payment links priced in USDC or 8 fiat currencies (Chainlink on Base), payments with their method, refunds, balances, signed webhooks, credit-line exposure. Every payment lands as USDC on Base. |
 | **Hosted checkout** (`#/pay/<invoice>`) | Four ways to pay: **pay privately** (a zero-knowledge proof made in the browser; the shop never learns the payer), **pay with USDC**, **pay with stocks or crypto** (a 1inch Aqua maker buys the stock at the Chainlink price and pays the shop USDC in the same transaction), **Pay in 3 / pay later, privately** (from a credit line backed by stock). |
 | **Noren app** (`#/app`) | Home · Pay · Bridge · Earn · Credit · Borrow · Swap. Deposit stock into Earn (it becomes 1inch Aqua liquidity and earns fees), borrow against it at 66% → 80% LTV as reputation grows, open a credit line without selling, repay, let the stock's fees pay the loan down. |
+| **Noren mobile** (`packages/mobile`, Expo, Android first) | Home · Pay · Gifts · Disputes. Pay with USDC, a Coinbase stock or credit against stocks; protected payments with a one-tap dispute and a live 48 h / 72 h timeline; the merchant's public record; time-lock gifts and Secret Santa circles; send by link. Screens: `grokbot/shots/noren-mobile/`. The mobile app started from our own earlier Expo codebase (polaris-clockin) and was rebuilt for Noren on Base during the Quest. |
 | **Noren SDK** | `@noren/core` (merchant API client, invoices, webhooks, private customer), `@noren/stocks/sdk` (pay with stocks, credit, Earn, Dutch liquidations). |
 
 **Aubelle** (`examples/shop`) is a demo boutique that takes Noren with one server file: a $248 dress, a euro estimate
@@ -67,23 +68,26 @@ If ports 8790/8791 are taken: `NOREN_SERVER_PORT=8794 NOREN_UNDERWRITER_PORT=879
 | **1inch Aqua + SwapVM** | The official Aqua `0x1111113C…a90a` on Base. Makers peg to Chainlink with Noren's SwapVM opcodes (NorenOraclePeg, NorenDutchDecay, in a recompiled router): the lender pool and the Earn vaults are makers, stock payments and liquidations sell into them. Best execution is checked against the real Aerodrome pool (nearly empty today). |
 | **Credit** | NorenCredit (stock and share collateral, Pay in 3 plans, Dutch-auction partial liquidations), NorenCreditLine (the spendable line, pays merchants, draws privately into the pool), and a **credit relay** keeper that carries line reports between them (on ETHGlobal a Chainlink CRE workflow did this across two chains; on one chain a keeper does). |
 | **Reputation** | NorenReputation: LTV 66 → 70 → 75 → 80% from points. **Coinbase Verifications** (EAS on Base: Verified Account) mark a verified human; on-time repayments and Reclaim zkTLS proofs add points. Only a proof kind and a salted commitment go on-chain. |
+| **Buyer protection** (NorenProtect) | A protected payment waits in escrow, or the merchant is paid at once against a staked refund bond. The buyer opens a dispute on-chain (reason + evidence hash); the merchant has 48 h to refund or contest, then the merchant's named arbiter has 72 h; silence from either refunds the buyer. Prepaid credits refund pro-rata from the merchant's published usage. A merchant that loses pays a penalty slashed from its bond, and its record (payments, disputes, refunded, lost by default, lost by ruling, won) is public. Worst case: 5 days after a dispute opens, against about 100 days for a card chargeback. |
+| **Gifts** (NorenGifts) | Time-lock gifts of a Coinbase stock or USDC (USDC earns Aave V3 interest on Base while it waits; a stock keeps its B20 dividends), for a wallet or for whoever opens a link (the claim is bound to the claimer); a US claimant takes USDC instead; unclaimed gifts go back to the giver. Secret Santa circles: one invite link, a committed draw, sealed picks bought through the Aqua makers on reveal day, "organiser pays". |
 | **Privacy** | 0xbow Privacy Pools via the Ethereum Foundation's Kohaku SDK: USDC shielded on Base, a Groth16 proof made in the browser and bound to one invoice; the merchant relays it and the payer's address never appears. Refunds go to a shielded inbox. |
 
 ## Tests
 
-**342 tests pass** across 8 suites, on a fork of Base mainnet (run by `base-anvil`) and live Base reads; details,
+**394 tests pass** across 9 suites, on a fork of Base mainnet (run by `base-anvil`) and live Base reads; details,
 commands and what isn't covered are in [TESTING.md](TESTING.md).
 
 | Suite | Passed |
 |---|---|
-| Stock contracts on a fresh Base mainnet fork | 189 / 189 (weekday block); 186 + 3 weekday-only skips (weekend block) |
-| Stocks SDK + underwriter (fork + live Base) | 25 / 25 |
+| Stock contracts on a fresh Base mainnet fork (incl. NorenProtect 22, NorenGifts 10) | 221 / 221 (weekday block) |
+| Stocks SDK + underwriter (fork + live Base) | 27 / 27 |
 | Unit (`pnpm test`, live Base Chainlink pricing) | 58 / 58 |
 | NorenCreditLine | 47 / 47 |
 | Private checkout e2e (`pnpm e2e`) | 9 / 9 + 5/5 on-chain attacks reverted |
 | NorenQuoter on Base feeds | 5 / 5 |
 | Browser wallet on a Base fork | 4 / 4 |
 | Aubelle | 5 / 5 |
+| Noren mobile (pure logic) | 18 / 18 |
 
 End to end: `pnpm e2e:credit` runs credit against stocks → pay later → pay with stocks → relay → repay in **8/8 steps,
 16.3 s**; in the browser, Aubelle's $248 dress paid with **1.934596 NVDAc** through a 1inch Aqua maker, confirmed by a
@@ -112,6 +116,13 @@ signed webhook.
 - **Weekends.** Stock feeds hold Friday's close; Noren widens spreads and haircuts new risk while US markets are closed.
 - **CCTP into Base** isn't built; the Bridge tab says so. Swaps are public; only "pay privately" and "pay later,
   privately" hide the payer, and the checkout says which is which.
+- **Arbiters.** Each merchant names its arbiter (an address: a person, a multisig or an adapter contract). UMA's
+  OptimisticOracleV3 is live on Base (`0x2aBf…500c`, checked Nov 23) and could sit behind that address; it isn't
+  integrated in this build. The demo merchant's arbiter is a fork dev account.
+- **Gifts.** A Santa draw is public on Base once drawn (the app shows each member only theirs); the organiser's seed,
+  invite key and pick salts live on the phone that created them. Mystery box, red envelopes, market-lock and group
+  stocking are not built yet.
+- **Mobile.** Android test APK on the fork only; Privy sign-in is Setup required; "Pay privately" opens the web checkout.
 - **All contracts are unaudited hackathon code.** The ETHGlobal security review (most contracts are shared) is in
   [docs/ethglobal/SECURITY.md](docs/ethglobal/SECURITY.md); the Base changes and the fixes the Base tests found are in
   [TESTING.md](TESTING.md#product-fixes-the-base-tests-found).
