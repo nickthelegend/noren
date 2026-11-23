@@ -76,7 +76,7 @@ export function protectTimeline(p: ProtectedPayment, now: number): TimelineStep[
     const rule = p.contestedAt + RULE_WINDOW_S
     steps.push({ key: 'rule', label: p.state === 'Contested' ? 'Arbiter rules by (else you are refunded)' : 'Arbiter step closed', at: rule, done: p.state !== 'Contested', due: p.state === 'Contested' })
   } else {
-    steps.push({ key: 'reply', label: p.state === 'Disputed' ? 'Merchant replies by (else you are refunded)' : 'Merchant replied', at: reply, done: p.state !== 'Disputed', due: p.state === 'Disputed' })
+    steps.push({ key: 'reply', label: p.state === 'Disputed' ? 'Merchant replies by (else you are refunded)' : "Merchant's reply window closed", at: reply, done: p.state !== 'Disputed', due: p.state === 'Disputed' })
   }
   if (p.state === 'Refunded') steps.push({ key: 'refunded', label: 'Refunded to you', at: Math.max(now, p.contestedAt || p.disputedAt), done: true, due: false })
   return steps

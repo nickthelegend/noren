@@ -64,6 +64,19 @@ export function explainError(e: unknown): string {
   if (/Setup required/i.test(m)) return m.slice(m.search(/Setup required/i));
   if (/insufficient funds/i.test(m)) return "Not enough ETH on the Base fork for gas. Use the fork faucet in Settings.";
   if (/fetch failed|Network request failed|HTTP request failed/i.test(m)) return "Can't reach the Base fork RPC. Is pnpm dev:all running on the Mac?";
+  // Noren's own guards, by selector (viem shows only the signature when the ABI in hand lacks the error)
+  const KNOWN: Record<string, string> = {
+    "0x91b46fd2": "The Chainlink price for this stock is too old to use, so Noren won't price it right now (StalePrice).",
+    "0x032b3d00": "Base's sequencer is down; Noren won't use prices until it is back (SequencerDown).",
+    "0x622e9a7f": "Base's sequencer just came back; prices are usable after a short grace period.",
+    "0x26e4b25d": "The issuer has paused this stock's transfers (AssetPaused).",
+    "0xef668c3d": "This wallet is blocked by the stock issuer's transfer policy (AccountBlocked).",
+    "0x5c9b57b0": "No 1inch Aqua maker can fill this right now (NoMakerLiquidity).",
+    "0x9e51da52": "USDC is off its peg on Chainlink; Noren pauses pricing (UsdcDepeg).",
+    "0x4eef4d1e": "Noren doesn't support this asset (AssetNotSupported).",
+  };
+  const sel = /0x[0-9a-f]{8}\b/i.exec(m)?.[0]?.toLowerCase();
+  if (sel && KNOWN[sel]) return KNOWN[sel];
   const custom = /reverted with the following reason:\s*([^\n]+)|Error: ([A-Za-z]+\([^)]*\))|error ([A-Z][A-Za-z]+)/.exec(m);
   if (custom) return `The contract refused: ${custom[1] ?? custom[2] ?? custom[3]}`;
   return m.split("\n")[0].slice(0, 220);
