@@ -66,6 +66,29 @@ contract NorenGifts is ReentrancyGuard {
   }
 
   mapping(uint256 id => Gift) internal _gifts;
+  struct MarketLock {
+    address asset;
+    uint128 thresholdUsd8;
+    bool above;
+  }
+  mapping(uint256 id => MarketLock) public marketLock;
+
+  // ---------------------------------------------------------------- group stocking
+
+  struct Stocking {
+    address organiser;
+    address recipient;
+    address token; // the stock the pot buys (or USDC)
+    uint64 closesAt;
+    bool closed;
+    bool wantsUsdc;
+    uint128 total;
+  }
+  uint256 public constant MAX_CHIPPERS = 50;
+  mapping(uint256 id => Stocking) internal _stockings;
+  mapping(uint256 id => mapping(address => uint128)) public chippedIn;
+  mapping(uint256 id => address[]) internal _chippers;
+  uint256 public stockingCount;
   uint256 public giftCount;
 
   // ---------------------------------------------------------------- circles
@@ -108,6 +131,10 @@ contract NorenGifts is ReentrancyGuard {
   event PickRevealed(uint256 indexed id, address indexed santa, address token);
   event Delivered(uint256 indexed id, address indexed santa, address indexed giftee, address token, uint256 amount);
   event CircleCancelled(uint256 indexed id);
+  event MarketLocked(uint256 indexed id, address asset, bool above, uint256 thresholdUsd8);
+  event StockingCreated(uint256 indexed id, address indexed organiser, address indexed recipient, address token, uint64 closesAt);
+  event ChippedIn(uint256 indexed id, address indexed from, uint256 amount, uint256 total);
+  event StockingClosed(uint256 indexed id, address indexed recipient, address token, uint256 amount, uint256 total);
 
   error BadGift();
   error NotRecipient();
@@ -124,6 +151,7 @@ contract NorenGifts is ReentrancyGuard {
   error BadSeed();
   error BadPick();
   error NoSwap();
+  error NotYet();
 
   constructor(IERC20 usdc_, IAaveV3Pool aave_, IGiftLiquidity liquidity_, NorenAssetOracle oracle_) {
     usdc = usdc_;
@@ -141,6 +169,25 @@ contract NorenGifts is ReentrancyGuard {
     nonReentrant
     returns (uint256 id)
   {
+    id = _lock(token, amount, unlockAt, claimBy, recipient, claimSigner);
+  }
+
+  /// @notice A market-lock gift: it opens when `asset`'s Chainlink price (through NorenAssetOracle, with its staleness,
+  /// pause and sequencer guards) is at or above (`above`) or at or below `thresholdUsd8`. A stale or frozen price
+  /// can't open it. If it hasn't opened by `claimBy`, the giver can take it back.
+  function giftMarketLock(address token, uint128 amount, address asset, bool above, uint128 thresholdUsd8, uint64 claimBy, address recipient, address claimSigner)
+    external
+    nonReentrant
+    returns (uint256 id)
+  {
+    if (asset == address(0) || thresholdUsd8 == 0 || address(oracle) == address(0)) revert BadGift();
+    oracle.price(asset); // the asset must be priced by the oracle now
+    id = _lock(token, amount, 0, claimBy, recipient, claimSigner);
+    marketLock[id] = MarketLock(asset, thresholdUsd8, above);
+    emit MarketLocked(id, asset, above, thresholdUsd8);
+  }
+
+  function _lock(address token, uint128 amount, uint64 unlockAt, uint64 claimBy, address recipient, address claimSigner) internal returns (uint256 id) {
     if (amount == 0 || (recipient == address(0)) == (claimSigner == address(0)) || claimBy <= block.timestamp) revert BadGift();
     id = ++giftCount;
     Gift storage g = _gifts[id];
@@ -161,6 +208,14 @@ contract NorenGifts is ReentrancyGuard {
       g.scaled = uint128((uint256(amount) * RAY) / aave.getReserveNormalizedIncome(address(usdc)));
     }
     emit Gifted(id, msg.sender, token, amount, recipient, unlockAt, claimBy, earning);
+  }
+
+  /// @notice Whether a market-lock gift's condition holds now (reverts on a stale, paused or unsupported price).
+  function marketConditionMet(uint256 id) public view returns (bool) {
+    MarketLock memory m = marketLock[id];
+    if (m.asset == address(0)) return true;
+    uint256 usd8 = oracle.price(m.asset).usd8;
+    return m.above ? usd8 >= m.thresholdUsd8 : usd8 <= m.thresholdUsd8;
   }
 
   /// @notice The digest the link key signs to give the gift to `recipient`.
@@ -185,6 +240,10 @@ contract NorenGifts is ReentrancyGuard {
     if (msg.sender != g.recipient) revert NotRecipient();
     if (g.opened || g.refunded) revert AlreadyDone();
     if (block.timestamp < g.unlockAt) revert Locked();
+    if (marketLock[id].asset != address(0)) {
+      if (block.timestamp > g.claimBy) revert TooLate();
+      if (!marketConditionMet(id)) revert NotYet();
+    }
     g.opened = true;
     if (g.token == address(usdc)) {
       uint256 out = _withdrawUsdc(g, msg.sender);
@@ -204,7 +263,7 @@ contract NorenGifts is ReentrancyGuard {
   function refundUnclaimed(uint256 id) external nonReentrant {
     Gift storage g = _gifts[id];
     if (msg.sender != g.giver) revert NotGiver();
-    if (g.recipient != address(0) || g.opened || g.refunded) revert AlreadyDone();
+    if (g.opened || g.refunded || (g.recipient != address(0) && marketLock[id].asset == address(0))) revert AlreadyDone();
     if (block.timestamp <= g.claimBy) revert TooEarly();
     g.refunded = true;
     uint256 out = g.token == address(usdc) ? _withdrawUsdc(g, msg.sender) : _send(g.token, msg.sender, g.amount);
@@ -232,6 +291,55 @@ contract NorenGifts is ReentrancyGuard {
   function _send(address token, address to, uint256 amount) internal returns (uint256) {
     IERC20(token).safeTransfer(to, amount);
     return amount;
+  }
+
+  // ================================================================ group stocking
+
+  /// @notice Many people chip in USDC for one person; when it closes the pot buys `token` (a stock, or stays USDC)
+  /// through the Aqua makers at the Chainlink price and lands with the recipient. Every contribution is public.
+  function createStocking(address recipient, address token, uint64 closesAt) external returns (uint256 id) {
+    if (recipient == address(0) || closesAt <= block.timestamp) revert BadGift();
+    id = ++stockingCount;
+    _stockings[id] = Stocking(msg.sender, recipient, token, closesAt, false, false, 0);
+    emit StockingCreated(id, msg.sender, recipient, token, closesAt);
+  }
+
+  function chipIn(uint256 id, uint128 amount) external nonReentrant {
+    Stocking storage k = _stockings[id];
+    if (k.recipient == address(0) || amount == 0) revert BadGift();
+    if (k.closed || block.timestamp >= k.closesAt) revert TooLate();
+    if (chippedIn[id][msg.sender] == 0) {
+      if (_chippers[id].length >= MAX_CHIPPERS) revert Full();
+      _chippers[id].push(msg.sender);
+    }
+    usdc.safeTransferFrom(msg.sender, address(this), amount);
+    chippedIn[id][msg.sender] += amount;
+    k.total += amount;
+    emit ChippedIn(id, msg.sender, amount, k.total);
+  }
+
+  /// @notice The recipient can take the pot as USDC (a US person must).
+  function setStockingWantsUsdc(uint256 id, bool wants) external {
+    Stocking storage k = _stockings[id];
+    if (msg.sender != k.recipient) revert NotRecipient();
+    if (k.closed) revert AlreadyDone();
+    k.wantsUsdc = wants;
+  }
+
+  /// @notice After it closes, anyone delivers the pot: the stock bought for it (USDC on a stale price, no maker
+  /// liquidity, or when the recipient asked for USDC).
+  function closeStocking(uint256 id) external nonReentrant {
+    Stocking storage k = _stockings[id];
+    if (k.recipient == address(0)) revert BadGift();
+    if (k.closed) revert AlreadyDone();
+    if (block.timestamp < k.closesAt) revert TooEarly();
+    k.closed = true;
+    (address got, uint256 amount) = k.total == 0 ? (address(usdc), 0) : _deliver(k.wantsUsdc ? address(usdc) : k.token, k.total, k.recipient);
+    emit StockingClosed(id, k.recipient, got, amount, k.total);
+  }
+
+  function stocking(uint256 id) external view returns (Stocking memory s, address[] memory chippers) {
+    return (_stockings[id], _chippers[id]);
   }
 
   // ================================================================ Secret Santa circles

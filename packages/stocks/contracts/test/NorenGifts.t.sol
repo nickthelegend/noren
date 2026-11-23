@@ -8,6 +8,7 @@ import {NorenLiquidity} from '../src/NorenLiquidity.sol';
 import {ISwapVMRouter} from '../src/interfaces/IAquaSwapVM.sol';
 import {BaseMainnet as BM} from '../script/BaseMainnet.sol';
 import {BaseFork} from './BaseFork.sol';
+import {NorenAssetOracle} from '../src/NorenAssetOracle.sol';
 
 /// @notice NorenGifts on a fork of Base mainnet: real USDC in the real Aave V3 pool on Base, real NVDAc (B20), the
 /// Chainlink feeds and Noren's 1inch Aqua makers on the official Aqua registry.
@@ -287,5 +288,140 @@ contract NorenGiftsTest is BaseFork {
     gifts.draw(id, SEED);
     gifts.cancelCircle(id);
     assertEq(usdc.balanceOf(friend), 50e6, 'the budget came back');
+  }
+
+  // ================================================================ market-lock gifts
+
+  uint256 internal tStart; // storage, not a local: via-ir re-reads block.timestamp after vm.warp
+
+  function _marketGift(bool above, uint128 thresholdUsd8, address recipient, address signer) internal returns (uint256 id) {
+    vm.prank(giver);
+    id = gifts.giftMarketLock(BM.NVDA, 1e8, BM.NVDA, above, thresholdUsd8, uint64(block.timestamp + 30 days), recipient, signer);
+  }
+
+  function test_MarketLockOpensWhenThePriceCrosses() public {
+    uint256 p = oracle.price(BM.NVDA).usd8;
+    // "opens if NVIDIA drops 5%": not yet at the real price
+    uint256 id = _marketGift(false, uint128((p * 95) / 100), friend, address(0));
+    assertFalse(gifts.marketConditionMet(id));
+    vm.prank(friend);
+    vm.expectRevert(NorenGifts.NotYet.selector);
+    gifts.open(id, false, 0);
+    // a 10% move through Noren's risk feed (the real Chainlink answer x 0.9): now it opens
+    _setMultiplier(BM.NVDA, 0.9e18);
+    assertTrue(gifts.marketConditionMet(id));
+    vm.prank(friend);
+    gifts.open(id, false, 0);
+    assertEq(nvda.balanceOf(friend), 1e8);
+  }
+
+  function test_MarketLockNeverOpensOnAFrozenFeed() public {
+    uint256 p = oracle.price(BM.NVDA).usd8;
+    uint256 id = _marketGift(false, uint128(p * 2), friend, address(0)); // the condition holds at the real price
+    assertTrue(gifts.marketConditionMet(id));
+    // four days with no new Chainlink round (a fork's feed is frozen): past every staleness limit
+    vm.warp(block.timestamp + 4 days);
+    vm.prank(friend);
+    vm.expectPartialRevert(NorenAssetOracle.StalePrice.selector);
+    gifts.open(id, false, 0);
+  }
+
+  function test_MarketLockExpiresBackToTheGiver() public {
+    tStart = block.timestamp;
+    uint256 p = oracle.price(BM.NVDA).usd8;
+    uint256 id = _marketGift(true, uint128(p * 2), friend, address(0)); // "opens if NVIDIA doubles"
+    vm.prank(giver);
+    vm.expectRevert(NorenGifts.TooEarly.selector);
+    gifts.refundUnclaimed(id);
+    vm.warp(tStart + 30 days + 1);
+    vm.prank(friend);
+    vm.expectRevert(NorenGifts.TooLate.selector);
+    gifts.open(id, false, 0);
+    uint256 before = nvda.balanceOf(giver);
+    vm.prank(giver);
+    gifts.refundUnclaimed(id);
+    assertEq(nvda.balanceOf(giver) - before, 1e8, 'it never doubled: the share goes back');
+  }
+
+  function test_MarketLockReplays() public {
+    uint256 p = oracle.price(BM.NVDA).usd8;
+    uint256 a = _marketGift(false, uint128(p * 2), address(0), linkKey);
+    uint256 b = _marketGift(false, uint128(p * 2), address(0), linkKey);
+    bytes memory sigA = _sign(linkPk, gifts.claimDigest(a, friend));
+    gifts.claim(a, friend, sigA);
+    vm.expectRevert(NorenGifts.BadSignature.selector);
+    gifts.claim(b, friend, sigA); // a signature for gift a can't claim gift b
+    vm.expectRevert(NorenGifts.AlreadyDone.selector);
+    gifts.claim(a, stranger, sigA);
+    vm.prank(friend);
+    gifts.open(a, false, 0);
+    vm.prank(friend);
+    vm.expectRevert(NorenGifts.AlreadyDone.selector);
+    gifts.open(a, false, 0);
+    vm.prank(giver);
+    vm.expectRevert(NorenGifts.BadGift.selector);
+    gifts.giftMarketLock(BM.NVDA, 1e8, address(0), true, 1, uint64(block.timestamp + 1 days), friend, address(0));
+  }
+
+  // ================================================================ group stocking
+
+  function _stocking(address token) internal returns (uint256 id) {
+    tStart = block.timestamp;
+    vm.prank(giver);
+    id = gifts.createStocking(friend, token, uint64(block.timestamp + 1 hours));
+    address[3] memory chippers = [makeAddr('ana'), makeAddr('bo'), makeAddr('cy')];
+    uint128[3] memory amounts = [uint128(50e6), 30e6, 20e6];
+    for (uint256 i; i < 3; ++i) {
+      _fund(BM.USDC, chippers[i], amounts[i]);
+      vm.startPrank(chippers[i]);
+      usdc.approve(address(gifts), amounts[i]);
+      gifts.chipIn(id, amounts[i]);
+      vm.stopPrank();
+    }
+  }
+
+  function test_GroupStockingBuysTheStockForTheRecipient() public {
+    _shipTwoSidedMaker(20_000e6, 50e8);
+    uint256 id = _stocking(BM.NVDA);
+    (NorenGifts.Stocking memory k, address[] memory chippers) = gifts.stocking(id);
+    assertEq(k.total, 100e6);
+    assertEq(chippers.length, 3, 'who chipped in is public');
+    vm.expectRevert(NorenGifts.TooEarly.selector);
+    gifts.closeStocking(id);
+    vm.warp(tStart + 1 hours);
+    _fund(BM.USDC, stranger, 1e6);
+    vm.startPrank(stranger);
+    usdc.approve(address(gifts), 1e6);
+    vm.expectRevert(NorenGifts.TooLate.selector);
+    gifts.chipIn(id, 1e6);
+    vm.stopPrank();
+    gifts.closeStocking(id);
+    assertGt(nvda.balanceOf(friend), 0, 'the pot bought NVDAc');
+    assertEq(usdc.balanceOf(address(gifts)), 0, 'and the change went with it');
+    vm.expectRevert(NorenGifts.AlreadyDone.selector);
+    gifts.closeStocking(id);
+  }
+
+  function test_GroupStockingUsdcForAUsRecipient() public {
+    _shipTwoSidedMaker(20_000e6, 50e8);
+    uint256 id = _stocking(BM.NVDA);
+    vm.prank(stranger);
+    vm.expectRevert(NorenGifts.NotRecipient.selector);
+    gifts.setStockingWantsUsdc(id, true);
+    vm.prank(friend);
+    gifts.setStockingWantsUsdc(id, true);
+    vm.warp(tStart + 1 hours);
+    gifts.closeStocking(id);
+    assertEq(nvda.balanceOf(friend), 0);
+    assertEq(usdc.balanceOf(friend), 100e6);
+  }
+
+  function test_GroupStockingOnAFrozenFeedDeliversUsdc() public {
+    _shipTwoSidedMaker(20_000e6, 50e8);
+    uint256 id = _stocking(BM.NVDA);
+    vm.warp(tStart + 4 days); // no new round: the oracle refuses the price, so the pot is never sold at a stale one
+    gifts.closeStocking(id);
+    assertEq(nvda.balanceOf(friend), 0);
+    assertEq(usdc.balanceOf(friend), 100e6, 'USDC, not a stock bought at a frozen price');
   }
 }
