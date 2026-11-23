@@ -26,9 +26,9 @@ One product, three surfaces:
 
 | Surface | What it does |
 |---|---|
-| **Noren Merchant** (`#/dashboard`) | Sign in, create a store (registered on-chain), API keys, payment links priced in USDC or 8 fiat currencies (Chainlink on Base), payments with their method, refunds, balances, signed webhooks, credit-line exposure. Every payment lands as USDC on Base. |
+| **Noren Merchant** (`#/dashboard`) | Sign in, create a store (registered on-chain), API keys, payment links priced in USDC or 8 fiat currencies (Chainlink on Base), payments with their method, refunds, balances, signed webhooks, credit-line exposure. Every payment lands as USDC on Base. A **Protection** page publishes NorenProtect terms (arbiter, dispute window, penalty, bond or escrow) and stakes the refund bond from the store's merchant account, with the public record. |
 | **Hosted checkout** (`#/pay/<invoice>`) | Four ways to pay: **pay privately** (a zero-knowledge proof made in the browser; the shop never learns the payer), **pay with USDC**, **pay with stocks or crypto** (a 1inch Aqua maker buys the stock at the Chainlink price and pays the shop USDC in the same transaction), **Pay in 3 / pay later, privately** (from a credit line backed by stock). |
-| **Noren app** (`#/app`) | Home · Pay · Bridge · Earn · Credit · Borrow · Swap. Deposit stock into Earn (it becomes 1inch Aqua liquidity and earns fees), borrow against it at 66% → 80% LTV as reputation grows, open a credit line without selling, repay, let the stock's fees pay the loan down. |
+| **Noren app** (`#/app`) | Home · Pay · Credit · Gifts · Disputes · Earn · Borrow · Swap · Bridge. Deposit stock into Earn (it becomes 1inch Aqua liquidity and earns fees), borrow against it at 66% → 80% LTV as reputation grows, open a credit line without selling, repay, let the stock's fees pay the loan down. **Gifts** (time-lock, market-lock, group stocking, Secret Santa) and **Disputes** (protected payments, one-tap disputes, settle by default, merchant records) match the phone app. |
 | **Noren mobile** (`packages/mobile`, Expo, Android first) | Home · Pay · Gifts · Disputes. Pay with USDC, a Coinbase stock or credit against stocks; protected payments with a one-tap dispute and a live 48 h / 72 h timeline; the merchant's public record; time-lock gifts and Secret Santa circles; send by link. Screens: `grokbot/shots/noren-mobile/`. The mobile app started from our own earlier Expo codebase (polaris-clockin) and was rebuilt for Noren on Base during the Quest. |
 | **Noren SDK** | `@noren/core` (merchant API client, invoices, webhooks, private customer), `@noren/stocks/sdk` (pay with stocks, credit, Earn, Dutch liquidations). |
 
@@ -138,7 +138,7 @@ signed webhook.
 
 ## Docs
 
-[TESTING](TESTING.md) · [DEPLOY-BASE](docs/DEPLOY-BASE.md) · [the demo film](film/README.md) · [API](docs/API.md) · [Aubelle](docs/SHOP.md) ·
+[TESTING](TESTING.md) · [DEPLOY-BASE](docs/DEPLOY-BASE.md) · the in-app Docs (`#/docs`) and Terms / Privacy / Not offered in the US (`#/legal/*`) · [the demo film](film/README.md) · [API](docs/API.md) · [Aubelle](docs/SHOP.md) ·
 [Reclaim](docs/RECLAIM.md) · [the ETHGlobal build's docs](docs/ethglobal/README.md)
 
 ## License and attributions
