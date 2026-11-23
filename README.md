@@ -77,12 +77,12 @@ If ports 8790/8791 are taken: `NOREN_SERVER_PORT=8794 NOREN_UNDERWRITER_PORT=879
 
 ## Tests
 
-**394 tests pass** across 9 suites, on a fork of Base mainnet (run by `base-anvil`) and live Base reads; details,
+**415 tests pass** across 11 suites (all rerun Nov 24), on a fork of Base mainnet (run by `base-anvil`) and live Base reads; details,
 commands and what isn't covered are in [TESTING.md](TESTING.md).
 
 | Suite | Passed |
 |---|---|
-| Stock contracts on a fresh Base mainnet fork (incl. NorenProtect 22, NorenGifts 10) | 221 / 221 (weekday block) |
+| Stock contracts on a fresh Base mainnet fork (incl. NorenProtect 22, NorenGifts 18, NorenUmaArbiter 4) | 233 / 233 (weekday block) |
 | Stocks SDK + underwriter (fork + live Base) | 27 / 27 |
 | Unit (`pnpm test`, live Base Chainlink pricing) | 58 / 58 |
 | NorenCreditLine | 47 / 47 |
@@ -90,7 +90,9 @@ commands and what isn't covered are in [TESTING.md](TESTING.md).
 | NorenQuoter on Base feeds | 5 / 5 |
 | Browser wallet on a Base fork | 4 / 4 |
 | Aubelle | 5 / 5 |
-| Noren mobile (pure logic) | 18 / 18 |
+| Noren mobile (pure logic) | 25 / 25 |
+| Server invoice watcher (NorenProtect `Paid` → invoice, fork) | 1 / 1 |
+| Web Secret Santa e2e: four browsers, four test wallets (fork) | 1 / 1 |
 
 End to end: `pnpm e2e:credit` runs credit against stocks → pay later → pay with stocks → relay → repay in **8/8 steps,
 16.3 s**; in the browser, Aubelle's $248 dress paid with **1.934596 NVDAc** through a 1inch Aqua maker, confirmed by a

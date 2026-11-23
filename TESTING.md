@@ -1,17 +1,17 @@
 # Testing: Noren on Base
 
-Every suite below ran on **Nov 22–23 2026** against **Base**: either a local fork of Base mainnet run by Base's
+Every suite below ran on **Nov 24 2026** against **Base**: either a local fork of Base mainnet run by Base's
 Foundry build (`base-anvil` / `base-forge`, which execute the B20 precompiles that Coinbase tokenized stocks live in),
 or live Base mainnet reads. No mocked chain clients and no stub token contracts in any suite that touches a chain:
 balances come from impersonating real Base holders on the fork, prices from the real Chainlink feeds.
 
 ## Totals
 
-**394 tests pass, 0 fail** (the stock suite pinned to a weekday block; from a weekend or Monday-morning block a few time-of-week cases skip instead).
+**415 tests pass, 0 fail**, all rerun on Nov 24 2026 (the stock suite pinned to a weekday block; from a weekend or Monday-morning block a few time-of-week cases skip instead).
 
 | Suite | Command | Chain | Passed |
 |---|---|---|---|
-| Stock contracts (oracle, gateway = pay with stocks, vault, credit = credit against stocks + Pay in 3, share-backed lines, reputation, 1inch Aqua makers, Dutch-auction liquidations, Earn, self-repaying loans, B20 behaviour, audit regressions, **NorenProtect** buyer protection 22, **NorenGifts** 10) | `FORK_BLOCK=60036126 sh packages/stocks/scripts/test-fork.sh` | fresh Base mainnet fork | **221 / 221** at block 60036126 (Fri Nov 20 18:00 UTC); from the latest block on Mon Nov 23 04:00 UTC two oracle time-of-week cases skip |
+| Stock contracts (oracle, gateway = pay with stocks, vault, credit = credit against stocks + Pay in 3, share-backed lines, reputation, 1inch Aqua makers, Dutch-auction liquidations, Earn, self-repaying loans, B20 behaviour, audit regressions, **NorenProtect** buyer protection 22, **NorenGifts** 18 (time-lock, market-lock, group stocking, Secret Santa), **NorenUmaArbiter** 4 against UMA's real OOv3 on Base) | `FORK_BLOCK=60036126 sh packages/stocks/scripts/test-fork.sh` | fresh Base mainnet fork | **233 / 233** in 18 suites at block 60036126 (Fri Nov 20 18:00 UTC) |
 | Stocks SDK + underwriter (pay USDC/NVDAc/ETH, Pay in 3, credit lines, Aqua best execution vs Aerodrome, Dutch partial liquidation, Earn → borrow → repay, self-repay, floor decisions, live history, protected payment → dispute → default refund) | `cd packages/stocks && vitest run` (after `sh scripts/fork.sh` + `sh scripts/deploy-fork.sh`) | Base fork + live Base reads | **27 / 27** |
 | Unit, no fork (core: invoices, merchant SDK, live Base Chainlink pricing; server: SIWE, Privy, stores, webhooks, private relay, Reclaim; postman) | `pnpm test` | live Base feeds for pricing | **58 / 58** |
 | NorenCreditLine (draws, Pay in 3 at merchants, draw-to-pool, freeze, reports) | `cd packages/credit-line && forge test` | none (unit) | **47 / 47** |
@@ -19,7 +19,9 @@ balances come from impersonating real Base holders on the fork, prices from the 
 | NorenQuoter on Chainlink Base feeds (EUR, GBP, CHF, CAD, AUD, MXN, BRL, SGD, USDC/USD) | `cd packages/contracts && FOUNDRY_PROFILE=fork forge test` | Base mainnet fork | **5 / 5** |
 | Browser wallet (EIP-6963/1193, SIWE accepted by the server, a fork transaction after adding the chain) | `vitest run --config /dev/null packages/web/src/browser-wallet.fork.test.ts` | base-anvil fork | **4 / 4** |
 | Aubelle demo shop (webhook verification, orders) | `pnpm --dir examples/shop test` | none | **5 / 5** |
-| Noren mobile, pure logic (payment-link parsing, dispute timeline and claim math, amounts) | `cd packages/mobile && npm test` (npm, outside the pnpm workspace) | none | **18 / 18** |
+| Noren mobile, pure logic (payment-link parsing, dispute timeline and claim math, gift interest and dividends, amounts) | `cd packages/mobile && npm test` (npm, outside the pnpm workspace) | none | **25 / 25** |
+| Server invoice watcher: a real NorenProtect `Paid` log with ref = an invoice id settles the matching invoice; replays and mismatches are refused | `pnpm exec vitest run --config /dev/null packages/server/src/protect-watch.fork.test.ts` (after the stocks fork + `deploy-fork.sh`) | Base fork | **1 / 1** |
+| Web Secret Santa end to end: four separate browser profiles (four test wallets) join by invite link, draw, seal, reveal and unwrap; three NVDAc gifts and USDC for the member who asked | `pnpm --dir packages/web e2e:santa` (against `pnpm dev:all` + the web app) | Base fork | **1 / 1** (92 s) |
 
 ## Buyer protection and gifts (Nov 23)
 
@@ -27,7 +29,7 @@ balances come from impersonating real Base holders on the fork, prices from the 
   default refunds, prepaid-credit usage, slashing, and the attacks: refund after release, double refund, late merchant,
   late arbiter, griefing (strangers, second disputes, early settle, out-of-window disputes), arbiter swap after
   payment, withdrawing bond that's about to be lost. The worst case is 5 days after a dispute opens.
-- **NorenGifts** (10 fork tests, real USDC in the real Aave V3 pool on Base, real NVDAc and Noren's Aqua makers):
+- **NorenGifts** (18 fork tests, real USDC in the real Aave V3 pool on Base, real NVDAc and Noren's Aqua makers; market-lock with a frozen feed, an early open and a replay; group stocking; a stock delivery that reserves gas for the buy):
   USDC gifts earn Aave interest; link claims are bound to the claimer (no front-running); a US claimant opens a stock
   gift as USDC through a maker; unclaimed gifts go back to the giver; a Secret Santa draw is one cycle, buys each
   sealed pick on reveal day (USDC when the giftee asks or no maker can fill), "organiser pays", and attacks on
@@ -69,12 +71,11 @@ balances come from impersonating real Base holders on the fork, prices from the 
   units of collateral value.
 - SDK permits used the wall clock for the deadline; a fork can run ahead, so they use the chain's latest block.
 
-## Not re-run after the Nov 23 changes
+## Rerun on Nov 24
 
-- `pnpm e2e`, the NorenQuoter fork test, the browser-wallet test and Aubelle ran on Nov 22–23 before the buyer
-  protection and gifts changes, which touch other contracts; the server's unit tests pass after them.
-- The server's NorenProtect invoice watcher (an invoice paid through protection settles on the server) has no test
-  yet, and the app run paid the protected demo merchant directly rather than a protected invoice.
+Every suite in the table ran again on Nov 24 2026, after the buyer-protection, gifts, UMA, mobile and web changes,
+including `pnpm e2e` (9 Foundry checkout tests and 5/5 attacks reverted, then refunded, in 22 s), the NorenQuoter fork
+test, the browser-wallet test and Aubelle.
 
 ## Not re-run on Base
 

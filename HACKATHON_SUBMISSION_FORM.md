@@ -45,7 +45,7 @@ transaction. Customers can also borrow against their stocks without selling (a U
 with a zero-knowledge proof so the shop never learns who paid. Two features sit under that: every payment is protected
 (the merchant has 48 h, a named arbiter 72 h, silence refunds the buyer, a losing merchant is slashed in public, so a
 dispute ends in days, not the ~100 of a card chargeback), and Gifts (time-lock, market-lock, group stockings and Secret
-Santa, bought as real stock). Web app, Noren Merchant, a demo shop and an Android app, with 394 passing tests on a fork
+Santa, bought as real stock). Web app, Noren Merchant, a demo shop and an Android app, with 415 passing tests on a fork
 of Base mainnet. US users are blocked.
 
 ## X post (draft, ≤ 280 characters, attach the film)
@@ -80,7 +80,7 @@ this season it was moved to one chain, Base:
 - buyer protection (NorenProtect: escrow or bond, 48 h merchant, 72 h arbiter, default refunds, slashing, public record);
 - gifts (NorenGifts: time-lock gifts with Aave interest on USDC, Secret Santa circles);
 - the Noren Android app (Expo), rebuilt in this season from our own earlier Expo codebase (polaris-clockin);
-- a Base fork dev stack, 394 tests on Base, and the deployment runbook.
+- a Base fork dev stack, 415 tests on Base, and the deployment runbook.
 
 The full ETHGlobal submission is kept in [docs/ethglobal/HACKATHON_SUBMISSION_FORM.md](docs/ethglobal/HACKATHON_SUBMISSION_FORM.md).
 
