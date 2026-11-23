@@ -1,0 +1,13 @@
+{
+  "name": "Noren",
+  "short_name": "Noren",
+  "description": "Stablecoins, stocks or credit — privately. Payments for merchants on Base.",
+  "start_url": "/#/app",
+  "display": "standalone",
+  "background_color": "#f4efe4",
+  "theme_color": "#0e1530",
+  "icons": [
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/favicon.png", "sizes": "128x128", "type": "image/png" }
+  ]
+}
