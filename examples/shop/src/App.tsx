@@ -193,7 +193,7 @@ function ProductPage({ product }: { product: Product }) {
         <div className="pdp-info">
           <nav className="crumbs" aria-label="Breadcrumb"><a href="#/shop">Dresses</a><span aria-hidden>/</span><a href={`#/shop?length=${product.length}`}>{product.length}</a></nav>
           <h1>{product.name}</h1>
-          <p className="pdp-price">{usd(product.price)}{fx && <span className="eur" title={`Chainlink EUR/USD on Arc mainnet, via Noren`}>≈ {eur(product.price, fx)}</span>}</p>
+          <p className="pdp-price">{usd(product.price)}{fx && <span className="eur" title={`Chainlink EUR/USD on Base, via Noren`}>≈ {eur(product.price, fx)}</span>}</p>
           <p className="pdp-desc">{product.description}</p>
           <fieldset className="sizes">
             <legend>Size {nudge && !size && <span className="nudge" role="alert">Choose a size first</span>}</legend>
@@ -323,7 +323,7 @@ function BagPage() {
           <div className="sum-row"><span>Shipping</span><span>Free</span></div>
           <div className="sum-row total"><span>Total</span><span>{usd(total)}</span></div>
           {fx && <div className="sum-row fx"><span>In euros</span><span>≈ {eur(total, fx)}</span></div>}
-          {fx && <p className="fx-note">Euro estimate from Chainlink EUR/USD on Arc mainnet, read by Noren. You pay {usd(total)} in USDC.</p>}
+          {fx && <p className="fx-note">Euro estimate from Chainlink EUR/USD on Base, read by Noren. You pay {usd(total)} in USDC.</p>}
           <CheckoutButton />
         </aside>
       </div>
@@ -332,19 +332,18 @@ function BagPage() {
 }
 
 // ---------------- Order confirmation ----------------
-const METHOD: Record<string, string> = { usdc: 'Noren · USDC on Arc', private: 'Noren · private balance (privacy pool)', stocks: 'Noren · stocks, paid in USDC on Robinhood Chain', credit: 'Noren · Pay in 3 / pay later on credit' };
+const METHOD: Record<string, string> = { usdc: 'Noren · USDC on Base', private: 'Noren · private balance (privacy pool)', stocks: 'Noren · stocks, paid in USDC on Base', credit: 'Noren · Pay in 3 / pay later on credit' };
 const short = (s: string, n = 6) => s.length > 2 * n + 2 ? `${s.slice(0, n + 2)}…${s.slice(-n)}` : s;
 /**
- * The payment transaction, opened in a new tab: the Arc testnet explorer when Noren runs on the public network, and
- * Noren's local fork transaction page (#/tx/<chain>/<hash>) when it runs on local forks, which have no public explorer.
- * Stock payments settle on Robinhood Chain, everything else on Arc.
+ * The payment transaction, opened in a new tab: Basescan when Noren runs on Base mainnet, and Noren's local fork
+ * transaction page (#/tx/base/<hash>) when it runs on a local fork of Base, which has no public explorer.
  */
 function TxLink({ hash, method, config }: { hash: string; method?: string | null; config: Config | null }) {
-  const chain = method === 'stocks' ? 'robinhood' : 'arc';
+  void method;
   const local = !config?.server || /127\.0\.0\.1|localhost/.test(config.server);
-  const href = !local && chain === 'arc' ? `https://explorer.testnet.arc.io/tx/${hash}` : `${config?.checkoutBase ?? 'http://localhost:5190'}/#/tx/${chain}/${hash}`;
+  const href = !local ? `https://basescan.org/tx/${hash}` : `${config?.checkoutBase ?? 'http://localhost:5190'}/#/tx/base/${hash}`;
   return (
-    <a className="mono tx-link" href={href} target="_blank" rel="noreferrer" title={`${hash}: opens ${local ? `the local ${chain === 'arc' ? 'Arc' : 'Robinhood'} fork transaction page` : 'the Arc testnet explorer'} in a new tab`}>
+    <a className="mono tx-link" href={href} target="_blank" rel="noreferrer" title={`${hash}: opens ${local ? 'the local Base fork transaction page' : 'Basescan'} in a new tab`}>
       {short(hash)}
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M14 4h6v6" /><path d="M20 4 10 14" /><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" /></svg>
     </a>
@@ -371,7 +370,7 @@ function OrderPage({ id }: { id: string }) {
     <section className="section order">
       <p className="eyebrow">Order {order.id}</p>
       <h1>{paid ? <>Thank you. <em>It's yours.</em></> : order.status === 'awaiting_payment' ? <>Waiting for <em>payment</em></> : <>Order <em>{order.status.replace('_', ' ')}</em></>}</h1>
-      <p className="lede">{paid ? (order.method === 'stocks' ? 'Your payment settled through Noren: your shares were sold and Aubelle received USDC on Robinhood Chain. We are wrapping your dress in tissue now.' : 'Your payment settled on Arc through Noren. We are wrapping your dress in tissue now.') : order.status === 'awaiting_payment' ? 'This page updates the moment Noren confirms the payment.' : 'This order was not paid.'}</p>
+      <p className="lede">{paid ? (order.method === 'stocks' ? 'Your payment settled through Noren: your shares were sold and Aubelle received USDC on Base. We are wrapping your dress in tissue now.' : 'Your payment settled on Base through Noren. We are wrapping your dress in tissue now.') : order.status === 'awaiting_payment' ? 'This page updates the moment Noren confirms the payment.' : 'This order was not paid.'}</p>
       <div className="order-grid">
         <div className="order-card">
           <div className={`status status-${order.status}`}><i aria-hidden />{paid ? 'Paid' : order.status === 'awaiting_payment' ? 'Awaiting payment' : order.status.replace('_', ' ')}</div>
@@ -443,7 +442,7 @@ function NotFound() {
 function Footer() {
   return (
     <footer className="ftr">
-      <div className="ftr-brand"><span className="wordmark">Aubelle</span><p>Maison de robes. A demo boutique built to show Noren checkout; the dresses are imagined, the payments are real on a local Arc fork.</p></div>
+      <div className="ftr-brand"><span className="wordmark">Aubelle</span><p>Maison de robes. A demo boutique built to show Noren checkout; the dresses are imagined, the payments are real on a local Base fork.</p></div>
       <div className="ftr-cols">
         <div><b>Shop</b><a href="#/shop?length=Mini">Mini</a><a href="#/shop?length=Midi">Midi</a><a href="#/shop?length=Maxi">Maxi</a></div>
         <div><b>Help</b><a href="#/bag">Your bag</a><a href="#/noren">Payments by Noren</a></div>

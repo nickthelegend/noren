@@ -63,7 +63,7 @@ async function ensureWebhook() {
 let fx: { eurPerUsd: number; at: number; feed: string; updatedAt: string } | null = null;
 async function eurRate() {
   if (fx && Date.now() - fx.at < 5 * 60_000) return fx;
-  // Noren prices fiat with Chainlink EUR/USD and USDC/USD on Arc mainnet. 100.00 EUR -> USDC gives the rate.
+  // Noren prices fiat with Chainlink EUR/USD and USDC/USD on Base. 100.00 EUR -> USDC gives the rate.
   const quote = await noren.pricing.quote('EUR', 10_000n) as any;
   fx = { eurPerUsd: 100 / (Number(quote.usdcAmount) / 1e6), at: Date.now(), feed: quote.fiatUsd.feed, updatedAt: quote.fiatUsd.updatedAt };
   return fx;
