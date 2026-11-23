@@ -2,7 +2,7 @@
  * Home: the Noren app's first screen, laid out like a hosted consumer wallet. One balance (private + public on Base,
  * USDC and Coinbase stocks on Base, credit available), the five things people do (Pay, Send privately, Bridge
  * USDC to Base, Earn, Credit), an in-app Pay that runs a private payment end to end, and recent activity read from
- * this browser's receipts and both chains. Every number is read live; nothing is a placeholder.
+ * this browser's receipts and the wallet's transfers on Base. Every number is read live; nothing is a placeholder.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
@@ -100,7 +100,7 @@ export function HomeTab({ w, go }: { w: Wallet; go: (t: Tab) => void }) {
 
       <aside className="nk-home-side">
         <section className="nk-card" aria-label="Recent activity">
-          <div className="nk-card-h"><div><b>Recent activity</b><p>Your receipts in this browser, and both chains</p></div></div>
+          <div className="nk-card-h"><div><b>Recent activity</b><p>Your receipts in this browser, and your wallet on Base</p></div></div>
           <div className="nk-pad">
             {actErr ? <div className="nk-err">{actErr}</div> : !acts ? <Skel rows={4} /> : !acts.length ? <Empty title="Nothing yet" text="Get test funds from your wallet menu (top right), then pay a link: it shows up here." /> : (
               <ul className="nk-acts">
