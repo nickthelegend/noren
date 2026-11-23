@@ -123,3 +123,5 @@ react-native-view-shot and expo-sharing need a native rebuild (`npm run android`
 - Privy: Setup required.
 - A NorenProtect-protected invoice payment is not yet read by the Noren server, so the invoice's own status does not
   change from it (the payment and its protection are on-chain).
+
+3D art (assets/art) generated with ChatGPT; the kit is in docs/ART-3D.md.
