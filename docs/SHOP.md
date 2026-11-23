@@ -47,7 +47,7 @@ The backend (`server/index.ts`) wires those two functions to `POST /api/checkout
 2. **Webhook.** On first start the backend registers `${SHOP_URL}/api/noren/webhook` with `noren.webhooks.create` and keeps the signing secret (Noren returns it once) in `data/webhook.json` (gitignored). Each delivery is checked with `verifyWebhook` against the raw body and the `noren-signature` header; a bad signature, an edited body or a stale timestamp gets HTTP 400 and changes nothing. A verified `payment.succeeded` marks the order paid with Noren's transaction hash.
 3. **Order page.** `/#/order/<id>` polls the backend, which also reads the invoice back with `noren.invoices.retrieve`, so the page shows Noren's own status and transaction. It says "Signed Noren webhook ✓ signature verified" only when the order was marked paid by a verified webhook.
 
-Prices are in USD and charged as USDC 1:1 (cents × 10⁴ base units). The euro estimate next to each price comes from `noren.pricing.quote('EUR', …)`, which reads Chainlink EUR/USD and USDC/USD on Arc mainnet; if the quote fails, the euro line is hidden rather than guessed.
+Prices are in USD and charged as USDC 1:1 (cents × 10⁴ base units). The euro estimate next to each price comes from `noren.pricing.quote('EUR', …)`, which reads Chainlink EUR/USD and USDC/USD on Base.
 
 ## Run it
 
@@ -84,7 +84,7 @@ The fifteen product photos and two editorial images were generated with ChatGPT 
 
 ## End-to-end evidence (local forks, Nov 6 2026)
 
-Both runs used the real Noren stack from `pnpm dev:all` (Arc testnet fork on 8645, Noren server on 8790, hosted checkout on 5190), a store created with `pnpm connect:local`, and the shop on 8780. Transaction hashes are on the **local Arc fork**, not on Arc testnet.
+These two runs are from the ETHGlobal build (Noren on a local Arc testnet fork); their transaction hashes are on that fork. The Base run (pay with 1.934596 NVDAc through a 1inch Aqua maker, on a fork of Base mainnet) is in [TESTING.md](../TESTING.md#end-to-end-runs-not-counted-as-tests).
 
 | Viewport | Order | Bag | Noren invoice | Payment tx (fork) | How it was confirmed |
 | --- | --- | --- | --- | --- | --- |

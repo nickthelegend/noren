@@ -90,7 +90,7 @@ terms and does not read the proofs yet; `reclaim.decidedBy` says which path appl
 pnpm exec tsx scripts/live/reclaim-request.ts github            # or any label above; optional 2nd arg: wallet
 ```
 It prints only the request URL (open it on the phone) and the status, waits up to 30 minutes, verifies the proof, stores
-the statement and records it on the local Robinhood fork when `pnpm dev:all` is running. GitHub is the default: the
+the statement and records it on the local Base fork when `pnpm dev:all` is running. GitHub is the default: the
 easiest phone login. In the app the same flow is Credit → Raise your limit → Prove with Reclaim → pick a provider.
 
 ## Live checks (Nov 6 2026, Nick's app)
