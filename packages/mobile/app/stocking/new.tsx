@@ -16,7 +16,10 @@ import { useWallet, explainError, SLOTS } from "../../src/wallet/WalletProvider"
 import { createStocking, giftsDeployed } from "../../src/chain/gifts";
 import { STOCKS, USDC } from "../../src/chain/onchain";
 import { day, short } from "../../src/lib/format";
+import { isFork } from "../../src/lib/config";
 
+// Fork only: a stocking that closes in minutes, so a demo needn't move the fork's clock by days (stale prices).
+const DEMO_CLOSE = { k: "5 min · fork demo", s: 300 };
 const CLOSES = [
   { k: "1 day", s: 86400 },
   { k: "3 days", s: 3 * 86400 },
@@ -30,6 +33,7 @@ export default function NewStocking() {
   const { known, address } = useWallet();
   const toast = useToast();
   const now = useChainNow(5000);
+  const closeOpts = isFork(app.cfg) ? [DEMO_CLOSE, ...CLOSES] : CLOSES;
   const [to, setTo] = useState("");
   const [buy, setBuy] = useState<Address>(STOCKS[0].token);
   const [closes, setCloses] = useState(CLOSES[1].s);
@@ -87,7 +91,7 @@ export default function NewStocking() {
           Closes in
         </Text>
         <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-          {CLOSES.map((c) => (
+          {closeOpts.map((c) => (
             <Chip key={c.k} label={c.k} active={closes === c.s} onPress={() => setCloses(c.s)} />
           ))}
         </View>
