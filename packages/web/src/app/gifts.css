@@ -62,3 +62,5 @@
 @keyframes nk-unwrap-pop { 0% { transform: scale(.6) rotate(-8deg); opacity: 0; } 55% { transform: scale(1.08) rotate(3deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
 @media (prefers-reduced-motion: reduce) { .nk-unwrap img { animation: none; } .nk-gt button:hover { transform: none; } }
 @media (max-width: 420px) { .nk-dstats b { font-size: 24px; } .nk-vs { grid-template-columns: 1fr; } .nk-gt img { width: 74px; height: 74px; } .nk-ghero b { font-size: 26px; } }
+.nk-way-ic { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--nk-ai-wash); color: var(--nk-ai); flex: none; }
+.nk-way-ic svg { width: 16px; height: 16px; }

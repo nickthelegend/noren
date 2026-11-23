@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { api, SERVER, toBase, usdc, type InvoiceView } from "../api";
 import { jsonBigints } from "@noren/core";
 import { isAddress, type Address, type Hex } from "viem";
-import { msgOf } from "../ui";
+import { Icon, msgOf } from "../ui";
 import { QR } from "../kit";
 import type { Wallet } from "./NorenApp";
 import { dutchSdk, rhSdk, type Positions } from "./rh";
@@ -22,7 +22,7 @@ const linkFor = (id: string) => `${location.origin}${location.pathname}#/pay/${i
 const WAYS = [
   { t: "Pay with stocks", mark: "NVDA", d: "A Coinbase stock at the Chainlink price; a 1inch Aqua maker pays the shop USDC" },
   { t: "Pay with USDC", mark: "USDC", d: "Straight to the shop on Base" },
-  { t: "Pay on credit", mark: "BASE", d: "From a line against your stocks, now or in 3 parts" },
+  { t: "Pay on credit", mark: "", d: "From a line against your stocks, now or in 3 parts" },
   { t: "Pay privately", mark: "KOHAKU", d: "A zero-knowledge proof: the shop never learns who paid" },
 ];
 
@@ -39,7 +39,7 @@ export function PayTab({ w }: { w: Wallet }) {
     <div className="nk-col">
       <Card title="Four ways to pay" sub="Every Noren checkout takes all four. The shop always gets USDC on Base.">
         <ul className="nk-items">
-          {WAYS.map((x) => <li key={x.t}><Mark id={x.mark} size={28} /><div><b>{x.t}</b><small>{x.d}</small></div></li>)}
+          {WAYS.map((x) => <li key={x.t}>{x.mark ? <Mark id={x.mark} size={28} /> : <span className="nk-way-ic" aria-hidden><Icon.layers /></span>}<div><b>{x.t}</b><small>{x.d}</small></div></li>)}
         </ul>
       </Card>
       <div className="nk-hero" aria-label="Private balance">
