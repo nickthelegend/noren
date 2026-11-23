@@ -28,7 +28,7 @@ const fmt = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2,
 const dt = (v?: number | string, withYear = false) => { const s = secs(v); if (!s) return "–"; const d = new Date(s * 1000); return d.toLocaleDateString([], { month: "short", day: "numeric", ...(withYear ? { year: "numeric" } : {}) }) + ", " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
 const fiatStr = (q?: Quote, cur?: Currency) => { if (!q) return null; const d = cur?.decimals ?? 2; const v = Number(q.fiatAmount) / 10 ** d; return `${cur?.symbol ?? ""}${v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })} ${q.currency}`; };
 
-type Method = "usdc" | "private" | "credit" | "stocks";
+type Method = "usdc" | "private" | "credit" | "stocks" | "protected";
 const methodOf = (r: Row): Method | null => (settled(r) ? (r.method ?? "private") : null);
 const stockSym = (asset?: string) => assetSym(asset);
 /** Payment methods with their real logos: USDC, the Kohaku pool, the Coinbase stock paid (Base when unknown). Pay later is a concept, so it keeps an icon. */
@@ -36,6 +36,7 @@ const METHOD: Record<Method, [string, string, (r?: Row) => JSX.Element]> = {
   usdc: ["USDC", "A direct USDC transfer from the customer's wallet on Base, verified on-chain", () => <Mark id="USDC" size={16} />],
   private: ["Private pool", "Zero-knowledge withdrawal from the Kohaku privacy pool", () => <Mark id="KOHAKU" size={16} />],
   credit: ["Pay later", "Credit line backed by Coinbase stocks on Base, paid from the Noren credit pool", () => <span className="sd-pm-ic round" aria-hidden><Icon.layers /></span>],
+  protected: ["Protected", "USDC through NorenProtect: held in escrow (or backed by your refund bond) until the dispute window closes", () => <span className="sd-pm-ic round" aria-hidden><Icon.lock /></span>],
   stocks: ["Pay with stocks or crypto", "Paid with Coinbase stocks or ETH, converted to stablecoin at the Chainlink price", (r) => <Mark id={stockSym(r?.stock?.asset) ?? "BASE_STOCKS"} size={16} />],
 };
 const PM = ({ r }: { r: Row }) => { const m = methodOf(r); if (!m) return <span className="sd-muted">–</span>; const [t, d, I] = METHOD[m]; return <span className={`sd-pm ${m}`} title={d}>{I(r)}{t}{m === "stocks" && stockSym(r.stock?.asset) && <span className="sd-muted">· {stockSym(r.stock?.asset)}</span>}</span>; };

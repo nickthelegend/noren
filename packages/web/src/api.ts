@@ -19,7 +19,7 @@ export type InvoiceView = {
   createdAt?: number | string; boundAt?: number | string; paidAt?: number | string; refundedAt?: number | string;
   paymentTx?: string; refundTx?: string; refundAmount?: string; paymentGasUsed?: string; refundGasUsed?: string; paymentBlock?: string;
   /** How the customer paid: the private pool, a credit line (backed by Coinbase stocks on Base), stocks, or USDC. */
-  method?: "private" | "credit" | "stocks" | "usdc"; creditLineId?: `0x${string}`;
+  method?: "private" | "credit" | "stocks" | "usdc" | "protected"; creditLineId?: `0x${string}`; protectId?: `0x${string}`; protectWindowEnd?: number;
   /** The fiat quote re-checked at its own Chainlink rounds on Base (getRoundData). */
   rateCheck?: { feeds: `0x${string}`[]; verified: boolean; detail: string };
   stock?: { asset: `0x${string}`; assetIn: string; usdcOut: string; priceUsd8: string; chainId: number; route?: "aqua-maker" | "vault"; maker?: `0x${string}`; strategyHash?: `0x${string}`; makerFeeUsdc?: string };

@@ -7,14 +7,14 @@ const makerFillAbi = parseAbi(['event MakerFill(bytes32 indexed strategyHash, ad
 import { privateKeyToAccount } from 'viem/accounts';
 import { BASE_CHAIN_ID, checkoutAbi, encodeInvoiceData, invoiceMatches, jsonBigints, localFork, parseInvoice, poolAbi, usdcAbi, type Deployment, type Invoice } from '@noren/core';
 import { CURRENCIES, DEFAULT_PRICE_RPC, feedAbi, quoteUsdc, type UsdcQuote } from '@noren/core/pricing';
-import { BASE_STOCKS, assertBaseFork, creditDrawProblem, gatewayAbi, stockFaucet, watchCreditDraws, watchStockPayments } from './credit.ts';
+import { BASE_STOCKS, assertBaseFork, creditDrawProblem, gatewayAbi, stockFaucet, watchCreditDraws, watchProtectedPayments, watchStockPayments } from './credit.ts';
 import { AuthState } from './auth.ts';
 import { createPrivyVerifier } from './privy.ts';
 import { createPrivateRelay, type PrivateRelayOptions } from './private.ts';
 import { findStoreBySecret, mayAct, newSecretKey, publicStore, validName, validPayout, validateRedirect, validateMetadata, type Principal, type Store } from './stores.ts';
 
 export type DraftInvoice = Pick<Invoice, 'invoiceId' | 'merchant' | 'amount' | 'expiry'> & Partial<Pick<Invoice, 'refundPrecommitment' | 'receiptCommitment'>>;
-export type RecordRow = { invoice: DraftInvoice; status: 'draft' | 'open' | 'paid' | 'refunded'; quote?: UsdcQuote; paymentTx?: Hex; refundTx?: Hex; refundAmount?: bigint; createdAt?: number; boundAt?: number; paidAt?: number; refundedAt?: number; description?: string; successUrl?: string; cancelUrl?: string; metadata?: Record<string, string>; paymentGasUsed?: string; refundGasUsed?: string; paymentBlock?: string; method?: 'private' | 'credit' | 'stocks' | 'usdc'; creditLineId?: Hex; rateCheck?: RateCheck; stock?: { asset: Address; assetIn: string; usdcOut: string; priceUsd8: string; chainId: number; route?: 'aqua-maker' | 'vault'; maker?: Address; strategyHash?: Hex; makerFeeUsdc?: string } };
+export type RecordRow = { invoice: DraftInvoice; status: 'draft' | 'open' | 'paid' | 'refunded'; quote?: UsdcQuote; paymentTx?: Hex; refundTx?: Hex; refundAmount?: bigint; createdAt?: number; boundAt?: number; paidAt?: number; refundedAt?: number; description?: string; successUrl?: string; cancelUrl?: string; metadata?: Record<string, string>; paymentGasUsed?: string; refundGasUsed?: string; paymentBlock?: string; method?: 'private' | 'credit' | 'stocks' | 'usdc' | 'protected'; creditLineId?: Hex; protectId?: Hex; protectWindowEnd?: number; rateCheck?: RateCheck; stock?: { asset: Address; assetIn: string; usdcOut: string; priceUsd8: string; chainId: number; route?: 'aqua-maker' | 'vault'; maker?: Address; strategyHash?: Hex; makerFeeUsdc?: string } };
 type Endpoint = { id: string; merchant: string; url: string; createdAt: number; secret: string };
 type Delivery = { endpointId: string; url: string; attempt: number; status: number | null; ok: boolean; ms: number; error?: string; at: number };
 type MerchantEvent = { id: string; merchant: string; type: string; created: number; data: { invoiceId: Hex; amount: string; status: string; method: string | null; description: string | null; metadata: Record<string, string> | null; paymentTx: Hex | null; refundTx: Hex | null; refundAmount: string | null; quote: UsdcQuote | null }; deliveries: Delivery[] };
@@ -156,6 +156,18 @@ export function createMerchantServer(options: ServerOptions): Server {
     // NorenLiquidity emits MakerFill when a 1inch Aqua maker (SwapVM, Chainlink-pegged) took the stock instead of the vault.
     const fills = options.credit?.liquidity ? parseEventLogs({ abi: makerFillAbi, logs: receipt.logs.filter((l: any) => l.address.toLowerCase() === options.credit!.liquidity!.toLowerCase()) }) as any[] : [];
     if (row.stock) Object.assign(row.stock, fills.length ? { route: 'aqua-maker', maker: fills[0].args.maker, strategyHash: fills[0].args.strategyHash, makerFeeUsdc: fills[0].args.feeUsdc.toString() } : { route: 'vault' });
+    await save(); emit('paid', row); publish('payment.succeeded', row, row.paidAt);
+  } }) : undefined;
+  // Protected payment: the app paid the invoice through NorenProtect (ref = invoice id, USDC, to the invoice's merchant).
+  // It settles the invoice; the money sits in escrow or the merchant's bond backs it until the dispute window ends.
+  const protectAddr = (options.credit?.public as Record<string, unknown> | undefined)?.protect as Address | undefined;
+  const protectWatch = protectAddr && options.credit?.stocksRpc ? watchProtectedPayments({ rpcUrl: options.credit.stocksRpc, protect: protectAddr, fromBlock: options.credit.stocksFromBlock, onError: e => console.error('Protect watcher:', e.message), onPaid: async p => {
+    await ready;
+    const row = rows.get(p.ref.toLowerCase());
+    const problem = !row ? 'unknown invoice' : row.status !== 'draft' && row.status !== 'open' ? `invoice is ${row.status}` : row.invoice.merchant.toLowerCase() !== p.merchant.toLowerCase() ? 'paid to another merchant'
+      : p.token.toLowerCase() !== options.deployment.usdc.toLowerCase() ? 'not USDC' : p.amount < BigInt(row.invoice.amount) ? 'less than the invoice' : null;
+    if (problem || !row) { console.warn(`Protected payment ${p.txHash} not applied: ${problem}`); return; }
+    row.status = 'paid'; row.method = 'protected'; row.protectId = p.id; row.protectWindowEnd = p.windowEnd; row.paymentTx = p.txHash; row.paidAt = p.timestamp; row.paymentBlock = p.blockNumber.toString();
     await save(); emit('paid', row); publish('payment.succeeded', row, row.paidAt);
   } }) : undefined;
   /** Mirrors a Noren invoice onto NorenGateway as the merchant (both settle in Base USDC, 6 decimals). Idempotent. */
@@ -398,6 +410,6 @@ export function createMerchantServer(options: ServerOptions): Server {
       return send(res, 405, { error: 'Method not allowed' });
     } catch (error: any) { const message = String(error?.message ?? error); send(res, /Setup required|StalePrice|InvalidPrice/.test(message) ? 503 : 400, { error: /StalePrice|InvalidPrice/.test(message) ? message : readableError(error) }); }
   });
-  server.on('close', () => { creditWatch?.stop(); stockWatch?.stop(); });
+  server.on('close', () => { creditWatch?.stop(); stockWatch?.stop(); protectWatch?.stop(); });
   return server;
 }

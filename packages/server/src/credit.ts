@@ -4,7 +4,7 @@
  * - A Base-fork faucet that moves real Coinbase stocks and USDC from mainnet holders by impersonation (fork only).
  * The NorenCreditLine ABI here is the fixed interface in NOREN-AGENTS-CONTEXT.md, not a guess.
  */
-import { createPublicClient, encodeFunctionData, erc20Abi, http, parseAbi, parseUnits, toHex, type Address, type Hex } from 'viem';
+import { createPublicClient, encodeFunctionData, erc20Abi, http, parseAbi, parseAbiItem, parseUnits, toHex, type Address, type Hex } from 'viem';
 
 export const creditLineAbi = parseAbi([
   'function payInvoice(bytes32 lineId, address merchant, uint256 amount, bytes32 invoiceId)',
@@ -42,6 +42,36 @@ export function watchCreditDraws(opts: { rpcUrl: string; creditLine: Address; fr
       for (const log of logs) {
         if (!times.has(log.blockNumber)) times.set(log.blockNumber, Number((await client.getBlock({ blockNumber: log.blockNumber })).timestamp));
         await opts.onDraw({ lineId: log.args.lineId, amount: log.args.amount, invoiceId: log.args.invoiceId, merchant: log.args.merchant, txHash: log.transactionHash, blockNumber: log.blockNumber, timestamp: times.get(log.blockNumber)! });
+      }
+      next = head + 1n;
+    } catch (e: any) { opts.onError?.(e); } finally { busy = false; }
+  };
+  const timer = setInterval(tick, opts.intervalMs ?? 1500);
+  void tick();
+  return { stop: () => { stopped = true; clearInterval(timer); }, tick };
+}
+
+/* ------------------------------------------------------------------ protected payments (NorenProtect) */
+
+const protectPaidEvent = parseAbiItem('event Paid(bytes32 indexed id, address indexed merchant, address indexed buyer, address token, uint256 amount, bool bonded, uint64 windowEnd, bytes32 ref)');
+export type ProtectedPaid = { id: Hex; merchant: Address; buyer: Address; token: Address; amount: bigint; bonded: boolean; windowEnd: number; ref: Hex; txHash: Hex; blockNumber: bigint; timestamp: number };
+
+/** Follows NorenProtect's Paid logs (the app pays an invoice with protection, ref = the invoice id). */
+export function watchProtectedPayments(opts: { rpcUrl: string; protect: Address; fromBlock?: bigint; intervalMs?: number; onPaid: (p: ProtectedPaid) => Promise<void>; onError?: (e: Error) => void }) {
+  const client: any = createPublicClient({ transport: http(opts.rpcUrl), cacheTime: 0 });
+  let next: bigint | undefined = opts.fromBlock;
+  let busy = false, stopped = false;
+  const tick = async () => {
+    if (busy || stopped) return; busy = true;
+    try {
+      const head: bigint = await client.getBlockNumber();
+      if (next === undefined) next = head + 1n;
+      if (next > head) return;
+      const logs = await client.getLogs({ address: opts.protect, event: protectPaidEvent, fromBlock: next, toBlock: head });
+      for (const log of logs) {
+        const ts = Number((await client.getBlock({ blockNumber: log.blockNumber })).timestamp);
+        const a = log.args;
+        await opts.onPaid({ id: a.id, merchant: a.merchant, buyer: a.buyer, token: a.token, amount: a.amount, bonded: a.bonded, windowEnd: Number(a.windowEnd), ref: a.ref, txHash: log.transactionHash, blockNumber: log.blockNumber, timestamp: ts });
       }
       next = head + 1n;
     } catch (e: any) { opts.onError?.(e); } finally { busy = false; }
