@@ -4,6 +4,23 @@ pragma solidity 0.8.28;
 import {Test} from 'forge-std/Test.sol';
 import {IERC20} from '@oz/token/ERC20/IERC20.sol';
 import {NorenProtect} from '../src/NorenProtect.sol';
+import {ERC20} from '@oz/token/ERC20/ERC20.sol';
+import {ReentrancyGuard} from '@oz/utils/ReentrancyGuard.sol';
+
+/// @dev An attacker's token: on every transfer it calls back into NorenProtect (whatever call `hook` holds).
+contract ReentrantToken is ERC20 {
+  address public target;
+  bytes public hook;
+  constructor() ERC20('Hostile', 'HOST') { _mint(msg.sender, 1e30); }
+  function arm(address target_, bytes calldata hook_) external { target = target_; hook = hook_; }
+  function _update(address from, address to, uint256 value) internal override {
+    super._update(from, to, value);
+    if (target != address(0) && hook.length != 0) {
+      (bool ok, bytes memory ret) = target.call(hook);
+      if (!ok) assembly { revert(add(ret, 32), mload(ret)) } // bubble the guard's revert up
+    }
+  }
+}
 import {BaseMainnet as BM} from '../script/BaseMainnet.sol';
 
 /// @notice NorenProtect on a fork of Base mainnet (base-anvil): real USDC and a real Coinbase tokenized stock
@@ -213,7 +230,9 @@ contract NorenProtectTest is Test {
     bytes32 id = _pay();
     vm.prank(merchant);
     protect.publishUsage(id, 30, 100, keccak256('30 of 100 credits: render receipts'));
-    _dispute(id);
+    uint8 unused = protect.REASON_UNUSED_CREDITS();
+    vm.prank(buyer);
+    protect.openDispute(id, unused, EVIDENCE);
     assertEq(protect.payment(id).claim, 84e6, '70% unused');
     uint256 b0 = usdc.balanceOf(buyer);
     uint256 m0 = usdc.balanceOf(merchant);
@@ -401,5 +420,107 @@ contract NorenProtectTest is Test {
     vm.prank(buyer);
     vm.expectRevert(NorenProtect.NoTerms.selector);
     protect.pay(stranger, BM.USDC, PRICE, buyer, bytes32(0));
+  }
+
+  // ---------------------------------------------------------------- security pass (Nov 24)
+
+  /// P1: a merchant can't block a "not delivered" dispute by reporting every credit as used. Usage only limits a
+  /// dispute about unused credits; any other reason claims the whole payment and the arbiter decides.
+  function test_Attack_UsageCannotBlockANotDeliveredDispute() public {
+    bytes32 id = _pay();
+    vm.prank(merchant);
+    protect.publishUsage(id, 100, 100, keccak256('all 100 credits used (they were not)'));
+    uint8 unused = protect.REASON_UNUSED_CREDITS();
+    vm.prank(buyer);
+    vm.expectRevert(NorenProtect.BadAmount.selector);
+    protect.openDispute(id, unused, EVIDENCE); // nothing unused to claim on that reason
+    vm.prank(buyer);
+    protect.openDispute(id, 0, EVIDENCE); // not delivered
+    assertEq(protect.payment(id).claim, PRICE, 'a not-delivered dispute claims the whole payment');
+    vm.warp(protect.payment(id).disputedAt + 48 hours + 1);
+    uint256 b0 = usdc.balanceOf(buyer);
+    protect.resolveByDefault(id);
+    assertEq(usdc.balanceOf(buyer) - b0, PRICE, 'silent merchant: the buyer gets everything back');
+  }
+
+  /// P2: dust payments can't pad a merchant's public record once it sets a minimum.
+  function test_Attack_DustPaymentsCannotPadTheRecord() public {
+    vm.prank(merchant);
+    protect.setMinimum(BM.USDC, 1e6);
+    _fund(BM.USDC, stranger, 10e6);
+    vm.startPrank(stranger);
+    usdc.approve(address(protect), type(uint256).max);
+    vm.expectRevert(NorenProtect.BadAmount.selector);
+    protect.pay(merchant, BM.USDC, 1, stranger, bytes32(0));
+    vm.stopPrank();
+    (uint64 payments,,,,,,) = protect.record(merchant);
+    assertEq(payments, 0, 'the dust payment never counted');
+    assertEq(protect.minAmount(merchant, BM.USDC), 1e6);
+    assertEq(protect.minAmount(stranger, BM.USDC), 0, 'a minimum is per merchant');
+    _pay(); // a real payment still goes through
+    (payments,,,,,,) = protect.record(merchant);
+    assertEq(payments, 1);
+  }
+
+  /// P3: a token that calls back into NorenProtect from its transfer can't re-enter release, refunds or bond moves.
+  function test_Attack_ReentrantTokenCannotReenter() public {
+    ReentrantToken t = new ReentrantToken();
+    t.transfer(buyer, 1_000e18);
+    vm.prank(buyer);
+    t.approve(address(protect), type(uint256).max);
+    vm.startPrank(buyer);
+    bytes32 a = protect.pay(merchant, address(t), 100e18, buyer, bytes32(0));
+    bytes32 b = protect.pay(merchant, address(t), 100e18, buyer, bytes32(0));
+    bytes32 c = protect.pay(merchant, address(t), 100e18, buyer, bytes32(0));
+    protect.openDispute(c, 0, EVIDENCE);
+    vm.stopPrank();
+    // a refund paid in the hostile token tries to re-enter withdrawBond: refused
+    t.arm(address(protect), abi.encodeCall(NorenProtect.withdrawBond, (address(t), 1)));
+    vm.prank(merchant);
+    vm.expectRevert(ReentrancyGuard.ReentrancyGuardReentrantCall.selector);
+    protect.refund(c);
+    t.arm(address(0), '');
+    vm.prank(merchant);
+    protect.refund(c); // without the hook the same refund works
+    assertEq(uint8(protect.payment(c).state), uint8(NorenProtect.State.Refunded));
+    // releasing `a` pays the merchant in the hostile token, whose hook tries to release `b` in the same call
+    vm.warp(protect.payment(a).windowEnd);
+    t.arm(address(protect), abi.encodeCall(NorenProtect.release, (b)));
+    vm.expectRevert(ReentrancyGuard.ReentrancyGuardReentrantCall.selector);
+    protect.release(a);
+    t.arm(address(0), '');
+    protect.release(a);
+    protect.release(b);
+    assertEq(t.balanceOf(merchant), 200e18, 'both released once each');
+  }
+
+  /// Access control in one place: only the merchant publishes usage, contests or refunds; only the buyer disputes;
+  /// only the payment's arbiter rules; a minimum only binds the merchant that set it.
+  function test_Attack_AccessControl() public {
+    bytes32 id = _pay();
+    vm.startPrank(stranger);
+    vm.expectRevert(NorenProtect.NotMerchant.selector);
+    protect.publishUsage(id, 1, 10, bytes32(0));
+    vm.expectRevert(NorenProtect.NotBuyer.selector);
+    protect.openDispute(id, 0, EVIDENCE);
+    vm.stopPrank();
+    _dispute(id);
+    vm.startPrank(stranger);
+    vm.expectRevert(NorenProtect.NotMerchant.selector);
+    protect.contest(id, bytes32(0));
+    vm.expectRevert(NorenProtect.NotMerchant.selector);
+    protect.refund(id);
+    vm.stopPrank();
+    vm.prank(buyer);
+    vm.expectRevert(NorenProtect.NotMerchant.selector);
+    protect.contest(id, bytes32(0));
+    vm.prank(merchant);
+    protect.contest(id, bytes32(0));
+    vm.prank(buyer);
+    vm.expectRevert(NorenProtect.NotArbiter.selector);
+    protect.rule(id, PRICE);
+    vm.prank(stranger);
+    protect.setMinimum(BM.USDC, type(uint256).max);
+    assertEq(protect.minAmount(merchant, BM.USDC), 0, 'a stranger can\'t set the merchant\'s minimum');
   }
 }

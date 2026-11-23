@@ -5,6 +5,23 @@ import {IERC20} from '@oz/token/ERC20/IERC20.sol';
 import {MessageHashUtils} from '@oz/utils/cryptography/MessageHashUtils.sol';
 import {NorenGifts, IAaveV3Pool, IGiftLiquidity} from '../src/NorenGifts.sol';
 import {IB20Asset} from '../src/interfaces/IB20Asset.sol';
+import {ERC20} from '@oz/token/ERC20/ERC20.sol';
+import {ReentrancyGuard} from '@oz/utils/ReentrancyGuard.sol';
+
+/// @dev An attacker's token whose transfer calls back into NorenGifts (whatever call `hook` holds).
+contract HostileGiftToken is ERC20 {
+  address public target;
+  bytes public hook;
+  constructor() ERC20('Hostile', 'HOST') { _mint(msg.sender, 1e30); }
+  function arm(address target_, bytes calldata hook_) external { target = target_; hook = hook_; }
+  function _update(address from, address to, uint256 value) internal override {
+    super._update(from, to, value);
+    if (target != address(0) && hook.length != 0) {
+      (bool ok, bytes memory ret) = target.call(hook);
+      if (!ok) assembly { revert(add(ret, 32), mload(ret)) }
+    }
+  }
+}
 import {NorenLiquidity} from '../src/NorenLiquidity.sol';
 import {ISwapVMRouter} from '../src/interfaces/IAquaSwapVM.sol';
 import {BaseMainnet as BM} from '../script/BaseMainnet.sol';
@@ -449,5 +466,40 @@ contract NorenGiftsTest is BaseFork {
     gifts.closeStocking{gas: 900_000}(id);
     gifts.closeStocking(id);
     assertGt(nvda.balanceOf(friend), 0, 'with enough gas the pot buys NVDAc');
+  }
+
+  /// Security pass: a gift in a hostile token can't re-enter NorenGifts from its transfer (open, refunds).
+  function test_Attack_HostileTokenGiftCannotReenter() public {
+    HostileGiftToken t = new HostileGiftToken();
+    t.transfer(giver, 1_000e18);
+    vm.startPrank(giver);
+    t.approve(address(gifts), type(uint256).max);
+    uint256 a = gifts.giftTimeLock(address(t), 10e18, uint64(block.timestamp), uint64(block.timestamp + 30 days), friend, address(0));
+    // gift b's recipient is the token itself, so its hook can call open(b) as the recipient during open(a)
+    uint256 b = gifts.giftTimeLock(address(t), 10e18, uint64(block.timestamp), uint64(block.timestamp + 30 days), address(t), address(0));
+    vm.stopPrank();
+    t.arm(address(gifts), abi.encodeCall(NorenGifts.open, (b, false, 0)));
+    vm.prank(friend);
+    vm.expectRevert(ReentrancyGuard.ReentrancyGuardReentrantCall.selector);
+    gifts.open(a, false, 0);
+    t.arm(address(0), '');
+    vm.prank(friend);
+    gifts.open(a, false, 0);
+    assertEq(t.balanceOf(friend), 10e18, 'without the hook the gift opens normally');
+  }
+
+  /// Security pass: opening a stock gift as USDC enforces the recipient's floor (the apps pass the Chainlink value
+  /// less 5%), so a bad fill can't pay out less.
+  function test_OpenAsUsdcEnforcesTheFloor() public {
+    _shipMaker(maker, BM.NVDA, 10_000e6, 50, 80, 3);
+    vm.prank(giver);
+    uint256 id = gifts.giftTimeLock(BM.NVDA, 1e8, uint64(block.timestamp), uint64(block.timestamp + 30 days), friend, address(0));
+    uint256 usd6 = oracle.price(BM.NVDA).usd8 / 100;
+    vm.prank(friend);
+    vm.expectRevert();
+    gifts.open(id, true, usd6 * 2); // a floor above any honest fill reverts
+    vm.prank(friend);
+    gifts.open(id, true, (usd6 * 95) / 100);
+    assertGe(usdc.balanceOf(friend), (usd6 * 95) / 100, 'paid at least the floor');
   }
 }

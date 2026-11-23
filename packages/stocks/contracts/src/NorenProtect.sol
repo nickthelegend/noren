@@ -28,6 +28,9 @@ contract NorenProtect is ReentrancyGuard {
   uint64 public constant MAX_WINDOW = 30 days;
   uint16 public constant MAX_PENALTY_BPS = 5_000;
   uint256 internal constant BPS = 10_000;
+  /// @notice Dispute reason codes the apps use: 0 not delivered, 1 not as described, 2 unused prepaid credits,
+  /// 3 charged twice, 4 other. Only reason 2 is about usage, so only it is limited to the unused share.
+  uint8 public constant REASON_UNUSED_CREDITS = 2;
 
   enum State { None, Held, Disputed, Contested, Released, Refunded }
 
@@ -73,9 +76,13 @@ contract NorenProtect is ReentrancyGuard {
   mapping(address merchant => mapping(address token => uint256)) public slashed;
   mapping(address merchant => Record) public record;
   mapping(bytes32 id => Payment) internal _payments;
+  /// @notice The smallest protected payment a merchant accepts per token (0 = any). Stops dust payments padding the
+  /// merchant's public record with cheap disputes and defaults.
+  mapping(address merchant => mapping(address token => uint256)) public minAmount;
   uint256 public nonce;
 
   event TermsSet(address indexed merchant, address arbiter, uint64 window, uint16 penaltyBps, bool bondMode);
+  event MinimumSet(address indexed merchant, address indexed token, uint256 minAmount);
   event BondStaked(address indexed merchant, address indexed token, uint256 amount);
   event BondWithdrawn(address indexed merchant, address indexed token, uint256 amount);
   event Paid(bytes32 indexed id, address indexed merchant, address indexed buyer, address token, uint256 amount, bool bonded, uint64 windowEnd, bytes32 ref);
@@ -115,6 +122,12 @@ contract NorenProtect is ReentrancyGuard {
     emit TermsSet(msg.sender, arbiter, window, penaltyBps, bondMode);
   }
 
+  /// @notice The smallest protected payment this merchant accepts in `token` (0 = any).
+  function setMinimum(address token, uint256 amount) external {
+    minAmount[msg.sender][token] = amount;
+    emit MinimumSet(msg.sender, token, amount);
+  }
+
   function stakeBond(address token, uint256 amount) external nonReentrant {
     if (amount == 0) revert BadAmount();
     uint256 before = IERC20(token).balanceOf(address(this));
@@ -143,7 +156,7 @@ contract NorenProtect is ReentrancyGuard {
   function pay(address merchant, address token, uint128 amount, address buyer, bytes32 ref) external nonReentrant returns (bytes32 id) {
     Terms memory t = terms[merchant];
     if (t.arbiter == address(0)) revert NoTerms();
-    if (amount == 0 || buyer == address(0) || buyer == merchant) revert BadAmount();
+    if (amount == 0 || amount < minAmount[merchant][token] || buyer == address(0) || buyer == merchant) revert BadAmount();
     id = keccak256(abi.encode(block.chainid, address(this), ++nonce));
     bool bonded = t.bondMode && freeBond(merchant, token) >= amount;
     uint64 end = uint64(block.timestamp) + t.window;
@@ -179,14 +192,15 @@ contract NorenProtect is ReentrancyGuard {
 
   // ---------------------------------------------------------------- disputes
 
-  /// @notice The buyer disputes a payment inside its window. The claim is the whole payment, or its unused share
-  /// when the merchant published usage.
+  /// @notice The buyer disputes a payment inside its window. The claim is the whole payment; only a dispute about
+  /// unused prepaid credits (reason 2) is limited to the unused share the merchant published. A merchant can't block a
+  /// "not delivered" dispute by reporting everything as used: that report is exactly what the arbiter judges.
   function openDispute(bytes32 id, uint8 reason, bytes32 evidenceHash) external {
     Payment storage p = _payments[id];
     if (msg.sender != p.buyer) revert NotBuyer();
     if (p.state != State.Held) revert WrongState(p.state);
     if (block.timestamp >= p.windowEnd) revert WindowClosed();
-    uint256 claim = p.totalUnits == 0 ? p.amount : (uint256(p.amount) * (p.totalUnits - p.usedUnits)) / p.totalUnits;
+    uint256 claim = p.totalUnits == 0 || reason != REASON_UNUSED_CREDITS ? p.amount : (uint256(p.amount) * (p.totalUnits - p.usedUnits)) / p.totalUnits;
     if (claim == 0) revert BadAmount();
     p.claim = uint128(claim);
     p.disputedAt = uint64(block.timestamp);
