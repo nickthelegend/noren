@@ -11,7 +11,7 @@ import { useApp } from "../../src/state/AppProvider";
 
 const TABS: Record<string, { label: string; on: keyof typeof Ionicons.glyphMap; off: keyof typeof Ionicons.glyphMap }> = {
   index: { label: "Home", on: "home", off: "home-outline" },
-  pay: { label: "Pay", on: "scan-circle", off: "scan-circle-outline" },
+  pay: { label: "Pay", on: "wallet", off: "wallet-outline" },
   gifts: { label: "Gifts", on: "gift", off: "gift-outline" },
   disputes: { label: "Disputes", on: "shield-checkmark", off: "shield-checkmark-outline" },
 };

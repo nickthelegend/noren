@@ -139,7 +139,7 @@ export default function Gifts() {
 
 function GiftCard({ g, now, from, onPress }: { g: Gift; now: number; from: string | null; onPress: () => void }) {
   const { hold } = useApp();
-  const { earnings } = useGiftEarnings(g);
+  const { earnings, error: earningsError } = useGiftEarnings(g);
   const sym = symOf(g.token);
   const isStock = g.token.toLowerCase() !== USDC.toLowerCase();
   const u = g.opened || g.refunded ? g.amount : g.value || g.amount;
@@ -166,7 +166,7 @@ function GiftCard({ g, now, from, onPress }: { g: Gift; now: number; from: strin
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1 }}>
             <Ionicons name={isStock ? "trending-up" : "leaf-outline"} size={14} color={color.ok} />
             <Text size={13} weight="bold" color={color.ok} numberOfLines={1}>
-              {earnings?.kind === "interest" ? `+${usdcFine(earnings.amount)} interest · variable` : earnings?.kind === "dividends" ? fmtGain(earnings.pct) : "…"}
+              {earnings?.kind === "interest" ? `+${usdcFine(earnings.amount)} interest · variable` : earnings?.kind === "dividends" ? `${fmtGain(earnings.pct)} in dividends` : earningsError ? "Earnings unavailable" : "Reading earnings…"}
             </Text>
           </View>
           <Text size={13} weight="bold" color={color.kakiInk}>
