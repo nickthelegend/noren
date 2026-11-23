@@ -79,7 +79,9 @@ export async function deployStack(rpcUrl: string, deployer: Address, opts: Deplo
   const account = opts.key ? privateKeyToAccount(opts.key) : deployer;
   if (opts.key && (account as any).address.toLowerCase() !== deployer.toLowerCase()) throw new Error('NOREN_DEPLOYER_KEY does not match the deployer address');
   const wallet: any = createWalletClient({ chain, account, transport: http(rpcUrl) });
-  const deploymentBlock = await client.getBlockNumber();
+  // The first block the contracts can be in. On a fork this also keeps log scans off the fork block itself, whose logs
+  // Anvil would fetch from the upstream RPC on every scan.
+  const deploymentBlock = (await client.getBlockNumber()) + 1n;
   const steps: DeployStep[] = [];
   async function settle(name: string, hash: Hex): Promise<TransactionReceipt> {
     const receipt: TransactionReceipt = await client.waitForTransactionReceipt({ hash, timeout: 180_000 });
