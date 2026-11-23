@@ -11,6 +11,7 @@
     "dev:stack": "sh scripts/dev-stack.sh",
     "dev:all": "sh scripts/dev-all.sh",
     "deploy:base:dry": "tsx scripts/deploy-base.ts --dry-run",
+    "deploy:all:dry": "tsx scripts/deploy-all.ts --dry-run",
     "deploy:base": "tsx scripts/deploy-base.ts",
     "test": "pnpm exec vitest run",
     "build:contracts": "cd packages/contracts && forge build --skip 'test/**'"

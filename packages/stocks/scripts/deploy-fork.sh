@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Deploy Noren to the local Base mainnet fork (port 8720) and seed demo balances.
 # Uses Anvil's published dev keys, which are only acceptable on a disposable local fork.
-# Prints the addresses and writes packages/stocks/.fork/deployment.json.
+# Prints the addresses and writes packages/stocks/.fork/deployment.json (NOREN_DEPLOYMENT_OUT to write elsewhere).
+# NOREN_DEMO=0 (the mainnet dry run, scripts/deploy-all.ts) skips the demo customer's balances and the demo merchant;
+# the contracts, the lender pool and the Aqua maker are deployed and seeded either way.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PORT="${NOREN_BASE_FORK_PORT:-8720}"
@@ -79,6 +81,8 @@ for H in "$POOL_MANAGER" "$STOCK_HOLDER"; do
 done
 send_from() { cast send --rpc-url "$RPC" --unlocked --from "$1" "$2" 'transfer(address,uint256)' "$3" "$4" --json | jq -r .transactionHash; }
 TX_LP_FUND=$(send_from $POOL_MANAGER $USDC $OWNER 250000000000)
+TX_CUST_USDC=""; TX_CUST_NVDA=""; TX_CUST_TSLA=""; TX_CUST_AAPL=""
+if [ "${NOREN_DEMO:-1}" = 1 ]; then
 TX_CUST_USDC=$(send_from $POOL_MANAGER $USDC $CUSTOMER 5000000000)
 TX_CUST_NVDA=$(send_from $STOCK_HOLDER $NVDA $CUSTOMER 2000000000)
 TX_CUST_TSLA=$(send_from $STOCK_HOLDER $TSLA $CUSTOMER 1000000000)
@@ -87,6 +91,7 @@ TX_CUST_AAPL=$(send_from $STOCK_HOLDER $AAPL $CUSTOMER 1000000000)
 for T in 0xb2000000000000000000002D0BA3164cc74f58B7 0xb2000000000000000000008bC8786B856E61707C 0xB200000000000000000000Ab99cFa739E253872B 0xb200000000000000000000d9192b6B456483C2E8 0xb2000000000000000000004884b426556b92883d; do
   send_from $STOCK_HOLDER $T $CUSTOMER 1000000000 >/dev/null
 done
+fi
 TX_MAKER_USDC=$(send_from $POOL_MANAGER $USDC $MAKER 100000000000)
 for H in "$POOL_MANAGER" "$STOCK_HOLDER"; do cast rpc --rpc-url "$RPC" anvil_stopImpersonatingAccount "$H" >/dev/null; done
 cast send --rpc-url "$RPC" --private-key "$OWNER_KEY" $USDC 'approve(address,uint256)' "$VAULT" 250000000000 >/dev/null
@@ -102,6 +107,8 @@ fi
 # Buyer protection demo (fork only): the demo merchant (Anvil #2) takes protected payments in bond mode with a
 # 7-day window, a 10% penalty on lost disputes and Anvil #6 as its named arbiter, and stakes a 1,000 USDC bond.
 ARBITER=0x976EA74026E726554dB657fA54763abd0C3a0aa9
+TX_PROTECT_BOND=""
+if [ "${NOREN_DEMO:-1}" = 1 ]; then
 cast rpc --rpc-url "$RPC" anvil_impersonateAccount "$MERCHANT" >/dev/null
 cast send --rpc-url "$RPC" --unlocked --from "$MERCHANT" "$PROTECT" 'setTerms(address,uint64,uint16,bool)' "$ARBITER" 604800 1000 true >/dev/null
 cast rpc --rpc-url "$RPC" anvil_impersonateAccount "$POOL_MANAGER" >/dev/null
@@ -110,9 +117,11 @@ cast rpc --rpc-url "$RPC" anvil_stopImpersonatingAccount "$POOL_MANAGER" >/dev/n
 cast send --rpc-url "$RPC" --unlocked --from "$MERCHANT" $USDC 'approve(address,uint256)' "$PROTECT" 1000000000 >/dev/null
 TX_PROTECT_BOND=$(cast send --rpc-url "$RPC" --unlocked --from "$MERCHANT" "$PROTECT" 'stakeBond(address,uint256)' $USDC 1000000000 --json | jq -r .transactionHash)
 cast rpc --rpc-url "$RPC" anvil_stopImpersonatingAccount "$MERCHANT" >/dev/null
+fi
 
-mkdir -p "$ROOT/.fork"
-cat >"$ROOT/.fork/deployment.json" <<JSON
+OUT_FILE="${NOREN_DEPLOYMENT_OUT:-$ROOT/.fork/deployment.json}"
+mkdir -p "$(dirname "$OUT_FILE")"
+cat >"$OUT_FILE" <<JSON
 {
   "network": "base-mainnet-fork",
   "chainId": 8453,
@@ -151,4 +160,4 @@ cat >"$ROOT/.fork/deployment.json" <<JSON
   "seedTxs": {"lpFund": "$TX_LP_FUND", "lpDeposit": "$TX_LP_DEPOSIT", "customerUsdc": "$TX_CUST_USDC", "customerNvda": "$TX_CUST_NVDA", "customerTsla": "$TX_CUST_TSLA", "customerAapl": "$TX_CUST_AAPL", "makerUsdc": "$TX_MAKER_USDC"}
 }
 JSON
-cat "$ROOT/.fork/deployment.json"
+cat "$OUT_FILE"

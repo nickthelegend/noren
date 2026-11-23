@@ -18,6 +18,14 @@ Put the keys in `.env.base-deployer` (gitignored): `NOREN_DEPLOYER_KEY`, and opt
 
 ## 1. Dry run on a fork (no money)
 
+The whole deploy in one command:
+
+```sh
+pnpm deploy:all:dry   # every contract, 51 on-chain checks, the first merchant seeded, the measured cost; writes docs/DEPLOYMENT.md
+```
+
+The per-part dry runs below remain for rehearsing one piece at a time.
+
 ```sh
 NOREN_DEPLOYER_ADDRESS=0x<deployer> pnpm deploy:base:dry
 ```

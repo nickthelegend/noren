@@ -109,6 +109,32 @@ signed webhook.
 | World ID, 0G second opinion | Coinbase Verifications (EAS on Base); the deterministic underwriter alone |
 | — | US block (geo + confirmation + Verified Country) |
 
+## Deployment
+
+| Contract | Base mainnet | Fork dry run (Nov 24) |
+|---|---|---|
+| NorenCheckout | pending: needs a funded deployer | `0x966a7ee5…2611` |
+| NorenGateway | pending: needs a funded deployer | `0xBd999bab…6850` |
+| NorenCredit | pending: needs a funded deployer | `0x860FBa15…eA29` |
+| NorenCreditLine | pending: needs a funded deployer | `0x1c3988c6…17f2` |
+| NorenLiquidity | pending: needs a funded deployer | `0x72c59d5e…0441` |
+| NorenAssetOracle | pending: needs a funded deployer | `0x389F19c1…c301` |
+| NorenProtect | pending: needs a funded deployer | `0x62509411…ab19` |
+| NorenUmaArbiter | pending: needs a funded deployer | `0x06eaCdD3…FC99` |
+| NorenGifts | pending: needs a funded deployer | `0x52eb7206…d86E` |
+| NorenBorrow | pending: needs a funded deployer | `0x009FF5Ba…260F` |
+| NorenVault | pending: needs a funded deployer | `0xC0579cE3…BfcD` |
+
+**Base mainnet: pending, needs a funded deployer** (`NOREN_DEPLOYER_KEY`) and `NOREN_BASE_MAINNET_APPROVED=yes`. Nothing is
+on mainnet yet.
+
+`pnpm deploy:all:dry` rehearses the whole deploy in one run on a fresh fork of Base mainnet:
+- deploys every contract (all 21 in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md));
+- verifies every constructor argument and cross-contract wire on-chain (51/51 checks);
+- sets the sequencer feed;
+- seeds the first merchant (store, NorenProtect terms with UMA as arbiter, a minimum and a 500 USDC bond);
+- measures the deployer's cost: 90 transactions, 81.5M gas, about 0.00049 ETH at today's Base gas price.
+
 ## Honest limits
 
 - **Runs on a fork today.** Everything above runs on a local fork of Base mainnet with real Base state. Nothing is
