@@ -6,6 +6,7 @@ import { Mark } from "../../src/ui/Logo";
 import { Spot, useTour } from "../../src/ui/Tour";
 import { color, radius } from "../../src/ui/theme";
 import { useApp } from "../../src/state/AppProvider";
+import { useChainNow } from "../../src/state/useChainNow";
 import { usePullRefresh } from "../../src/state/usePullRefresh";
 import { countdown, day, units } from "../../src/lib/format";
 import { statusLabel } from "../../src/lib/disputes";
@@ -20,11 +21,7 @@ export default function Disputes() {
   const router = useRouter();
   const app = useApp();
   const pull = usePullRefresh(app.refresh);
-  const [now, setNow] = useState(Math.floor(Date.now() / 1000));
-  useEffect(() => {
-    const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
-    return () => clearInterval(t);
-  }, []);
+  const now = useChainNow();
   useTour("disputes", TOUR, !!app.cfg);
   const list = app.protectedPayments;
   const active = (list ?? []).filter((p) => p.state === "Disputed" || p.state === "Contested");

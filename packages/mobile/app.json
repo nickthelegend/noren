@@ -11,7 +11,9 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "fun.noren.app",
-      "infoPlist": { "NSCameraUsageDescription": "Noren uses the camera to scan payment and claim QR codes." }
+      "infoPlist": {
+        "NSCameraUsageDescription": "Noren uses the camera to scan payment and claim QR codes."
+      }
     },
     "android": {
       "package": "fun.noren.app",
@@ -21,7 +23,10 @@
         "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false,
-      "permissions": ["android.permission.CAMERA", "android.permission.VIBRATE"],
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.VIBRATE"
+      ],
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
@@ -30,15 +35,33 @@
         "android.permission.RECORD_AUDIO"
       ]
     },
-    "web": { "favicon": "./assets/favicon.png" },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
     "plugins": [
       "expo-router",
       "expo-secure-store",
       "expo-font",
-      ["expo-camera", { "cameraPermission": "Noren uses the camera to scan payment and claim QR codes.", "recordAudioAndroid": false }],
-      ["expo-splash-screen", { "image": "./assets/splash-icon.png", "imageWidth": 160, "backgroundColor": "#f4efe4" }],
-      "./plugins/with-space-safe-paths"
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Noren uses the camera to scan payment and claim QR codes.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "backgroundColor": "#f4efe4"
+        }
+      ],
+      "./plugins/with-space-safe-paths",
+      "./plugins/with-local-http"
     ],
-    "experiments": { "typedRoutes": false }
+    "experiments": {
+      "typedRoutes": false
+    }
   }
 }

@@ -7,6 +7,7 @@ import { Mark } from "../../src/ui/Logo";
 import { Spot, useTour } from "../../src/ui/Tour";
 import { color, radius, shadow } from "../../src/ui/theme";
 import { useApp } from "../../src/state/AppProvider";
+import { useChainNow } from "../../src/state/useChainNow";
 import { usePullRefresh } from "../../src/state/usePullRefresh";
 import { readActivity, type Activity } from "../../src/chain/activity";
 import { ago, countdown, short, units, usd8, usdc } from "../../src/lib/format";
@@ -30,7 +31,7 @@ export default function Home() {
   const pull = usePullRefresh(app.refresh);
   const [acts, setActs] = useState<Activity[] | null>(null);
   const [actErr, setActErr] = useState<string | null>(null);
-  const now = Math.floor(Date.now() / 1000);
+  const now = useChainNow(5000);
 
   useEffect(() => {
     if (!oc || !cfg) return;
@@ -206,7 +207,7 @@ export default function Home() {
               title={x.name}
               meta={`${x.sym}c · $${usd8(x.price8)}`}
               right={x.balance > 0n ? `$${usd8(x.value8)}` : "–"}
-              rightMeta={x.balance > 0n ? `${units(x.balance, STOCK_DECIMALS, 4)} shares` : "none held"}
+              rightMeta={x.balance > 0n ? `${units(x.balance, STOCK_DECIMALS, 4)} ${x.balance === 10n ** BigInt(STOCK_DECIMALS) ? "share" : "shares"}` : "none held"}
             />
           ))
         )}

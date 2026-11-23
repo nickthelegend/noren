@@ -37,6 +37,16 @@ npm run android        # expo run:android: builds the dev client and starts Metr
 The emulator reaches the Mac's loopback at `10.0.2.2`; the app rewrites `127.0.0.1` / `localhost` in every URL the
 server publishes (RPC, underwriter) to `10.0.2.2`. A debug build allows plain `http://` to the dev stack.
 
+A test APK (release build, signed with the debug keystore, for the fork only):
+
+```bash
+NOREN_ALLOW_HTTP=1 npx expo prebuild --platform android --no-install    # fork builds may use plain http to the dev stack
+cd android && EXPO_PUBLIC_NOREN_API=http://10.0.2.2:8794 ./gradlew assembleRelease
+# android/app/build/outputs/apk/release/app-release.apk
+```
+
+Without `NOREN_ALLOW_HTTP=1` (any mainnet build) the app is HTTPS-only.
+
 ## Environment
 
 | Variable | Default | What |

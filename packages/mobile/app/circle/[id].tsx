@@ -12,6 +12,7 @@ import { Button, Card, Chip, ErrorBlock, IconWell, KV, Row, SectionTitle, SheetH
 import { Mark } from "../../src/ui/Logo";
 import { color, gutter, radius, shadow } from "../../src/ui/theme";
 import { useApp } from "../../src/state/AppProvider";
+import { useChainNow } from "../../src/state/useChainNow";
 import { useToast } from "../../src/ui/Toast";
 import { useWallet, explainError } from "../../src/wallet/WalletProvider";
 import {
@@ -55,7 +56,7 @@ export default function CircleScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [tx, setTx] = useState<{ label: string; hash: Hex } | null>(null);
   const [us, setUs] = useState(false);
-  const [now, setNow] = useState(Math.floor(Date.now() / 1000));
+  const now = useChainNow();
 
   const load = async () => {
     if (!oc || cid === null) return;
@@ -77,8 +78,6 @@ export default function CircleScreen() {
   }, [oc, cid, app.tick]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     geoCountry().then((g) => setUs(g === "US"));
-    const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
-    return () => clearInterval(t);
   }, []);
 
   const run = async (label: string, f: () => Promise<Hex>) => {

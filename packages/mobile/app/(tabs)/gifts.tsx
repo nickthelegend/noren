@@ -7,6 +7,7 @@ import { Mark } from "../../src/ui/Logo";
 import { Spot, useTour } from "../../src/ui/Tour";
 import { color, radius, shadow } from "../../src/ui/theme";
 import { useApp } from "../../src/state/AppProvider";
+import { useChainNow } from "../../src/state/useChainNow";
 import { giftStatus, giftsDeployed, myCircles, myGifts, type Circle, type Gift } from "../../src/chain/gifts";
 import { decimalsOf, symOf } from "../../src/chain/onchain";
 import { day, units, usdc } from "../../src/lib/format";
@@ -40,7 +41,7 @@ export default function Gifts() {
     };
   }, [oc, deployed, tick]);
 
-  const now = Math.floor(Date.now() / 1000);
+  const now = useChainNow(5000);
   return (
     <Screen title="Gifts">
       {cfg && !deployed ? <ErrorBlock message="Setup required: NorenGifts not deployed (config.credit.gifts is missing from the Noren server's /config)" /> : null}

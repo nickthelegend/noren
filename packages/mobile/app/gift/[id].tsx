@@ -9,6 +9,7 @@ import { Button, Card, Chip, ErrorBlock, Headline, KV, SheetHeader, Skeleton, St
 import { Mark } from "../../src/ui/Logo";
 import { color, gutter, radius, shadow } from "../../src/ui/theme";
 import { useApp } from "../../src/state/AppProvider";
+import { useChainNow } from "../../src/state/useChainNow";
 import { useWallet, explainError } from "../../src/wallet/WalletProvider";
 import { useToast } from "../../src/ui/Toast";
 import { claimGift, giftKey, giftStatus, openGift, readGift, refundUnclaimed, type Gift } from "../../src/chain/gifts";
@@ -32,7 +33,7 @@ export default function GiftScreen() {
   const [tx, setTx] = useState<{ label: string; hash: Hex } | null>(null);
   const [us, setUs] = useState(false);
   const [asUsdc, setAsUsdc] = useState(false);
-  const [now, setNow] = useState(Math.floor(Date.now() / 1000));
+  const now = useChainNow();
   const [key, setKey] = useState<Hex | null>(claimKeyFrom(k ?? ""));
   const gid = /^\d+$/.test(id ?? "") ? BigInt(id!) : null;
 
@@ -48,8 +49,6 @@ export default function GiftScreen() {
       if (c === "US") (setUs(true), setAsUsdc(true));
     });
     if (!key && gid !== null) giftKey(gid).then((x) => x && setKey(x));
-    const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
-    return () => clearInterval(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const run = async (label: string, f: () => Promise<Hex>) => {

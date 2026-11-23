@@ -11,6 +11,7 @@ import { Button, Card, Chip, ErrorBlock, KV, Row, SheetHeader, Skeleton, Tag, Te
 import { Mark } from "../../src/ui/Logo";
 import { color, font, gutter, radius, shadow } from "../../src/ui/theme";
 import { useApp } from "../../src/state/AppProvider";
+import { useChainNow } from "../../src/state/useChainNow";
 import { useToast } from "../../src/ui/Toast";
 import { explainError } from "../../src/wallet/WalletProvider";
 import { DISPUTE_REASONS, evidenceHash, openDispute, protectTimeline, protectedPayment, resolveByDefault, type ProtectedPayment } from "../../src/chain/protect";
@@ -26,7 +27,7 @@ export default function Dispute() {
   const toast = useToast();
   const [p, setP] = useState<ProtectedPayment | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [now, setNow] = useState(Math.floor(Date.now() / 1000));
+  const now = useChainNow();
   const [reason, setReason] = useState<number | null>(null);
   const [evidence, setEvidence] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -40,10 +41,6 @@ export default function Dispute() {
       .catch((e) => setErr(explainError(e)));
   };
   useEffect(load, [oc, protect, id, app.tick]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
-    return () => clearInterval(t);
-  }, []);
 
   const run = async (label: string, f: () => Promise<Hex>) => {
     setBusy(label);
