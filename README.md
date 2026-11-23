@@ -110,6 +110,14 @@ signed webhook.
 | World ID, 0G second opinion | Coinbase Verifications (EAS on Base); the deterministic underwriter alone |
 | — | US block (geo + confirmation + Verified Country) |
 
+## Built during the Quest
+
+Every commit is inside Base's Quest Period (Nov 5 – Dec 12, 2026; the first commit is Nov 5, 22:27 UTC):
+- `5e6448e..afd3322` (Nov 5–6) is the ETHGlobal build on Arc and Robinhood Chain;
+- `d4c1bcf..` (Nov 22 on) is the Base edition for this Quest.
+
+Details are in [HACKATHON_SUBMISSION_FORM.md](HACKATHON_SUBMISSION_FORM.md#what-was-built-during-the-quest-period-rules-62).
+
 ## Deployment
 
 | Contract | Base mainnet | Fork dry run (Nov 24) |
