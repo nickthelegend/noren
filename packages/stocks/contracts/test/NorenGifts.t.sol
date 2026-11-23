@@ -1,0 +1,291 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.28;
+
+import {IERC20} from '@oz/token/ERC20/IERC20.sol';
+import {MessageHashUtils} from '@oz/utils/cryptography/MessageHashUtils.sol';
+import {NorenGifts, IAaveV3Pool, IGiftLiquidity} from '../src/NorenGifts.sol';
+import {NorenLiquidity} from '../src/NorenLiquidity.sol';
+import {ISwapVMRouter} from '../src/interfaces/IAquaSwapVM.sol';
+import {BaseMainnet as BM} from '../script/BaseMainnet.sol';
+import {BaseFork} from './BaseFork.sol';
+
+/// @notice NorenGifts on a fork of Base mainnet: real USDC in the real Aave V3 pool on Base, real NVDAc (B20), the
+/// Chainlink feeds and Noren's 1inch Aqua makers on the official Aqua registry.
+contract NorenGiftsTest is BaseFork {
+  address internal constant AAVE_POOL = 0xA238Dd80C259a72e81d7e4664a9801593F98d1c5;
+  NorenGifts internal gifts;
+
+  address internal giver = makeAddr('giver');
+  address internal friend = makeAddr('friend');
+  address internal stranger = makeAddr('stranger');
+  address internal maker = makeAddr('giftMaker');
+  address internal linkKey;
+  uint256 internal linkPk;
+
+  function setUp() public override {
+    super.setUp();
+    gifts = new NorenGifts(usdc, IAaveV3Pool(AAVE_POOL), IGiftLiquidity(address(liquidity)), oracle);
+    (linkKey, linkPk) = makeAddrAndKey('linkKey');
+    _fund(BM.USDC, giver, 10_000e6);
+    _fund(BM.NVDA, giver, 5e8);
+    vm.startPrank(giver);
+    usdc.approve(address(gifts), type(uint256).max);
+    nvda.approve(address(gifts), type(uint256).max);
+    vm.stopPrank();
+  }
+
+  /// @dev An Aqua maker pegged to Chainlink with both sides: USDC to buy NVDAc and NVDAc inventory to sell.
+  function _shipTwoSidedMaker(uint256 usdcAmount, uint256 nvdaAmount) internal {
+    NorenLiquidity.PegTerms memory t = NorenLiquidity.PegTerms({bidSpreadBps: 50, askSpreadBps: 80, closedExtraBps: 300, minPriceUsd8: 0, maxPriceUsd8: 0, salt: 7});
+    _fund(BM.USDC, maker, usdcAmount);
+    _fund(BM.NVDA, maker, nvdaAmount);
+    (ISwapVMRouter.Order memory o,) = liquidity.buildOrder(maker, BM.NVDA, t);
+    address[] memory tokens = new address[](2);
+    tokens[0] = BM.USDC;
+    tokens[1] = BM.NVDA;
+    uint256[] memory amounts = new uint256[](2);
+    amounts[0] = usdcAmount;
+    amounts[1] = nvdaAmount;
+    vm.startPrank(maker);
+    usdc.approve(BM.AQUA, type(uint256).max);
+    nvda.approve(BM.AQUA, type(uint256).max);
+    aqua.ship(address(swapRouter), abi.encode(o), tokens, amounts);
+    liquidity.register(BM.NVDA, t);
+    vm.stopPrank();
+  }
+
+  function _sign(uint256 pk, bytes32 digest) internal pure returns (bytes memory) {
+    (uint8 v, bytes32 r, bytes32 s) = vm.sign(pk, digest);
+    return abi.encodePacked(r, s, v);
+  }
+
+  // ================================================================ time-lock gifts
+
+  function test_UsdcGiftEarnsAaveInterestUntilItOpens() public {
+    uint64 unlock = uint64(block.timestamp + 30 days);
+    vm.prank(giver);
+    uint256 id = gifts.giftTimeLock(BM.USDC, 1_000e6, unlock, uint64(block.timestamp + 365 days), friend, address(0));
+    assertEq(usdc.balanceOf(address(gifts)), 0, 'the USDC sits in Aave, not idle');
+    assertApproxEqAbs(gifts.giftValue(id), 1_000e6, 1);
+    vm.prank(friend);
+    vm.expectRevert(NorenGifts.Locked.selector);
+    gifts.open(id, false, 0);
+    vm.warp(unlock);
+    uint256 value = gifts.giftValue(id);
+    assertGt(value, 1_000e6, 'a month of real Aave V3 interest on Base');
+    vm.prank(friend);
+    gifts.open(id, false, 0);
+    assertApproxEqAbs(usdc.balanceOf(friend), value, 1);
+    vm.prank(friend);
+    vm.expectRevert(NorenGifts.AlreadyDone.selector);
+    gifts.open(id, false, 0);
+  }
+
+  function test_LinkGiftClaimBindsTheClaimerAndCannotBeFrontRun() public {
+    vm.prank(giver);
+    uint256 id = gifts.giftTimeLock(BM.NVDA, 1e8, uint64(block.timestamp), uint64(block.timestamp + 30 days), address(0), linkKey);
+    bytes memory sig = _sign(linkPk, gifts.claimDigest(id, friend));
+    // a stranger who sees the claim can't redirect it: the signature names the friend
+    vm.expectRevert(NorenGifts.BadSignature.selector);
+    gifts.claim(id, stranger, sig);
+    vm.prank(stranger);
+    gifts.claim(id, friend, sig); // anyone may relay it; it still goes to the friend
+    assertEq(gifts.gift(id).recipient, friend);
+    vm.expectRevert(NorenGifts.AlreadyDone.selector);
+    gifts.claim(id, friend, sig);
+    vm.prank(stranger);
+    vm.expectRevert(NorenGifts.NotRecipient.selector);
+    gifts.open(id, false, 0);
+    vm.prank(friend);
+    gifts.open(id, false, 0);
+    assertEq(nvda.balanceOf(friend), 1e8, '1 NVDAc, B20 dividends included through the multiplier');
+  }
+
+  function test_StockGiftOpensAsUsdcForAUsClaimant() public {
+    _shipMaker(maker, BM.NVDA, 10_000e6, 50, 80, 3);
+    vm.prank(giver);
+    uint256 id = gifts.giftTimeLock(BM.NVDA, 1e8, uint64(block.timestamp), uint64(block.timestamp + 30 days), friend, address(0));
+    uint256 usd8 = oracle.price(BM.NVDA).usd8;
+    vm.prank(friend);
+    gifts.open(id, true, 0);
+    assertEq(nvda.balanceOf(friend), 0, 'no stock delivered');
+    assertApproxEqRel(usdc.balanceOf(friend), usd8 / 100, 0.06e18, 'USDC at the Chainlink price less the maker spread');
+  }
+
+  function test_UnclaimedLinkGiftGoesBackToTheGiver() public {
+    vm.prank(giver);
+    uint256 id = gifts.giftTimeLock(BM.USDC, 500e6, uint64(block.timestamp), uint64(block.timestamp + 7 days), address(0), linkKey);
+    vm.prank(giver);
+    vm.expectRevert(NorenGifts.TooEarly.selector);
+    gifts.refundUnclaimed(id);
+    vm.prank(stranger);
+    vm.expectRevert(NorenGifts.NotGiver.selector);
+    gifts.refundUnclaimed(id);
+    vm.warp(block.timestamp + 7 days + 1);
+    bytes memory sig = _sign(linkPk, gifts.claimDigest(id, friend));
+    vm.expectRevert(NorenGifts.TooLate.selector);
+    gifts.claim(id, friend, sig);
+    uint256 before = usdc.balanceOf(giver);
+    vm.prank(giver);
+    gifts.refundUnclaimed(id);
+    assertGe(usdc.balanceOf(giver) - before, 500e6, 'principal plus a week of interest');
+  }
+
+  function test_ClaimedGiftCannotBeRefunded() public {
+    vm.prank(giver);
+    uint256 id = gifts.giftTimeLock(BM.USDC, 100e6, uint64(block.timestamp + 365 days), uint64(block.timestamp + 7 days), address(0), linkKey);
+    gifts.claim(id, friend, _sign(linkPk, gifts.claimDigest(id, friend)));
+    vm.warp(block.timestamp + 8 days);
+    vm.prank(giver);
+    vm.expectRevert(NorenGifts.AlreadyDone.selector);
+    gifts.refundUnclaimed(id);
+  }
+
+  function test_BadGiftInputs() public {
+    vm.startPrank(giver);
+    vm.expectRevert(NorenGifts.BadGift.selector);
+    gifts.giftTimeLock(BM.USDC, 0, 0, uint64(block.timestamp + 1), friend, address(0));
+    vm.expectRevert(NorenGifts.BadGift.selector);
+    gifts.giftTimeLock(BM.USDC, 1e6, 0, uint64(block.timestamp + 1), friend, linkKey); // both a recipient and a link
+    vm.expectRevert(NorenGifts.BadGift.selector);
+    gifts.giftTimeLock(BM.USDC, 1e6, 0, uint64(block.timestamp + 1), address(0), address(0));
+    vm.expectRevert(NorenGifts.BadGift.selector);
+    gifts.giftTimeLock(BM.USDC, 1e6, 0, uint64(block.timestamp), friend, address(0));
+    vm.stopPrank();
+  }
+
+  // ================================================================ Secret Santa circles
+
+  address[4] internal people;
+  uint256 internal invitePk;
+  address internal inviteKey;
+  uint256 internal circleT0;
+  bytes32 internal constant SEED = keccak256('the organiser keeps this until joining closes');
+
+  /// @dev Joining closes in 1 h and the reveal is 2 h out: a fork's Chainlink answers are frozen at the fork block and
+  /// the Aqua makers refuse a round older than 25 h, so the circle runs in hours here (real circles run in weeks).
+  function _circle(bool organiserPays) internal returns (uint256 id) {
+    (inviteKey, invitePk) = makeAddrAndKey('invite');
+    people = [makeAddr('asha'), makeAddr('ben'), makeAddr('chen'), makeAddr('dara')];
+    circleT0 = block.timestamp;
+    vm.prank(giver);
+    id = gifts.createCircle(50e6, uint64(block.timestamp + 1 hours), uint64(block.timestamp + 2 hours), organiserPays, inviteKey, keccak256(abi.encode(SEED)));
+    for (uint256 i; i < 4; ++i) {
+      if (!organiserPays) _fund(BM.USDC, people[i], 50e6);
+      vm.startPrank(people[i]);
+      usdc.approve(address(gifts), type(uint256).max);
+      gifts.joinCircle(id, _sign(invitePk, gifts.joinDigest(id, people[i])));
+      vm.stopPrank();
+    }
+  }
+
+  function test_SecretSantaDrawIsOneCycleAndUnwrapsTogether() public {
+    _shipTwoSidedMaker(20_000e6, 50e8);
+    uint256 id = _circle(false);
+    assertEq(usdc.balanceOf(address(gifts)), 200e6, 'four sealed 50 USDC budgets');
+    vm.prank(giver);
+    vm.expectRevert(NorenGifts.TooEarly.selector);
+    gifts.draw(id, SEED);
+    vm.warp(circleT0 + 1 hours + 1);
+    vm.prank(giver);
+    vm.expectRevert(NorenGifts.BadSeed.selector);
+    gifts.draw(id, keccak256('another seed'));
+    vm.prank(giver);
+    gifts.draw(id, SEED);
+
+    // one cycle: everyone gives once and receives once, nobody draws themself
+    address[4] memory giftee;
+    for (uint256 i; i < 4; ++i) {
+      giftee[i] = gifts.gifteeOf(id, people[i]);
+      assertTrue(giftee[i] != people[i], 'nobody draws themself');
+      for (uint256 j; j < i; ++j) assertTrue(giftee[i] != giftee[j], 'each person is drawn once');
+    }
+
+    // asha and ben pick NVDAc, chen picks USDC, dara never picks; ben's giftee asks for USDC (a US person)
+    for (uint256 i; i < 3; ++i) {
+      address token = i < 2 ? BM.NVDA : BM.USDC;
+      bytes32 salt = keccak256(abi.encode('salt', i));
+      vm.startPrank(people[i]);
+      gifts.commitPick(id, keccak256(abi.encode(token, salt, people[i], id)));
+      gifts.revealPick(id, token, salt);
+      vm.stopPrank();
+    }
+    vm.prank(giftee[1]);
+    gifts.setWantsUsdc(id, true);
+    vm.expectRevert(NorenGifts.TooEarly.selector);
+    gifts.unwrap(id);
+    vm.warp(circleT0 + 2 hours);
+    gifts.unwrap(id);
+
+    assertGt(nvda.balanceOf(giftee[0]), 0, 'asha bought her giftee NVDAc');
+    assertEq(nvda.balanceOf(giftee[1]), 0, 'ben\'s giftee asked for USDC');
+    assertGe(usdc.balanceOf(giftee[1]), 50e6);
+    assertGe(usdc.balanceOf(giftee[3]), 50e6, 'chen picked USDC');
+    assertEq(usdc.balanceOf(address(gifts)), 0, 'every budget delivered');
+    vm.expectRevert(abi.encodeWithSelector(NorenGifts.WrongState.selector, NorenGifts.CircleState.Unwrapped));
+    gifts.unwrap(id);
+  }
+
+  function test_OrganiserPaysForEveryone() public {
+    uint256 id = _circle(true);
+    assertEq(usdc.balanceOf(address(gifts)), 0, 'members paid nothing');
+    vm.warp(circleT0 + 1 hours + 1);
+    uint256 before = usdc.balanceOf(giver);
+    vm.prank(giver);
+    gifts.draw(id, SEED);
+    assertEq(before - usdc.balanceOf(giver), 200e6, 'the organiser funds all four budgets at the draw');
+    vm.warp(circleT0 + 2 hours);
+    gifts.unwrap(id);
+    for (uint256 i; i < 4; ++i) assertEq(usdc.balanceOf(people[i]), 50e6, 'no picks: everyone receives the USDC budget');
+  }
+
+  function test_CircleAttacks() public {
+    uint256 id = _circle(false);
+    // a forged invite, a second join, a pick that doesn't match its seal
+    bytes memory ashaInvite = _sign(invitePk, gifts.joinDigest(id, people[0]));
+    vm.prank(stranger);
+    vm.expectRevert(NorenGifts.BadSignature.selector);
+    gifts.joinCircle(id, ashaInvite);
+    vm.prank(people[0]);
+    vm.expectRevert(NorenGifts.AlreadyDone.selector);
+    gifts.joinCircle(id, ashaInvite);
+    vm.prank(people[0]);
+    vm.expectRevert(abi.encodeWithSelector(NorenGifts.WrongState.selector, NorenGifts.CircleState.Open));
+    gifts.commitPick(id, bytes32(uint256(1)));
+    vm.warp(circleT0 + 1 hours + 1);
+    vm.prank(stranger);
+    vm.expectRevert(NorenGifts.NotOrganiser.selector);
+    gifts.draw(id, SEED);
+    vm.prank(giver);
+    gifts.draw(id, SEED);
+    vm.startPrank(people[0]);
+    gifts.commitPick(id, keccak256(abi.encode(BM.NVDA, bytes32('s'), people[0], id)));
+    vm.expectRevert(NorenGifts.BadPick.selector);
+    gifts.revealPick(id, BM.TSLA, bytes32('s'));
+    vm.stopPrank();
+    vm.prank(stranger);
+    vm.expectRevert(NorenGifts.NotMember.selector);
+    gifts.setWantsUsdc(id, true);
+    vm.expectRevert(NorenGifts.NotOrganiser.selector);
+    gifts.buyForGift(BM.NVDA, 1e6, stranger);
+  }
+
+  function test_TooFewMembersRefundsEveryone() public {
+    (inviteKey, invitePk) = makeAddrAndKey('invite');
+    vm.prank(giver);
+    uint256 id = gifts.createCircle(50e6, uint64(block.timestamp + 1 days), uint64(block.timestamp + 5 days), false, inviteKey, keccak256(abi.encode(SEED)));
+    _fund(BM.USDC, friend, 50e6);
+    vm.startPrank(friend);
+    usdc.approve(address(gifts), 50e6);
+    gifts.joinCircle(id, _sign(invitePk, gifts.joinDigest(id, friend)));
+    vm.stopPrank();
+    vm.expectRevert(NorenGifts.TooEarly.selector);
+    gifts.cancelCircle(id);
+    vm.warp(block.timestamp + 1 days + 1);
+    vm.prank(giver);
+    vm.expectRevert(NorenGifts.TooEarly.selector);
+    gifts.draw(id, SEED);
+    gifts.cancelCircle(id);
+    assertEq(usdc.balanceOf(friend), 50e6, 'the budget came back');
+  }
+}
