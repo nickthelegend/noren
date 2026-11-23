@@ -77,12 +77,12 @@ If ports 8790/8791 are taken: `NOREN_SERVER_PORT=8794 NOREN_UNDERWRITER_PORT=879
 
 ## Tests
 
-**415 tests pass** across 11 suites (all rerun Nov 24), on a fork of Base mainnet (run by `base-anvil`) and live Base reads; details,
+**416 tests pass** across 11 suites (all rerun Nov 24), on a fork of Base mainnet (run by `base-anvil`) and live Base reads; details,
 commands and what isn't covered are in [TESTING.md](TESTING.md).
 
 | Suite | Passed |
 |---|---|
-| Stock contracts on a fresh Base mainnet fork (incl. NorenProtect 22, NorenGifts 18, NorenUmaArbiter 4) | 233 / 233 (weekday block) |
+| Stock contracts on a fresh Base mainnet fork (incl. NorenProtect 22, NorenGifts 19, NorenUmaArbiter 4) | 234 / 234 (weekday block) |
 | Stocks SDK + underwriter (fork + live Base) | 27 / 27 |
 | Unit (`pnpm test`, live Base Chainlink pricing) | 58 / 58 |
 | NorenCreditLine | 47 / 47 |

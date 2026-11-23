@@ -7,11 +7,11 @@ balances come from impersonating real Base holders on the fork, prices from the 
 
 ## Totals
 
-**415 tests pass, 0 fail**, all rerun on Nov 24 2026 (the stock suite pinned to a weekday block; from a weekend or Monday-morning block a few time-of-week cases skip instead).
+**416 tests pass, 0 fail**, all rerun on Nov 24 2026 (the stock suite pinned to a weekday block; from a weekend or Monday-morning block a few time-of-week cases skip instead).
 
 | Suite | Command | Chain | Passed |
 |---|---|---|---|
-| Stock contracts (oracle, gateway = pay with stocks, vault, credit = credit against stocks + Pay in 3, share-backed lines, reputation, 1inch Aqua makers, Dutch-auction liquidations, Earn, self-repaying loans, B20 behaviour, audit regressions, **NorenProtect** buyer protection 22, **NorenGifts** 18 (time-lock, market-lock, group stocking, Secret Santa), **NorenUmaArbiter** 4 against UMA's real OOv3 on Base) | `FORK_BLOCK=60036126 sh packages/stocks/scripts/test-fork.sh` | fresh Base mainnet fork | **233 / 233** in 18 suites at block 60036126 (Fri Nov 20 18:00 UTC) |
+| Stock contracts (oracle, gateway = pay with stocks, vault, credit = credit against stocks + Pay in 3, share-backed lines, reputation, 1inch Aqua makers, Dutch-auction liquidations, Earn, self-repaying loans, B20 behaviour, audit regressions, **NorenProtect** buyer protection 22, **NorenGifts** 19 (time-lock, market-lock, group stocking, Secret Santa), **NorenUmaArbiter** 4 against UMA's real OOv3 on Base) | `FORK_BLOCK=60036126 sh packages/stocks/scripts/test-fork.sh` | fresh Base mainnet fork | **234 / 234** in 18 suites at block 60036126 (Fri Nov 20 18:00 UTC) |
 | Stocks SDK + underwriter (pay USDC/NVDAc/ETH, Pay in 3, credit lines, Aqua best execution vs Aerodrome, Dutch partial liquidation, Earn → borrow → repay, self-repay, floor decisions, live history, protected payment → dispute → default refund) | `cd packages/stocks && vitest run` (after `sh scripts/fork.sh` + `sh scripts/deploy-fork.sh`) | Base fork + live Base reads | **27 / 27** |
 | Unit, no fork (core: invoices, merchant SDK, live Base Chainlink pricing; server: SIWE, Privy, stores, webhooks, private relay, Reclaim; postman) | `pnpm test` | live Base feeds for pricing | **58 / 58** |
 | NorenCreditLine (draws, Pay in 3 at merchants, draw-to-pool, freeze, reports) | `cd packages/credit-line && forge test` | none (unit) | **47 / 47** |
@@ -29,7 +29,7 @@ balances come from impersonating real Base holders on the fork, prices from the 
   default refunds, prepaid-credit usage, slashing, and the attacks: refund after release, double refund, late merchant,
   late arbiter, griefing (strangers, second disputes, early settle, out-of-window disputes), arbiter swap after
   payment, withdrawing bond that's about to be lost. The worst case is 5 days after a dispute opens.
-- **NorenGifts** (18 fork tests, real USDC in the real Aave V3 pool on Base, real NVDAc and Noren's Aqua makers; market-lock with a frozen feed, an early open and a replay; group stocking; a stock delivery that reserves gas for the buy):
+- **NorenGifts** (19 fork tests, real USDC in the real Aave V3 pool on Base, real NVDAc and Noren's Aqua makers; market-lock with a frozen feed, an early open and a replay; group stocking; a stock delivery that reserves gas for the buy):
   USDC gifts earn Aave interest; link claims are bound to the claimer (no front-running); a US claimant opens a stock
   gift as USDC through a maker; unclaimed gifts go back to the giver; a Secret Santa draw is one cycle, buys each
   sealed pick on reveal day (USDC when the giftee asks or no maker can fill), "organiser pays", and attacks on
