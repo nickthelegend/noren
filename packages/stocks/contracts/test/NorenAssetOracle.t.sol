@@ -68,7 +68,9 @@ contract NorenAssetOracleTest is BaseFork {
     uint256 ts = tslaUpdated + BM.MAX_AGE_OPEN + 1 hours;
     if (ts < block.timestamp) ts = block.timestamp;
     while (!oracle.marketClosed(ts)) ts += 1 hours;
-    assertLt(ts - tslaUpdated, BM.MAX_AGE_CLOSED_STOCK, 'a closed-window hour where the round is still usable');
+    // From some fork blocks (e.g. Monday before 07:00 UTC, just after a round) no closed-window hour has the round
+    // both past the open-market limit and inside the closed-market one before the next weekend: nothing to test then.
+    if (ts - tslaUpdated >= BM.MAX_AGE_CLOSED_STOCK) { vm.skip(true); return; }
     vm.warp(ts);
     assertTrue(oracle.marketClosed(block.timestamp));
     NorenAssetOracle.Price memory p = oracle.price(BM.TSLA);
@@ -86,6 +88,8 @@ contract NorenAssetOracleTest is BaseFork {
     vm.warp(_nextAt(1, 7));
     assertFalse(oracle.marketClosed(block.timestamp));
     (,,, uint256 updatedAt,) = IAggregatorV3(BM.FEED_TSLA).latestRoundData();
+    // A fork cut on Monday morning has a round from that morning: it is still fresh at 07:00, nothing to test then.
+    if (block.timestamp - updatedAt <= BM.MAX_AGE_OPEN) { vm.skip(true); return; }
     vm.expectRevert(abi.encodeWithSelector(NorenAssetOracle.StalePrice.selector, BM.TSLA, updatedAt, uint256(BM.MAX_AGE_OPEN)));
     oracle.price(BM.TSLA);
   }
