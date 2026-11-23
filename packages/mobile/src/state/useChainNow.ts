@@ -2,11 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 
 /**
- * "Now" on Base, in seconds: the latest block's timestamp, re-read every 15 s and advanced by the phone's clock in
+ * "Now" on Base, in seconds: the pending block's timestamp, re-read every 15 s and advanced by the phone's clock in
  * between. Dispute deadlines and unlock dates are enforced against block time, so countdowns and "settle" buttons
  * follow it (on a fork whose clock was moved, or a phone with a wrong clock, the chain still decides). Falls back to
- * the phone's clock until the first block is read. It never runs behind the phone's clock: the next block can't be
- * older than now, and an idle fork (no new blocks) would otherwise freeze every countdown.
+ * the phone's clock until the first block is read. Read from the pending block, so an idle fork doesn't freeze it.
  */
 export function useChainNow(tickMs = 1000) {
   const { oc } = useApp();
@@ -16,8 +15,11 @@ export function useChainNow(tickMs = 1000) {
     let alive = true;
     const sync = () =>
       oc?.pub
-        .getBlock()
-        .then((b: { timestamp: bigint }) => { if (alive) offset.current = Math.max(0, Number(b.timestamp) - Math.floor(Date.now() / 1000)); })
+        // The pending block's timestamp is the time the next transaction will see: on Base the next block, on an
+        // Anvil fork Anvil's own clock (which can run behind or ahead of the phone, and keeps moving when idle).
+        .getBlock({ blockTag: "pending" })
+        .catch(() => oc.pub.getBlock())
+        .then((b: { timestamp: bigint }) => { if (alive) offset.current = Number(b.timestamp) - Math.floor(Date.now() / 1000); })
         .catch(() => {});
     sync();
     const s = setInterval(sync, 15_000);
