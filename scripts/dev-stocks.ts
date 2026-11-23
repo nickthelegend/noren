@@ -19,6 +19,7 @@ export type StocksDeployment = {
   creditLens?: Address; depositVaults?: { asset: Address; vault: Address }[]; swapRouter?: Address; aqua?: Address; demoMaker?: Address; owner: Address;
   usdc: Address; weth: Address; deployBlock: number; worldIdSigner?: Address;
   /** NorenProtect (buyer protection) and the fork's demo merchant terms. */
+  gifts?: Address;
   protect?: Address; protectDemo?: { merchant: Address; arbiter: Address; windowSeconds: number; penaltyBps: number; bondUsdc: number; bondTx: string };
 };
 

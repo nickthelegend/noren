@@ -79,7 +79,7 @@ run(async () => {
         creditLens: stocks.creditLens ?? null, reputation: stocks.reputation ?? null, borrow: stocks.borrow ?? null, depositVaults: stocks.depositVaults ?? [],
         aquaLiquidity: stocks.liquidity ?? null, dutchAuction: stocks.dutchAuction ?? null, aqua: stocks.aqua ?? null, creditContract: stocks.credit,
         gateway: stocks.gateway, vault: stocks.vault, stockOracle: stocks.oracle,
-        protect: stocks.protect ?? null, protectDemo: stocks.protectDemo ?? null,
+        protect: stocks.protect ?? null, protectDemo: stocks.protectDemo ?? null, gifts: stocks.gifts ?? null,
       });
       return { liquidity: stocks.liquidity, creditLine, fromBlock: creditLineBlock, stocksRpc: base.rpcUrl, gateway: stocks.gateway, stocksFromBlock: BigInt(stocks.deployBlock), bridgeLog: () => relay?.entries() ?? [], public: pub };
     },

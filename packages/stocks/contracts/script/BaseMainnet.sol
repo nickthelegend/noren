@@ -46,6 +46,8 @@ library BaseMainnet {
   address internal constant STOCK_POLICY_ADMIN = 0xEC0F05C174e54FBf0Fe16ad930a8AFEbCe612812;
   /// @dev Fork funding sources (real holders, impersonated on forks only; never deal()).
   /// Uniswap v4 PoolManager on Base: the largest holder of USDC and WETH.
+  /// @dev Aave V3 Pool on Base (USDC reserve, aBasUSDC 0x4e65fE4DbA92790696d040ac24Aa414708F5c0AB), checked 2026-11-23.
+  address internal constant AAVE_POOL = 0xA238Dd80C259a72e81d7e4664a9801593F98d1c5;
   address internal constant POOL_MANAGER = 0x498581fF718922c3f8e6A244956aF099B2652b2b;
   /// @dev A contract that holds hundreds of each of the eight Coinbase stocks (found from Transfer logs).
   address internal constant STOCK_HOLDER = 0x51C72848c68a965f66FA7a88855F9f7784502a7F;

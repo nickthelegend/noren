@@ -49,6 +49,8 @@ export interface NorenAddresses {
   creditLens?: Address
   /** NorenProtect: buyer protection (escrow or bond, 48 h merchant reply, 72 h arbiter). */
   protect?: Address
+  /** NorenGifts: time-lock gifts (Aave interest on USDC) and Secret Santa circles. */
+  gifts?: Address
   /** NorenReputation: tiers, private attestations (attestationsOf). */
   reputation?: Address
   deployBlock?: number

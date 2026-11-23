@@ -66,7 +66,7 @@ OUT="$(NOREN_BASE_OWNER=$OWNER NOREN_BASE_UNDERWRITER=$UNDERWRITER NOREN_BASE_FO
 pick() { sed -nE "s/.*$1[[:space:]]+(0x[[:xdigit:]]{40}).*/\1/p" <<<"$OUT" | tail -1; }
 ORACLE=$(pick NOREN_BASE_ORACLE); VAULT=$(pick NOREN_BASE_VAULT); GATEWAY=$(pick NOREN_BASE_GATEWAY); CREDIT=$(pick NOREN_BASE_CREDIT)
 ROUTER=$(pick NOREN_BASE_SWAPVM_ROUTER); LIQUIDITY=$(pick NOREN_BASE_LIQUIDITY); DUTCH=$(pick NOREN_BASE_DUTCH_AUCTION)
-REPUTATION=$(pick NOREN_BASE_REPUTATION); BORROW=$(pick NOREN_BASE_BORROW); CREDIT_LENS=$(pick NOREN_BASE_CREDIT_LENS); PROTECT=$(pick NOREN_BASE_PROTECT)
+REPUTATION=$(pick NOREN_BASE_REPUTATION); BORROW=$(pick NOREN_BASE_BORROW); CREDIT_LENS=$(pick NOREN_BASE_CREDIT_LENS); PROTECT=$(pick NOREN_BASE_PROTECT); GIFTS=$(pick NOREN_BASE_GIFTS)
 DEPOSIT_VAULTS=$(sed -nE 's/.*NOREN_BASE_DEPOSIT_VAULT[[:space:]]+(0x[[:xdigit:]]{40})[[:space:]]+(0x[[:xdigit:]]{40}).*/{"asset":"\1","vault":"\2"}/p' <<<"$OUT" | paste -sd, - | sed 's/^/[/;s/$/]/')
 [ -n "$BORROW" ] && [ -n "$REPUTATION" ] || { echo "$OUT" >&2; exit 1; }
 [ -n "$CREDIT" ] && [ -n "$LIQUIDITY" ] || { echo "$OUT" >&2; exit 1; }
@@ -128,6 +128,7 @@ cat >"$ROOT/.fork/deployment.json" <<JSON
   "borrow": "$BORROW",
   "creditLens": "$CREDIT_LENS",
   "protect": "$PROTECT",
+  "gifts": "$GIFTS",
   "protectDemo": {"merchant": "$MERCHANT", "arbiter": "$ARBITER", "windowSeconds": 604800, "penaltyBps": 1000, "bondUsdc": 1000000000, "bondTx": "$TX_PROTECT_BOND"},
   "depositVaults": $DEPOSIT_VAULTS,
   "worldIdSigner": "$WORLD_ID_SIGNER",

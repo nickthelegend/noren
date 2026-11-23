@@ -26,7 +26,7 @@ if (existsSync(stocksFile)) {
     stocksFromBlock: String(d.deployBlock), stocksChainId: deployment.chainId, network: fork ? 'base-fork' : 'base-mainnet',
     creditLens: d.creditLens ?? null, reputation: d.reputation ?? null, borrow: d.borrow ?? null, depositVaults: d.depositVaults ?? [], aquaLiquidity: d.liquidity ?? null,
     dutchAuction: d.dutchAuction ?? null, aqua: d.aqua ?? null, creditContract: d.credit, gateway: d.gateway, vault: d.vault, stockOracle: d.oracle, creditLine: d.creditLine ?? null,
-    protect: d.protect ?? null,
+    protect: d.protect ?? null, gifts: d.gifts ?? null,
   };
   credit = { liquidity: d.liquidity as Address | undefined, creditLine: d.creditLine as Address | undefined, stocksRpc: rpcUrl, gateway: d.gateway as Address, stocksFromBlock: BigInt(d.deployBlock), public: pub };
   console.log(`Stocks on Base: NorenGateway ${d.gateway}, NorenCredit ${d.credit}, NorenVault ${d.vault}`);

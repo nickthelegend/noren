@@ -13,6 +13,7 @@ import {NorenReputation, INorenCreditHistory} from '../src/NorenReputation.sol';
 import {NorenBorrow} from '../src/NorenBorrow.sol';
 import {NorenCreditLens} from '../src/NorenCreditLens.sol';
 import {NorenProtect} from '../src/NorenProtect.sol';
+import {NorenGifts, IAaveV3Pool, IGiftLiquidity} from '../src/NorenGifts.sol';
 import {INorenReputationLtv} from '../src/NorenCredit.sol';
 import {NorenDutchAuction} from '../src/NorenDutchAuction.sol';
 import {INorenReceivables} from '../src/interfaces/INorenVault.sol';
@@ -91,6 +92,8 @@ contract Deploy is Script {
     NorenCreditLens lens = new NorenCreditLens{salt: SALT}(credit);
     // Buyer protection (escrow or merchant bond, 48 h reply, 72 h arbiter); no owner, no admin key.
     NorenProtect protect = new NorenProtect{salt: SALT}();
+    // Gifts: time-lock gifts (USDC earns Aave V3 interest on Base) and Secret Santa circles bought through the Aqua makers.
+    NorenGifts gifts = new NorenGifts{salt: SALT}(IERC20(BM.USDC), IAaveV3Pool(BM.AAVE_POOL), IGiftLiquidity(address(liquidity)), oracle);
     vm.stopBroadcast();
 
     console2.log('NOREN_BASE_ORACLE', address(oracle));
@@ -104,6 +107,7 @@ contract Deploy is Script {
     console2.log('NOREN_BASE_BORROW', address(borrow));
     console2.log('NOREN_BASE_CREDIT_LENS', address(lens));
     console2.log('NOREN_BASE_PROTECT', address(protect));
+    console2.log('NOREN_BASE_GIFTS', address(gifts));
     NorenDepositVault[] memory vs = borrow.vaults();
     for (uint256 i; i < vs.length; ++i) console2.log('NOREN_BASE_DEPOSIT_VAULT', vs[i].asset(), address(vs[i]));
   }
