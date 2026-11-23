@@ -404,7 +404,7 @@ export function Landing() {
         <div className="nx-num-grid" data-reveal>
           {NUMBERS.map((n) => <div key={n.l}><b>{n.v}{n.u && <em>{n.u}</em>}</b><span>{n.l}</span></div>)}
         </div>
-        <p className="nx-note mono">Measured on a local fork of Base mainnet (chain 8453) with real Coinbase tokenized stocks and Chainlink feeds, Nov 22 2026. The commands are in TESTING.md.</p>
+        <p className="nx-note mono">Measured on a local fork of Base mainnet (chain 8453) with real Coinbase tokenized stocks and Chainlink feeds, Nov 22–24 2026. The commands are in TESTING.md.</p>
       </section>
 
       {/* ---------------------------------------------------------------- (h) cta */}
