@@ -14,7 +14,7 @@ import { useGiftEarnings } from "../../src/state/useGiftEarnings";
 import { useWallet } from "../../src/wallet/WalletProvider";
 import { giftStatus, giftsDeployed, myCircles, myGifts, myStockings, type Circle, type Gift, type Stocking } from "../../src/chain/gifts";
 import { decimalsOf, symOf, USDC } from "../../src/chain/onchain";
-import { countdown, day, units, usdc } from "../../src/lib/format";
+import { countdown, day, units, usdc, usdcFine } from "../../src/lib/format";
 import { fmtGain } from "../../src/lib/gifts";
 import { explainError } from "../../src/wallet/WalletProvider";
 
@@ -166,7 +166,7 @@ function GiftCard({ g, now, from, onPress }: { g: Gift; now: number; from: strin
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1 }}>
             <Ionicons name={isStock ? "trending-up" : "leaf-outline"} size={14} color={color.ok} />
             <Text size={13} weight="bold" color={color.ok} numberOfLines={1}>
-              {earnings?.kind === "interest" ? `+${usdc(earnings.amount)} interest · variable` : earnings?.kind === "dividends" ? fmtGain(earnings.pct) : "…"}
+              {earnings?.kind === "interest" ? `+${usdcFine(earnings.amount)} interest · variable` : earnings?.kind === "dividends" ? fmtGain(earnings.pct) : "…"}
             </Text>
           </View>
           <Text size={13} weight="bold" color={color.kakiInk}>

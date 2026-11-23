@@ -4,6 +4,12 @@
 export const usdc = (base: string | bigint | undefined | null) =>
   base === undefined || base === null ? "–" : (Number(BigInt(base)) / 1e6).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+/** Small USDC amounts (interest earned so far) keep their digits: 0.000123 → "0.000123", not "0.00". */
+export const usdcFine = (base: bigint) => {
+  const n = Number(base) / 1e6;
+  return n > 0 && n < 0.01 ? n.toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 6 }) : usdc(base);
+};
+
 /** An 8-decimal USD value (Chainlink) → "183.21". */
 export const usd8 = (v: bigint, dp = 2) => (Number(v) / 1e8).toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
 

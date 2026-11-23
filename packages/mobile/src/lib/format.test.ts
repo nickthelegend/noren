@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bps, countdown, duration, keypadPress, parseAmount, short, units, usdc } from "./format";
+import { bps, countdown, duration, keypadPress, parseAmount, short, units, usdc, usdcFine } from "./format";
 
 test("usdc formats 6-decimal base units", () => {
   assert.equal(usdc(1_234_500_000n), "1,234.50");
@@ -45,4 +45,11 @@ test("short, units, bps, duration", () => {
   assert.equal(duration(7 * 86400), "7 days");
   assert.equal(duration(48 * 3600), "2 days");
   assert.equal(duration(3600), "1 hour");
+});
+
+test("interest earned so far keeps its small digits", () => {
+  assert.equal(usdcFine(123n), "0.000123");
+  assert.equal(usdcFine(100n), "0.0001");
+  assert.equal(usdcFine(0n), "0.00");
+  assert.equal(usdcFine(12_345_678n), "12.35");
 });

@@ -21,7 +21,7 @@ import { useToast } from "../../src/ui/Toast";
 import { claimGift, giftKey, giftStatus, marketCondition, marketLockOf, openGift, readGift, refundUnclaimed, type Gift, type MarketLock } from "../../src/chain/gifts";
 import { decimalsOf, symOf, USDC } from "../../src/chain/onchain";
 import { claimKeyFrom, giftLink } from "../../src/lib/links";
-import { countdown, day, short, units, usd8, usdc } from "../../src/lib/format";
+import { countdown, day, short, units, usd8, usdc, usdcFine } from "../../src/lib/format";
 import { distancePercent, fmtGain } from "../../src/lib/gifts";
 import { geoCountry } from "../../src/state/region";
 
@@ -144,7 +144,7 @@ export default function GiftScreen() {
                     {isStock ? "Dividends reinvested" : "Interest earned · variable rate"}
                   </Text>
                   <Text size={16} weight="bold" mono color="#fbf8f1">
-                    {earnings?.kind === "interest" ? `+${usdc(earnings.amount)} USDC` : earnings?.kind === "dividends" ? fmtGain(earnings.pct) : earnings?.kind === "none" ? "–" : earnErr ? "unavailable" : "…"}
+                    {earnings?.kind === "interest" ? `+${usdcFine(earnings.amount)} USDC` : earnings?.kind === "dividends" ? fmtGain(earnings.pct) : earnings?.kind === "none" ? "–" : earnErr ? "unavailable" : "…"}
                   </Text>
                 </View>
                 <View style={{ flex: 1, alignItems: "flex-end" }}>
