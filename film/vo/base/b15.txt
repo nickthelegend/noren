@@ -1,0 +1,1 @@
+On Noren Merchant, every payment arrives as USDC on Base, straight to the owner's wallet.

@@ -1,0 +1,1 @@
+In the Noren app, Riya sees one balance: private USDC, public USDC, her stocks on Base, and her credit. In Earn, her NVIDIA becomes 1inch Aqua liquidity. The same deposit backs loans, earns trading fees, and runs liquidations.

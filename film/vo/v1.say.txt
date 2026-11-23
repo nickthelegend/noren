@@ -1,1 +1,0 @@
-Noh-ren is a dex and stablecoin payment network on Arc. Merchants get private stablecoin settlement; customers get credit against collateral in Noh-ren's lending pools, and that collateral earns trading fees as 1inch Aqua liquidity.

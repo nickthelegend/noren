@@ -23,48 +23,49 @@
     .end h2 { margin-top: 30px; font: 400 150px/1 "Instrument Serif", serif; color: #efe8db; letter-spacing: -.01em; }
     .end p { margin-top: 18px; font: 400 36px/1.2 "Geist", sans-serif; color: #c9c5bd; }
     .end p em { font: italic 400 42px/1 "Instrument Serif", serif; color: #e8643c; }
-    .url { margin-top: 44px; font: 600 38px/1 "Geist Mono", monospace; color: #101a3c; background: #efe8db; padding: 22px 34px; border-radius: 16px; }
+    .url { margin-top: 40px; font: 400 64px/1.1 "Instrument Serif", serif; color: #efe8db; text-align: center; }
+    .url em { font-style: italic; color: #e8643c; }
     .fine { margin-top: 30px; font: 500 28px/1 "Geist Mono", monospace; color: #8f96b2; letter-spacing: .04em; }
   </style>
   <div id="root" data-composition-id="tech" data-width="1920" data-height="1080">
     <div class="glow" id="tc-glow"></div>
-    <div id="tc-list" class="clip" data-start="0" data-duration="9.6" data-track-index="1" style="position:absolute;inset:0">
-      <div class="head" id="tc-head">Live on public testnets<small>06 · ARC TESTNET AND 10 CCTP TESTNETS · DOCS/LIVE.MD</small></div>
+    <div id="tc-list" class="clip" data-start="0" data-duration="10.4" data-track-index="1" style="position:absolute;inset:0">
+      <div class="head" id="tc-head">Built on Base<small>09 · A FORK OF BASE MAINNET (BASE-ANVIL) · 342 TESTS · TESTING.MD</small></div>
       <div class="grid">
-        <div class="row" id="tc-r0"><span class="lg"><img src="assets/logos/arc.svg" alt="" /></span><div><b>Arc</b><span>checkout, privacy pool, oracle, credit line</span></div></div>
-        <div class="row" id="tc-r1"><span class="lg"><img src="assets/logos/circle.svg" alt="" /></span><div><b>CCTP from 10 chains</b><span>relay on 10 testnets · live from 4, both ways with Robinhood</span></div></div>
-        <div class="row" id="tc-r2"><span class="lg"><img src="assets/logos/chainlink.svg" alt="" /></span><div><b>CCIP · 7 messages</b><span>Robinhood → Base hub → Arc, all delivered</span></div></div>
-        <div class="row" id="tc-r3"><span class="lg"><img src="assets/logos/1inch.svg" alt="" /></span><div><b>1inch Aqua official v1.0.0</b><span>unmodified code, redeployed on Arc testnet</span></div></div>
-        <div class="row" id="tc-r4"><span class="lg"><img src="assets/logos/uniswap.svg" alt="" /></span><div><b>Uniswap v4 on Arc testnet</b><span>live swap 0x5998…5b31 · at the addresses Uniswap lists for Arc mainnet</span></div></div>
-        <div class="row" id="tc-r5"><span class="lg"><img src="assets/logos/kohaku.png" alt="" /></span><div><b>Kohaku private payments</b><span>pay, refund, SHIELD · private pay-later: credit line → pool → merchant</span></div></div>
-        <div class="row" id="tc-r6"><span class="lg"><img src="assets/logos/world.svg" alt="" /></span><div><b>World ID Orb</b><span>a real verification in World App (production)</span></div></div>
-        <div class="row" id="tc-r7"><span class="lg dark"><img src="assets/logos/0g.svg" alt="" /></span><div><b>0G sealed credit</b><span>TeeML decision, independently verified</span></div></div>
-        <div class="row" id="tc-r8"><span class="lg"><img src="assets/logos/chainlink.svg" alt="" /></span><div><b>Chainlink CRE</b><span>pricing, credit and relays · simulate --broadcast</span></div></div>
+        <div class="row" id="tc-r0"><span class="lg"><img src="assets/logos/base.svg" alt="" /></span><div><b>Coinbase tokenized stocks</b><span>NVDAc, TSLAc, AAPLc and 5 more · B20, issuer policy checked</span></div></div>
+        <div class="row" id="tc-r1"><span class="lg"><img src="assets/logos/chainlink.svg" alt="" /></span><div><b>Chainlink equity feeds</b><span>total-return price per token · sequencer feed · 8 FX feeds</span></div></div>
+        <div class="row" id="tc-r2"><span class="lg"><img src="assets/logos/1inch.svg" alt="" /></span><div><b>1inch Aqua + SwapVM</b><span>official Aqua on Base · Noren's Chainlink-pegged opcodes</span></div></div>
+        <div class="row" id="tc-r3"><span class="lg"><img src="assets/logos/kohaku.png" alt="" /></span><div><b>Privacy Pools (Kohaku)</b><span>a Groth16 proof in the browser, bound to one invoice</span></div></div>
+        <div class="row" id="tc-r4"><span class="lg"><img src="assets/logos/nvda.svg" alt="" /></span><div><b>Credit against stocks</b><span>NorenCredit + NorenCreditLine · Pay in 3 · pay later, privately</span></div></div>
+        <div class="row" id="tc-r5"><span class="lg"><img src="assets/logos/base.svg" alt="" /></span><div><b>Coinbase Verifications</b><span>EAS on Base · a verified human · US accounts refused</span></div></div>
+        <div class="row" id="tc-r6"><span class="lg"><img src="assets/logos/usdc.svg" alt="" /></span><div><b>USDC on Base</b><span>every merchant is paid in USDC, in the payment transaction</span></div></div>
+        <div class="row" id="tc-r7"><span class="lg"><img src="assets/logos/uniswap.svg" alt="" /></span><div><b>Uniswap v4 · Aerodrome</b><span>real quotes · Aqua fills only when it's better</span></div></div>
+        <div class="row" id="tc-r8"><span class="lg"><img src="assets/logos/circle.svg" alt="" /></span><div><b>Not on Base in this build</b><span>CCTP into Base · CCIP · cross-chain Aqua · World ID</span></div></div>
       </div>
-      <div class="attrib" id="tc-attrib">Powered by SwapVM — © Degensoft Ltd 2025<br /><span style="color:#8f96b2">Local forks: stocks, Earn, Borrow (Robinhood Chain mainnet snapshot) and the browser checkout (Arc)</span></div>
+      <div class="attrib" id="tc-attrib">Powered by SwapVM — © Degensoft Ltd 2025<br /><span style="color:#8f96b2">Runs on a fork of Base mainnet today: real Base state, test funds. The mainnet deploy is next.</span></div>
     </div>
-    <div id="tc-end" class="clip" data-start="9.6" data-duration="3.4" data-track-index="2" style="position:absolute;inset:0">
+    <div id="tc-end" class="clip" data-start="10.4" data-duration="5.6" data-track-index="2" style="position:absolute;inset:0">
       <div class="end">
         <img id="tc-icon" src="assets/icon.jpg" alt="Noren" />
         <h2 id="tc-name">Noren</h2>
-        <p id="tc-line">DEX and stablecoin payments on Arc, <em>private by default</em></p>
-        <div class="url" id="tc-url">github.com/nickthelegend/noren</div>
-        <div class="fine" id="tc-fine">MIT · ETHGlobal Mumbai 2026</div>
+        <p id="tc-line">A payment network on Base</p>
+        <div class="url" id="tc-url">Pay with stablecoins, stocks or credit — <em>privately.</em></div>
+        <div class="fine" id="tc-fine">MIT · Base Stocks Maxxing 2026 · not for US users</div>
       </div>
     </div>
   </div>
   <script>
     const tl = gsap.timeline({ paused: true });
-    tl.fromTo("#tc-glow", { scale: 0.85, opacity: 0.5 }, { scale: 1.1, opacity: 1, duration: 13, ease: "sine.inOut" }, 0);
+    tl.fromTo("#tc-glow", { scale: 0.85, opacity: 0.5 }, { scale: 1.1, opacity: 1, duration: 16, ease: "sine.inOut" }, 0);
     tl.fromTo("#tc-head", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "power3.out" }, 0.1);
     for (let i = 0; i < 9; i++) tl.fromTo(`#tc-r${i}`, { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: "power3.out" }, 0.35 + i * 0.32);
     tl.fromTo("#tc-attrib", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 2.6);
-    tl.to("#tc-list .grid, #tc-head, #tc-attrib", { opacity: 0, y: -20, duration: 0.35, ease: "power2.in" }, 9.2);
-    tl.fromTo("#tc-icon", { scale: 0.6, opacity: 0, rotation: -6 }, { scale: 1, opacity: 1, rotation: 0, duration: 0.7, ease: "back.out(1.6)" }, 9.65);
-    tl.fromTo("#tc-name", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.55, ease: "power3.out" }, 9.95);
-    tl.fromTo("#tc-line", { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "power3.out" }, 10.2);
-    tl.fromTo("#tc-url", { y: 20, opacity: 0, scale: 0.96 }, { y: 0, opacity: 1, scale: 1, duration: 0.5, ease: "power3.out" }, 10.45);
-    tl.fromTo("#tc-fine", { opacity: 0 }, { opacity: 1, duration: 0.5 }, 10.7);
+    tl.to("#tc-list .grid, #tc-head, #tc-attrib", { opacity: 0, y: -20, duration: 0.35, ease: "power2.in" }, 10.0);
+    tl.fromTo("#tc-icon", { scale: 0.6, opacity: 0, rotation: -6 }, { scale: 1, opacity: 1, rotation: 0, duration: 0.7, ease: "back.out(1.6)" }, 10.45);
+    tl.fromTo("#tc-name", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.55, ease: "power3.out" }, 10.75);
+    tl.fromTo("#tc-line", { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "power3.out" }, 11.0);
+    tl.fromTo("#tc-url", { y: 20, opacity: 0, scale: 0.96 }, { y: 0, opacity: 1, scale: 1, duration: 0.5, ease: "power3.out" }, 11.25);
+    tl.fromTo("#tc-fine", { opacity: 0 }, { opacity: 1, duration: 0.5 }, 11.5);
     window.__timelines["tech"] = tl;
   </script>
 </template>

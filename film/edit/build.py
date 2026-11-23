@@ -98,6 +98,8 @@ def base_css(dark=False):
     .dia .ends {{ position: absolute; top: 150px; left: 90px; right: 90px; display: flex; justify-content: space-between; }}
     .dia .end {{ width: 280px; text-align: center; font: 600 28px/1.2 "Geist", sans-serif; white-space: nowrap; }}
     .dia .end img {{ display: block; width: 96px; height: 96px; margin: 0 auto 12px; border-radius: 24px; background: {LINEN}; padding: 12px; object-fit: contain; }}
+    .dia .end .multis {{ display: flex; justify-content: center; gap: 8px; margin-bottom: 12px; }}
+    .dia .end img.multi {{ display: inline-block; width: 60px; height: 60px; margin: 0; border-radius: 16px; background: {LINEN}; padding: 8px; object-fit: contain; }}
     .dia .lanes {{ position: absolute; top: 340px; left: 90px; right: 90px; display: grid; row-gap: 26px; }}
     .dia .lane {{ display: grid; grid-template-columns: 76px 1fr 220px; align-items: center; column-gap: 26px; padding: 22px 28px; border-radius: 18px; background: rgba(239,232,219,.07); border: 1px solid rgba(239,232,219,.16); }}
     .dia .lane .lg {{ position: relative; width: 76px; height: 76px; border-radius: 50%; background: {LINEN}; display: grid; place-items: center; }}
@@ -138,12 +140,13 @@ def scene_html(s):
         if seg["take"].startswith("@") and edl.CARDS[seg["take"][1:]].get("kind") == "diagram":
             c = edl.CARDS[seg["take"][1:]]; k = f'{sid}-k{seg["n"]}'
             (lf, ln), (rf, rn) = c["left"], c["right"]
+            lf_html = "".join(f'<img class="multi" src="assets/logos/{x}" alt="" />' for x in lf) if isinstance(lf, list) else f'<img src="assets/logos/{lf}" alt="" />'
             lanes = "".join(
                 f'<div class="lane" id="{k}l{j}"><span class="lg"><img src="assets/logos/{lg}" alt="" />{f"<img class=\"tok\" src=\"assets/logos/{tk}\" alt=\"\" />" if tk else ""}</span>'
                 f'<div><b>{html.escape(t)}<span class="chs">{"".join(f"<img src=\"assets/logos/{ch}\" alt=\"\" />" for ch in chs)}</span></b><small>{html.escape(d)}</small></div><span class="st{" live" if st.startswith("live") else ""}">{html.escape(st)}</span></div>'
                 for j, (lg, tk, t, d, st, chs) in enumerate(c["lanes"]))
             vids.append(f'<div id="{k}" class="clip" data-start="{seg["at"]:.3f}" data-duration="{seg["dur"]:.3f}" data-track-index="1" style="position:absolute;inset:0"><div class="dia">'
-                        f'<h3>{html.escape(c["title"])}</h3><div class="arrow" id="{k}a"></div><div class="ends"><div class="end" id="{k}e0"><img src="assets/logos/{lf}" alt="" />{html.escape(ln)}</div>'
+                        f'<h3>{html.escape(c["title"])}</h3><div class="arrow" id="{k}a"></div><div class="ends"><div class="end" id="{k}e0"><span class="multis">{lf_html}</span>{html.escape(ln)}</div>'
                         f'<div class="end" id="{k}e1"><img src="assets/logos/{rf}" alt="" />{html.escape(rn)}</div></div><div class="lanes">{lanes}</div><p>{html.escape(c["source"])}</p></div></div>')
             t0 = seg["at"]
             tl.append(f'tl.fromTo("#{k}e0", {{ x: -30, opacity: 0 }}, {{ x: 0, opacity: 1, duration: 0.4, ease: "power3.out" }}, {t0 + 0.1:.3f});')
@@ -160,7 +163,29 @@ def scene_html(s):
                 tl.append(f'tl.fromTo("#{sid}-k{seg["n"]}r{j}", {{ x: -24, opacity: 0 }}, {{ x: 0, opacity: 1, duration: 0.3, ease: "power3.out" }}, {seg["at"] + 0.15 + j * 0.22:.3f});')
             continue
         vids.append(f'<div class="cam" id="{cid}"><video id="{vid}" class="clip" data-start="{seg["at"]:.3f}" data-duration="{seg["dur"]:.3f}" data-track-index="1" src="assets/footage/{seg["file"]}" muted playsinline></video></div>')
-        z = zoom_of(seg["zoom"])
+        if isinstance(seg["zoom"], tuple) and seg["zoom"] and seg["zoom"][0] == "follow":
+            # a camera that follows the recorded pointer: scale `sc`, origin eased to each logged move (CSS px of 1280x720)
+            _, sc, ramp_at = seg["zoom"]
+            ev = json.load(open(TAKES / f"{seg['take']}.events.json"))["events"]
+            moves = [e for e in ev if e["type"] == "move" and seg["tin"] - 3 <= e["t"] <= seg["tout"]]
+            loc = lambda tt: seg["at"] + (tt - seg["tin"]) / seg["rate"]
+            pct = lambda x, y: (min(88, max(12, x / 12.8)), min(85, max(15, y / 7.2)))
+            prior = [m for m in moves if m["t"] <= seg["tin"]]
+            x0, y0 = pct(prior[-1]["x"], prior[-1]["y"]) if prior else (50, 45)
+            s_start = 1.0 if ramp_at is not None else sc
+            tl.append(f'tl.set("#{cid}", {{ transformOrigin: "{x0:.1f}% {y0:.1f}%", scale: {s_start} }}, 0);')
+            if ramp_at is not None:
+                tl.append(f'tl.to("#{cid}", {{ scale: {sc}, duration: 0.9, ease: "power2.inOut" }}, {max(seg["at"], loc(ramp_at)):.3f});')
+            for m in moves:
+                if m["t"] <= seg["tin"]: continue
+                st = max(seg["at"], loc(m.get("from") or m["t"]))
+                du = max(0.35, loc(m["t"]) - st + 0.25)
+                if st >= seg["at"] + seg["dur"]: break
+                x, y = pct(m["x"], m["y"])
+                tl.append(f'tl.to("#{cid}", {{ transformOrigin: "{x:.1f}% {y:.1f}%", duration: {min(du, seg["at"] + seg["dur"] - st):.3f}, ease: "power2.inOut" }}, {st:.3f});')
+            z = None
+        else:
+            z = zoom_of(seg["zoom"])
         if z:
             (s0, x0, y0), (s1, x1, y1) = z
             tl.append(f'tl.set("#{cid}", {{ transformOrigin: "{x0}% {y0}%", scale: {s0} }}, 0);')
@@ -168,7 +193,7 @@ def scene_html(s):
                 tl.append(f'tl.fromTo("#{cid}", {{ scale: {s0}, transformOrigin: "{x0}% {y0}%" }}, {{ scale: {s1}, transformOrigin: "{x1}% {y1}%", duration: {max(0.6, seg["dur"] - 0.4):.2f}, ease: "power1.inOut" }}, {seg["at"] + 0.2:.3f});')
         if seg["take"] == "world":
             extra.append(f'<div id="{sid}-wl{seg["n"]}" class="clip" data-start="{seg["at"]:.3f}" data-duration="{seg["dur"]:.3f}" data-track-index="4" style="position:absolute;left:18px;top:18px"><div class="wid">World ID · production · World App</div></div>')
-        if seg["rate"] > 1.25:
+        if seg["rate"] > 1.0001:   # never true now: every shot plays at 1.0x
             extra.append(f'<div id="{sid}-s{seg["n"]}" class="spd clip" data-start="{seg["at"]:.3f}" data-duration="{seg["dur"]:.3f}" data-track-index="4"><span class="in">▸▸ {seg["rate"]:.1f}×</span></div>')
     # redaction over the secret key (only where the onboard take is shown)
     red = []
@@ -238,23 +263,26 @@ def scene_html(s):
     return body
 
 for k in order:
-    if k in ("intro", "tech"): continue
+    if k == "tech": continue
     (COMP / f"{k}.html").write_text(scene_html(scenes[k]))
     print("wrote", f"compositions/{k}.html")
 
 # intro and tech are hand-written (compositions/intro.html, compositions/tech.html); the intro's landing cut is listed here
-intro = scenes["intro"]["segs"][0]
-json.dump({"intro_landing": intro}, open(FILM / "edit" / "intro-cut.json", "w"), indent=1)
 
 # ---- 3. sound + root
 def dur_wav(p):
     return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(p)], capture_output=True, text=True).stdout)
 
 audio = []
-for v, at in edl.VO:
-    p = FILM / "assets" / "vo" / f"{v}.wav"
-    if not p.exists(): print("missing VO", v); continue
-    audio.append(f'<audio id="vo-{v}" class="clip" data-start="{at:.2f}" data-duration="{dur_wav(p):.2f}" data-track-index="10" data-volume="1" src="assets/vo/{v}.wav"></audio>')
+_vo_end = -1.0
+for v, at in sorted(edl.VO, key=lambda x: x[1]):
+    p = FILM / "assets" / "vo" / "base" / f"{v}.wav"
+    if not p.exists(): sys.exit(f"missing VO {p}")
+    d = dur_wav(p)
+    if at < _vo_end - 0.05: sys.exit(f"VO {v} at {at:.2f}s overlaps the previous line (ends {_vo_end:.2f}s)")
+    if at + d > edl.TOTAL: sys.exit(f"VO {v} runs past the end of the film")
+    _vo_end = at + d
+    audio.append(f'<audio id="vo-{v}" class="clip" data-start="{at:.2f}" data-duration="{d:.2f}" data-track-index="10" data-volume="1" src="assets/vo/base/{v}.wav"></audio>')
 
 # clicks: every real click in the takes that survives the cut, at its place in the film
 clicks, last = [], -9
@@ -271,7 +299,7 @@ for k in order:
 for i, t in enumerate(clicks):
     src = "click-soft" if i % 2 else "click"
     audio.append(f'<audio id="sx-k{i}" class="clip" data-start="{t:.2f}" data-duration="0.36" data-track-index="11" data-volume="0.55" src="assets/sfx/{src}.mp3"></audio>')
-for i, k in enumerate(order[1:]):
+for i, k in enumerate([] if True else order[1:]):   # no transition whooshes either (voice + UI clicks only)
     t = scenes[k]["start"] - 0.12
     audio.append(f'<audio id="sx-w{i}" class="clip" data-start="{t:.2f}" data-duration="0.57" data-track-index="12" data-volume="0.35" src="assets/sfx/{"whoosh-short" if i % 2 else "whoosh"}.mp3"></audio>')
 # a soft pop where a real result lands on screen (the take logged it the moment it appeared)
@@ -287,8 +315,9 @@ for k in order:
                 pops.append(s["start"] + seg["at"] + (e["t"] - seg["tin"]) / seg["rate"] + 0.05)
 for i, t in enumerate(sorted(pops)):
     audio.append(f'<audio id="sx-p{i}" class="clip" data-start="{t:.2f}" data-duration="0.72" data-track-index="13" data-volume="0.4" src="assets/sfx/pop.mp3"></audio>')
+# ETHGlobal finalist rules: "audio without music" -- voice and the UI's own click sounds only, no music bed
 music = FILM / "assets" / "music" / "bed.wav"
-if music.exists():
+if False and music.exists():
     audio.append(f'<audio id="music" class="clip" data-start="0" data-duration="{edl.TOTAL:.2f}" data-track-index="14" data-volume="0.14" data-fade-in="0.8" data-fade-out="2.5" src="assets/music/bed.wav"></audio>')
 else:
     print("no music bed yet (assets/music/bed.wav)")

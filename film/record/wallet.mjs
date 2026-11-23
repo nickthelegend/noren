@@ -23,17 +23,17 @@ const HERE = fileURLToPath(new URL(".", import.meta.url));
 // WALLET_KEY=customer keeps a second persona (the shopper) apart from the merchant's key
 const KEY_FILE = `${HERE}state/wallet-key${process.env.WALLET_KEY ? "-" + process.env.WALLET_KEY.replace(/[^a-z0-9-]/gi, "") : ""}.json`;
 
-/** chainId -> RPC. "fork": the local stack from `pnpm dev:all`; "live": the public testnets. */
+/** chainId -> RPC. "fork": the Base mainnet fork from `pnpm dev:all`; "live": Base mainnet (real funds: only with Nick's approval). */
 export const NETS = {
-  fork: { 5042002: "http://127.0.0.1:8645", 46630: "http://127.0.0.1:8646" },
-  live: { 5042002: "https://rpc.testnet.arc.io", 46630: "https://rpc.testnet.chain.robinhood.com" },
+  fork: { 8453: process.env.NOREN_BASE_FORK_RPC ?? "http://127.0.0.1:8645" },
+  live: { 8453: "https://mainnet.base.org" },
 };
-const NAMES = { 5042002: "Arc Testnet", 46630: "Robinhood Chain Testnet" };
+const NAMES = { 8453: "Base" };
 
 function loadKey() {
   mkdirSync(`${HERE}state`, { recursive: true });
   if (!existsSync(KEY_FILE)) {
-    writeFileSync(KEY_FILE, JSON.stringify({ privateKey: generatePrivateKey(), note: "film recorder test wallet; test networks only" }) + "\n", { mode: 0o600 });
+    writeFileSync(KEY_FILE, JSON.stringify({ privateKey: generatePrivateKey(), note: "film recorder test wallet; Base fork only" }) + "\n", { mode: 0o600 });
   }
   chmodSync(KEY_FILE, 0o600);
   const { privateKey } = JSON.parse(readFileSync(KEY_FILE, "utf8"));
@@ -77,7 +77,7 @@ const PAGE = ({ info, chainId0 }) => {
   announce();
 };
 
-export async function installWallet(ctx, { net = "fork", chainId = 5042002, rpcs = {}, log = () => {} } = {}) {
+export async function installWallet(ctx, { net = "fork", chainId = 8453, rpcs = {}, log = () => {} } = {}) {
   const account = privateKeyToAccount(loadKey());
   const rpc = { ...NETS[net], ...rpcs };
   const hex = (n) => "0x" + Number(n).toString(16);
@@ -145,6 +145,7 @@ export async function installWallet(ctx, { net = "fork", chainId = 5042002, rpcs
         default: return { result: await forward(clientFor(id).url, method, params) };
       }
     } catch (e) {
+      log(`wallet: ${method} failed: ${String(e.shortMessage ?? e.message ?? e).slice(0, 300)} ${String(e.details ?? e.cause?.message ?? "").slice(0, 300)}`);
       return { error: { code: e.code ?? -32603, message: String(e.shortMessage ?? e.message ?? e) } };
     }
   });

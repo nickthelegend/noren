@@ -1,0 +1,1 @@
+Riya pays with her stocks. Her Coinbase tokenized NVIDIA is priced by Chainlink, a 1inch Aqua maker buys it, and Aubelle gets USDC on Base, in the same transaction. The order is paid, confirmed by a signed webhook.

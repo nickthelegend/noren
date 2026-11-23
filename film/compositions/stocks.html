@@ -35,6 +35,8 @@
     .dia .ends { position: absolute; top: 150px; left: 90px; right: 90px; display: flex; justify-content: space-between; }
     .dia .end { width: 280px; text-align: center; font: 600 28px/1.2 "Geist", sans-serif; white-space: nowrap; }
     .dia .end img { display: block; width: 96px; height: 96px; margin: 0 auto 12px; border-radius: 24px; background: #efe8db; padding: 12px; object-fit: contain; }
+    .dia .end .multis { display: flex; justify-content: center; gap: 8px; margin-bottom: 12px; }
+    .dia .end img.multi { display: inline-block; width: 60px; height: 60px; margin: 0; border-radius: 16px; background: #efe8db; padding: 8px; object-fit: contain; }
     .dia .lanes { position: absolute; top: 340px; left: 90px; right: 90px; display: grid; row-gap: 26px; }
     .dia .lane { display: grid; grid-template-columns: 76px 1fr 220px; align-items: center; column-gap: 26px; padding: 22px 28px; border-radius: 18px; background: rgba(239,232,219,.07); border: 1px solid rgba(239,232,219,.16); }
     .dia .lane .lg { position: relative; width: 76px; height: 76px; border-radius: 50%; background: #efe8db; display: grid; place-items: center; }
@@ -54,16 +56,19 @@
   </style>
   <div id="root" data-composition-id="stocks" data-width="1920" data-height="1080">
     <div class="win" id="stocks-win">
-      <div class="cam" id="stocks-cam0"><video id="stocks-v0" class="clip" data-start="0.000" data-duration="8.125" data-track-index="1" src="assets/footage/stocks-0.mp4" muted playsinline></video></div>
-      <div class="cam" id="stocks-cam1"><video id="stocks-v1" class="clip" data-start="8.125" data-duration="6.875" data-track-index="1" src="assets/footage/stocks-1.mp4" muted playsinline></video></div>
+      <div class="cam" id="stocks-cam0"><video id="stocks-v0" class="clip" data-start="0.000" data-duration="7.400" data-track-index="1" src="assets/footage/stocks-0.mp4" muted playsinline></video></div>
+      <div class="cam" id="stocks-cam1"><video id="stocks-v1" class="clip" data-start="7.400" data-duration="6.800" data-track-index="1" src="assets/footage/stocks-1.mp4" muted playsinline></video></div>
+      <div class="cam" id="stocks-cam2"><video id="stocks-v2" class="clip" data-start="14.200" data-duration="6.200" data-track-index="1" src="assets/footage/stocks-2.mp4" muted playsinline></video></div>
       
-      <div id="stocks-s0" class="spd clip" data-start="0.000" data-duration="8.125" data-track-index="4"><span class="in">▸▸ 1.6×</span></div>
+      
     </div>
     <div class="bar">
-      <div class="tag" id="stocks-tag"><i></i>05b · Pay with stocks</div>
-      <div id="stocks-c0" class="cap clip" data-start="0.100" data-duration="7.900" data-track-index="3"><span class="in">Pay $148 with 0.788045 <img class="tk" src="assets/logos/nvda.svg" alt="NVDA" /> NVDA at $188.41</span></div>
-      <div id="stocks-c1" class="cap clip" data-start="8.100" data-duration="6.800" data-track-index="3"><span class="in">Filled by the lender pool's Aqua maker · order paid</span></div>
-      <div id="stocks-net" class="net">Local fork · Robinhood Chain snapshot</div>
+      <div class="tag" id="stocks-tag"><i></i>04 · Pay with stocks</div>
+      <div id="stocks-c0" class="cap clip" data-start="0.100" data-duration="7.200" data-track-index="3"><span class="in">Every Coinbase stock you hold, and ETH, at its <em>Chainlink price</em></span></div>
+      <div id="stocks-c1" class="cap clip" data-start="7.500" data-duration="6.600" data-track-index="3"><span class="in">Pay $148 with 1.154517 <img class="tk" src="assets/logos/nvda.svg" alt="NVDA" /> NVDAc · a <em>1inch Aqua maker</em> buys it</span></div>
+      <div id="stocks-c2" class="cap clip" data-start="14.300" data-duration="2.600" data-track-index="3"><span class="in">Paid with stocks · Aubelle got USDC on Base</span></div>
+      <div id="stocks-c3" class="cap clip" data-start="17.000" data-duration="3.300" data-track-index="3"><span class="in">Aubelle: paid, confirmed by a <em>signed webhook</em></span></div>
+      <div id="stocks-net" class="net">Base mainnet fork · real Base state · test funds</div>
     </div>
   </div>
   <script>
@@ -71,9 +76,13 @@
     tl.fromTo("#stocks-tag", { x: -16, opacity: 0 }, { x: 0, opacity: 1, duration: 0.4, ease: "power3.out" }, 0.05);
     tl.fromTo("#stocks-win", { y: 24, opacity: 0.0 }, { y: 0, opacity: 1, duration: 0.45, ease: "power3.out" }, 0.000);
     tl.fromTo("#stocks-c0 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 0.120);
-    tl.to("#stocks-c0 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 7.700);
-    tl.fromTo("#stocks-c1 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 8.120);
-    tl.to("#stocks-c1 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 14.600);
+    tl.to("#stocks-c0 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 7.000);
+    tl.fromTo("#stocks-c1 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 7.520);
+    tl.to("#stocks-c1 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 13.800);
+    tl.fromTo("#stocks-c2 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 14.320);
+    tl.to("#stocks-c2 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 16.600);
+    tl.fromTo("#stocks-c3 .in", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }, 17.020);
+    tl.to("#stocks-c3 .in", { opacity: 0, duration: 0.25, ease: "power2.in" }, 20.000);
     window.__timelines["stocks"] = tl;
   </script>
 </template>

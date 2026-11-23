@@ -1,0 +1,1 @@
+Riya pays with her stocks. Her Coinbase tokenized Nvidia is priced by Chainlink, a one inch Aqua maker buys it, and Oh-bell gets U S D C on Base, in the same transaction. The order is paid, confirmed by a signed webhook.
