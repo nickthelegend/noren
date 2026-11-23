@@ -59,6 +59,10 @@ run(async () => {
         for (const m of await seedLiquidityMakers(base.rpcUrl, stocks).catch((e) => [`Setup required: couldn't seed the extra Aqua makers (${e.message})`])) console.log(`Aqua (fork): ${m}`);
         await forkLoanMilestone(base.rpcUrl, stocks).then(() => console.log('NorenBorrow (fork): a repaid loan counts as a reputation milestone after 15 min')).catch((e) => missing.push(`NorenBorrow fork params: ${e.message}`));
         onStop(startSelfRepayFills(base.rpcUrl, { borrow: stocks.borrow!, liquidity: stocks.liquidity!, demoMaker: stocks.demoMaker!, depositVaults: stocks.depositVaults ?? [], deployBlock: stocks.deployBlock }).stop);
+        // Base makes a block every 2 s; an idle Anvil fork makes none, so block.timestamp (and every eth_call or gas
+        // estimate) freezes at the last transaction. An empty block every 2 s keeps fork time moving like Base.
+        const blockTicker = setInterval(() => { fetch(base.rpcUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'evm_mine', params: [] }) }).catch(() => {}); }, 2000);
+        onStop(() => clearInterval(blockTicker));
       } catch (e: any) { missing.push(`Stock contracts: ${String(e.message).slice(0, 400)}`); return { public: pub }; }
       if (has('packages/credit-line/src/NorenCreditLine.sol')) {
         try {
