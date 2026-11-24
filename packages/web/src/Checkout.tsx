@@ -131,12 +131,12 @@ export function Checkout({ id }: { id: string }) {
                 <b className="co-amt">{fiat(quote)}<em>{quote.currency}</em></b>
                 <span className="co-conv"><span className="co-cl lg-row"><Mark id="CHAINLINK" size={14} />Chainlink</span> {usdc(view?.invoice.amount)} USDC at 1 {quote.currency} = {Number(quote.rate).toFixed(4)} USDC</span>
               </>
-            ) : <b className="co-amt">{view ? usdc(view.invoice.amount) : <span className="skel-t" />}<em className="lg-row"><Mark id="USDC" size={20} />USDC</em></b>}
+            ) : <b className="co-amt">{view ? usdc(view.invoice.amount) : loadErr ? "—" : <span className="skel-t" />}<em className="lg-row"><Mark id="USDC" size={20} />USDC</em></b>}
             <ul className="co-lines">
-              <li><span>{view?.description || "Payment"}</span><span>{view ? usdc(view.invoice.amount) : "…"}</span></li>
+              <li><span>{view?.description || "Payment"}</span><span>{view ? usdc(view.invoice.amount) : loadErr ? "—" : "…"}</span></li>
               <li className="faint"><span>Network fee</span><span>paid by {shop}</span></li>
               {quote && <li className="faint"><span>Price</span><span>{fiat(quote)} {quote.currency}</span></li>}
-              <li className="tot"><span>Total due</span><span>{view ? `${usdc(view.invoice.amount)} USDC` : "…"}</span></li>
+              <li className="tot"><span>Total due</span><span>{view ? `${usdc(view.invoice.amount)} USDC` : loadErr ? "—" : "…"}</span></li>
             </ul>
             <div className="co-privacy">
               <Icon.eyeOff />
