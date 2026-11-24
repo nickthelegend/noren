@@ -7,7 +7,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import type { Hex } from "viem";
-import { Button, Card, Chip, ErrorBlock, KV, Row, SheetHeader, Skeleton, Tag, Text, TxHash } from "../../src/ui/kit";
+import { Button, Card, Chip, ErrorBlock, KV, Row, SheetHeader, Skeleton, StateBlock, Tag, Text, TxHash } from "../../src/ui/kit";
 import { Mark } from "../../src/ui/Logo";
 import { color, font, gutter, radius, shadow } from "../../src/ui/theme";
 import { useApp } from "../../src/state/AppProvider";
@@ -35,8 +35,9 @@ export default function Dispute() {
   const [tx, setTx] = useState<{ label: string; hash: Hex } | null>(null);
   const protect = cfg?.credit?.protect ?? null;
 
+  const badId = !/^0x[0-9a-fA-F]{64}$/.test(id ?? "");
   const load = () => {
-    if (!oc || !protect || !/^0x[0-9a-fA-F]{64}$/.test(id ?? "")) return;
+    if (!oc || !protect || badId) return;
     protectedPayment(oc.pub, protect, id as Hex)
       .then((x) => (setP(x), setErr(null)))
       .catch((e) => setErr(explainError(e)));
@@ -70,11 +71,13 @@ export default function Dispute() {
 
   return (
     <SafeAreaView style={s.root} edges={["top", "bottom"]}>
-      <SheetHeader title="Protected payment" sub={p ? `Paid ${when(p.paidAt)}` : undefined} onClose={() => router.back()} back />
+      <SheetHeader title="Protected payment" sub={p && p.state !== "None" ? `Paid ${when(p.paidAt)}` : undefined} onClose={() => router.back()} back />
       <ScrollView contentContainerStyle={{ padding: gutter, paddingBottom: 40, gap: 14 }} keyboardShouldPersistTaps="handled">
         {!protect ? <ErrorBlock message="Setup required: NorenProtect isn't in this server's config (pnpm dev:all on the base branch)" /> : null}
         {err ? <ErrorBlock message={err} onRetry={load} /> : null}
-        {!p && !err ? (
+        {badId || p?.state === "None" ? (
+          <StateBlock icon="search-outline" title="No protected payment here" body={badId ? "This link doesn't hold a Noren payment id. Open the payment from the Disputes tab." : "NorenProtect has no payment with this id on Base."} />
+        ) : !p && !err ? (
           <Card>
             <Skeleton rows={4} />
           </Card>

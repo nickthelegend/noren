@@ -422,7 +422,9 @@ function CreditMethod({ amount, shop, busy, terms, onPay }: { amount: bigint; sh
       <Card>
         <KV k="Available credit" v={`${usdc(available)} USDC`} tone={color.ok} />
         <KV k="Line" v={short(line.lineId, 6)} mono />
-        <KV k="After this" v={`${usdc(available > amount ? available - amount : 0n)} USDC left`} />
+        {available >= amount
+          ? <KV k="After this" v={`${usdc(available - amount)} USDC left`} />
+          : <KV k="Short by" v={`${usdc(amount - available)} USDC`} tone={color.bad} />}
         <KV k="Line on Base" v={position?.live ? "Live" : "Syncing (credit relay)"} />
         {terms ? <KV k="Protection" v="Not protected (paid from the line)" /> : null}
       </Card>
