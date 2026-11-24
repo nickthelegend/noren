@@ -24,6 +24,24 @@ The whole deploy in one command:
 pnpm deploy:all:dry   # every contract, 51 on-chain checks, the first merchant seeded, the measured cost; writes docs/DEPLOYMENT.md
 ```
 
+Then the mainnet path itself, rehearsed on a fork with the same code that runs on mainnet (scripts/deploy-mainnet.ts):
+
+```sh
+pnpm deploy:mainnet:rehearse   # signs with NOREN_DEPLOYER_KEY on the fork (Anvil #0 if unset); writes docs/MAINNET-ASK.md
+```
+
+When Nick says yes, with the funded key and the three role addresses in `.env.base-deployer`:
+
+```sh
+NOREN_BASE_MAINNET_APPROVED=yes pnpm deploy:mainnet
+```
+
+It deploys the privacy checkout, the stock contracts (Deploy.s.sol, key read from the environment) and NorenCreditLine,
+sets the sequencer feed, verifies all 51 checks on mainnet and writes `deployments/8453.json` and
+`docs/DEPLOYMENT-MAINNET.md`. It refuses without the flag, without a rehearsal from the same deployer in the last 24 hours,
+without a balance that covers the measured cost, and with Anvil's key or a fork stand-in as a role
+(`scripts/deploy-mainnet.test.ts`).
+
 The per-part dry runs below remain for rehearsing one piece at a time.
 
 ```sh

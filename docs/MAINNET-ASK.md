@@ -1,0 +1,62 @@
+# Noren on Base mainnet: the ask
+
+Measured by `pnpm deploy:mainnet:rehearse` on 2026-11-24: the exact mainnet code path (scripts/deploy-mainnet.ts) on a fresh
+fork of Base mainnet at block 61750984, from Anvil's published #0 (no NOREN_DEPLOYER_KEY set yet).
+All 51 on-chain argument, wire and code checks passed.
+
+## Cost
+- **88 transactions, 81244901 gas.**
+- At Base's gas price today (0.006008057 gwei): **0.000488123996167357 ETH, about $0.82** (Chainlink ETH/USD 1676.87).
+- **Fund the deployer with 0.000732185994251035 ETH (about $1.23)**, a 1.5x margin for gas moving.
+
+## What Nick provides
+In `.env.base-deployer` (gitignored, never printed):
+- `NOREN_DEPLOYER_KEY`: a new key for the deployer, funded with the ETH above on Base.
+- `NOREN_BASE_UNDERWRITER`: the address that signs credit approvals (the underwriter service's key).
+- `NOREN_BASE_FORWARDER`: the Chainlink CRE forwarder on Base that reports into NorenCreditLine.
+- `NOREN_BASE_WORLD_ID_SIGNER`: the address of the World ID attester key.
+- Optional `NOREN_BASE_OWNER`: a Safe to own the contracts (default: the deployer).
+
+## The command
+```bash
+pnpm deploy:mainnet:rehearse                                  # again, from the funded key (no spend)
+NOREN_BASE_MAINNET_APPROVED=yes pnpm deploy:mainnet           # Base mainnet, real ETH
+```
+It refuses to run without the approval flag, a rehearsal from the same deployer in the last 24 hours, a balance that
+covers the measured cost, and real role addresses (the fork stand-ins are rejected).
+
+## What is live afterwards
+- **Pay with USDC and privately:** NorenCheckout and the USDC privacy pool, for any merchant that registers.
+- **Buyer protection:** NorenProtect with UMA's Optimistic Oracle as the neutral arbiter (24 h liveness), 48 h merchant
+  reply, 72 h ruling.
+- **Gifts:** time-lock (Aave V3 interest), market-lock, group stockings and Secret Santa (NorenGifts).
+- **The credit contracts:** NorenCredit, NorenBorrow, NorenCreditLine, the Earn vaults.
+
+Not live until each is funded, a separate decision with real USDC:
+- **Pay with stocks and market-lock gifts** need a maker's USDC behind the Aqua strategies (SeedMakers).
+- **Credit and pay later** need USDC in the lender vault.
+- **A merchant's refund bond** comes from that merchant.
+- The hosted server and the app then point at deployments/8453.json.
+
+## Contracts (rehearsal addresses; mainnet addresses are written to deployments/8453.json)
+- NorenCheckout: `0x966a7ee5321a644f151c96f17d21cc26343f2611`
+- Entrypoint: `0x426c6db9b86b856149ad8a887b010eedd95c4b61`
+- Privacy pool (USDC): `0x91ee3edcfbd177e22ecde84bff2b5439c4a63899`
+- WithdrawalVerifier: `0xb2103d1aacc468178f15e79c2c74cb4e016ae386`
+- CommitmentVerifier: `0xc1e378a7ec921524a5625994d6a74d4553e4945d`
+- NorenAssetOracle: `0x389F19c118D59EA6Bd5f7eb9210E08514897c301`
+- NorenVault: `0xC0579cE347320BaAaDa5f3f93eEF2310c72BBfcD`
+- NorenGateway: `0xBd999bab2Faa32e71A2aF8BEbb398EeC21E76850`
+- NorenCredit: `0x860FBa15E91a5207D9bC8197b324FF139A14eA29`
+- Noren SwapVM router: `0x3CDed2316b67199Ec21ddc18230B615af8DeE008`
+- NorenLiquidity: `0x72c59d5e5a04451AAed4103c22A68Fdba31e0441`
+- NorenDutchAuction: `0x559186A17711042915C56742320BE71330145b67`
+- NorenReputation: `0xd6bA7A085746D424860B1fDA4Fdc172Ea6A634c1`
+- NorenBorrow: `0x4D3126DfdE026b7A3316F9C32eeF5651cfF20b3F`
+- NorenCreditLens: `0x87053e83166B47E0aBfCe4f7d80511c915953c83`
+- NorenProtect: `0x625094118a9Fcdb1cdd02ebf5D91eD035A02ab19`
+- NorenUmaArbiter: `0x06eaCdD3258a907e18517783Ca880205379dFC99`
+- NorenGifts: `0x52eb7206Aee5F73D7e70b3d6d67219fA06bAd86E`
+- NorenCreditLine: `0xf9c233cfe69b7324e61dbc6668fc031aea3d445e`
+- Earn vault (0x420000…): `0xEac86F94912b9Af64d863f474A49dC83e600BAa0`
+- Earn vault (0xb20000…): `0x08585a55CBAFdb809a608a8C29D19FA9359F6e2C`

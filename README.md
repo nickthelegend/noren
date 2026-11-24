@@ -135,7 +135,13 @@ Details are in [HACKATHON_SUBMISSION_FORM.md](HACKATHON_SUBMISSION_FORM.md#what-
 | NorenVault | pending: needs a funded deployer | `0xC0579cE3…BfcD` |
 
 **Base mainnet: pending, needs a funded deployer** (`NOREN_DEPLOYER_KEY`) and `NOREN_BASE_MAINNET_APPROVED=yes`. Nothing is
-on mainnet yet.
+on mainnet yet. The ask, with the measured cost (about 0.00049 ETH, under $1, at today's gas), the settings and the
+one command, is in [docs/MAINNET-ASK.md](docs/MAINNET-ASK.md):
+
+```sh
+pnpm deploy:mainnet:rehearse                          # the exact mainnet code path on a fork: 51/51 checks, the cost in ETH and USD
+NOREN_BASE_MAINNET_APPROVED=yes pnpm deploy:mainnet   # Base mainnet (refuses without the flag, a fresh rehearsal and a funded key)
+```
 
 `pnpm deploy:all:dry` rehearses the whole deploy in one run on a fresh fork of Base mainnet:
 - deploys every contract (all 21 in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md));
