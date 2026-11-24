@@ -77,7 +77,7 @@ If ports 8790/8791 are taken: `NOREN_SERVER_PORT=8794 NOREN_UNDERWRITER_PORT=879
 
 ## Tests
 
-**423 tests pass** across 12 suites (all rerun Nov 24), on a fork of Base mainnet (run by `base-anvil`) and live Base reads; details,
+**430 tests pass** across 13 suites (all rerun Nov 24), on a fork of Base mainnet (run by `base-anvil`) and live Base reads; details,
 commands and what isn't covered are in [TESTING.md](TESTING.md).
 
 | Suite | Passed |
