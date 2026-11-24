@@ -26,7 +26,7 @@ export const DRY_RUN_PORT = 8705;
 const MARGIN_BPS = 15_000n; // 1.5x
 
 const contractsDir = resolve('packages/contracts');
-const isLocal = (rpcUrl: string) => /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(rpcUrl);
+export const isLocal = (rpcUrl: string) => /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(rpcUrl);
 /** Base's Foundry build: stock anvil can't run the B20 stock precompiles. */
 export function baseAnvil() {
   const own = resolve(process.env.HOME ?? '', '.foundry/bin/base-anvil');
@@ -178,7 +178,7 @@ export async function dryRunBase(deployer: Address, postman: Address = deployer,
 }
 
 /** Loads NOREN_* settings from the first env file found; never prints values. */
-function loadEnvFiles() {
+export function loadEnvFiles() {
   const candidates = [process.env.NOREN_ENV_FILE, '.env', '.env.base-deployer'].filter(Boolean) as string[];
   try { // A git worktree also reads the main checkout's .env.base-deployer.
     const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();

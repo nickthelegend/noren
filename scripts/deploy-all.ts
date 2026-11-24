@@ -22,10 +22,11 @@
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createPublicClient, createWalletClient, encodeDeployData, erc20Abi, formatEther, http, parseAbi, stringToHex, type Address, type Hex } from 'viem';
+import { createPublicClient, createWalletClient, encodeDeployData, erc20Abi, formatEther, http, parseAbi, type Address, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { BASE_RPC, BASE_USDC, jsonBigints, localFork } from '@noren/core';
 import { baseAnvil, deployBase } from './deploy-base.ts';
+import { BASE as SHARED, contractTable, ethUsd, verifyDeploy } from './deploy-checks.ts';
 
 if (!process.argv.includes('--dry-run')) {
   console.error('Base mainnet deploy: pending. It needs a funded deployer (NOREN_DEPLOYER_KEY) and NOREN_BASE_MAINNET_APPROVED=yes; follow docs/DEPLOY-BASE.md. This script only runs the fork dry run: pnpm deploy:all:dry');
@@ -40,15 +41,7 @@ const DEPLOYER_KEY = '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7b
 const MERCHANT_KEY = '0x8b3a350cf5c34c9194ca85829a2df0ec3153be0318b5e2d3348e872092edffba' as Hex; // #5: the first store
 const deployer = privateKeyToAccount(DEPLOYER_KEY);
 const merchant = privateKeyToAccount(MERCHANT_KEY);
-const BASE = {
-  usdc: BASE_USDC as Address,
-  weth: '0x4200000000000000000000000000000000000006' as Address,
-  aqua: '0x1111113CCf1426A8E30e2bfF5E005d929bF6a90a' as Address,
-  aave: '0xA238Dd80C259a72e81d7e4664a9801593F98d1c5' as Address,
-  umaOov3: '0x2aBf1Bd76655de80eDB3086114315Eec75AF500c' as Address,
-  sequencerFeed: '0xBCF85224fc0756B9Fa45aA7892530B47e10b6433' as Address,
-  usdcHolder: '0x498581fF718922c3f8e6A244956aF099B2652b2b' as Address, // Uniswap v4 PoolManager, impersonated on the fork only
-};
+const BASE = { ...SHARED, usdcHolder: '0x498581fF718922c3f8e6A244956aF099B2652b2b' as Address }; // Uniswap v4 PoolManager, impersonated on the fork only
 const t0 = Date.now();
 const log = (m: string) => console.log(`${((Date.now() - t0) / 1000).toFixed(1).padStart(6)}s  ${m}`);
 
@@ -108,56 +101,11 @@ try {
   log('oracle: Base L2 sequencer uptime feed set (1 h grace)');
 
   // ---- 4. verify every argument and wire on-chain
+  const verified = await verifyDeploy(pub, checkout as any, s, creditLine, deployer.address);
+  const contracts = contractTable(checkout as any, s, creditLine);
   const read = (address: Address, fn: string, out = 'address', args: unknown[] = []) =>
     pub.readContract({ address, abi: parseAbi([`function ${fn}(${args.map(() => 'address').join(',')}) view returns (${out})`]), functionName: fn, args });
   const eq = (a: unknown, b: unknown) => String(a).toLowerCase() === String(b).toLowerCase();
-  const checks: [string, () => Promise<unknown>, unknown][] = [
-    ['NorenCheckout.entrypoint', () => read(checkout.checkout, 'entrypoint'), checkout.entrypoint],
-    ['NorenCheckout.pool', () => read(checkout.checkout, 'pool'), checkout.pool],
-    ['NorenGateway.usdc', () => read(s.gateway, 'usdc'), BASE.usdc],
-    ['NorenGateway.weth', () => read(s.gateway, 'weth'), BASE.weth],
-    ['NorenGateway.oracle', () => read(s.gateway, 'oracle'), s.oracle],
-    ['NorenGateway.vault', () => read(s.gateway, 'vault'), s.vault],
-    ['NorenVault.oracle', () => read(s.vault, 'oracle'), s.oracle],
-    ['NorenCredit.oracle', () => read(s.credit, 'oracle'), s.oracle],
-    ['NorenCredit.vault', () => read(s.credit, 'vault'), s.vault],
-    ['NorenCredit.gateway', () => read(s.credit, 'gateway'), s.gateway],
-    ['NorenLiquidity.aqua', () => read(s.liquidity, 'aqua'), BASE.aqua],
-    ['NorenLiquidity.oracle', () => read(s.liquidity, 'oracle'), s.oracle],
-    ['NorenLiquidity.usdc', () => read(s.liquidity, 'usdc'), BASE.usdc],
-    ['NorenBorrow.lender', () => read(s.borrow, 'lender'), s.vault],
-    ['NorenBorrow.reputation', () => read(s.borrow, 'reputation'), s.reputation],
-    ['NorenGifts.usdc', () => read(s.gifts, 'usdc'), BASE.usdc],
-    ['NorenGifts.aave', () => read(s.gifts, 'aave'), BASE.aave],
-    ['NorenGifts.liquidity', () => read(s.gifts, 'liquidity'), s.liquidity],
-    ['NorenGifts.oracle', () => read(s.gifts, 'oracle'), s.oracle],
-    ['NorenUmaArbiter.protect', () => read(s.umaArbiter, 'protect'), s.protect],
-    ['NorenUmaArbiter.oo', () => read(s.umaArbiter, 'oo'), BASE.umaOov3],
-    ['NorenUmaArbiter.currency', () => read(s.umaArbiter, 'currency'), BASE.usdc],
-    ['NorenUmaArbiter.liveness (s)', () => read(s.umaArbiter, 'liveness', 'uint64'), 86_400n],
-    ['NorenUmaArbiter.identifier', () => read(s.umaArbiter, 'identifier', 'bytes32'), stringToHex('ASSERT_TRUTH2', { size: 32 })],
-    ['NorenProtect.RESPOND_WINDOW (s)', () => read(s.protect, 'RESPOND_WINDOW', 'uint64'), 172_800n],
-    ['NorenProtect.RULE_WINDOW (s)', () => read(s.protect, 'RULE_WINDOW', 'uint64'), 259_200n],
-    ['NorenCreditLine.usdc', () => read(creditLine, 'usdc'), BASE.usdc],
-    ['NorenCreditLine.forwarder', () => read(creditLine, 'forwarder'), s.forwarder],
-    ['NorenCreditLine.owner', () => read(creditLine, 'owner'), deployer.address],
-    ['NorenAssetOracle.sequencerUptimeFeed', () => read(s.oracle, 'sequencerUptimeFeed'), BASE.sequencerFeed],
-  ];
-  const verified: { check: string; value: string; ok: boolean }[] = [];
-  for (const [label, get, want] of checks) {
-    const got = await get();
-    verified.push({ check: label, value: String(got), ok: eq(got, want) });
-  }
-  const contracts: Record<string, Address> = {
-    NorenCheckout: checkout.checkout, Entrypoint: checkout.entrypoint, 'Privacy pool (USDC)': checkout.pool, WithdrawalVerifier: checkout.withdrawalVerifier as Address, CommitmentVerifier: checkout.commitmentVerifier as Address,
-    NorenAssetOracle: s.oracle, NorenVault: s.vault, NorenGateway: s.gateway, NorenCredit: s.credit, 'Noren SwapVM router': s.swapRouter, NorenLiquidity: s.liquidity,
-    NorenDutchAuction: s.dutchAuction, NorenReputation: s.reputation, NorenBorrow: s.borrow, NorenCreditLens: s.creditLens, NorenProtect: s.protect, NorenUmaArbiter: s.umaArbiter, NorenGifts: s.gifts, NorenCreditLine: creditLine,
-  };
-  for (const v of s.depositVaults as { asset: Address; vault: Address }[]) contracts[`Earn vault (${v.asset.slice(0, 8)}…)`] = v.vault;
-  for (const [name, address] of Object.entries(contracts)) {
-    const code: Hex = await pub.getCode({ address });
-    verified.push({ check: `${name} has code`, value: `${(code.length - 2) / 2} bytes`, ok: code.length > 2 });
-  }
   const bad = verified.filter((v) => !v.ok);
   log(`verified ${verified.length - bad.length}/${verified.length} arguments, wires and code checks`);
   if (bad.length) throw new Error('verification failed: ' + bad.map((b) => `${b.check} = ${b.value}`).join('; '));
@@ -194,11 +142,14 @@ try {
   const live: any = createPublicClient({ transport: http(FORK_URL) });
   const gasPrice: bigint = await live.getGasPrice();
   const needWei = (gasUsed * gasPrice * 15n) / 10n;
+  const px = await ethUsd(live);
+  const usdOf = (wei: bigint) => (Number(formatEther(wei)) * px.usd).toFixed(2);
+  log(`ETH/USD ${px.usd.toFixed(2)} (Chainlink on Base): cost $${usdOf(gasUsed * gasPrice)}, fund $${usdOf(needWei)}`);
   log(`deployer: ${txs} transactions, ${gasUsed} gas; at ${formatEther(gasPrice * 1_000_000_000n)} gwei that is ${formatEther(gasUsed * gasPrice)} ETH (fund ${formatEther(needWei)} ETH with a 1.5x margin)`);
 
   // ---- 7. write the record and the table
   mkdirSync('deployments', { recursive: true });
-  const record = { network: 'base-mainnet-fork-dry-run', chainId: 8453, forkedFrom: FORK_URL.replace(/\/\/.*@/, '//'), forkBlock: startBlock, date: new Date().toISOString(), deployer: deployer.address, contracts, verified, seedMerchant: { address: merchant.address, txs: seed }, gas: { transactions: txs, gasUsed, gasPriceWei: gasPrice, costWei: gasUsed * gasPrice, fundWei: needWei } };
+  const record = { network: 'base-mainnet-fork-dry-run', chainId: 8453, forkedFrom: FORK_URL.replace(/\/\/.*@/, '//'), forkBlock: startBlock, date: new Date().toISOString(), deployer: deployer.address, contracts, verified, seedMerchant: { address: merchant.address, txs: seed }, gas: { transactions: txs, gasUsed, gasPriceWei: gasPrice, costWei: gasUsed * gasPrice, fundWei: needWei, ethUsd: px.usd, costUsd: usdOf(gasUsed * gasPrice), fundUsd: usdOf(needWei) } };
   writeFileSync('deployments/8453-dryrun-all.json', jsonBigints(record) + '\n');
   const rows = Object.entries(contracts).map(([n, a]) => `| ${n} | \`${a}\` | pending: needs a funded deployer |`).join('\n');
   writeFileSync('docs/DEPLOYMENT.md', `# Noren on Base: deployment table
@@ -215,7 +166,7 @@ not live ones.
 |---|---|---|
 ${rows}
 
-**Deployer cost, measured:** ${txs} transactions, ${gasUsed} gas, ${formatEther(gasUsed * gasPrice)} ETH at Base's gas price on ${record.date.slice(0, 10)}
+**Deployer cost, measured:** ${txs} transactions, ${gasUsed} gas, ${formatEther(gasUsed * gasPrice)} ETH (about $${usdOf(gasUsed * gasPrice)} at Chainlink's ETH/USD ${px.usd.toFixed(2)}) at Base's gas price on ${record.date.slice(0, 10)}
 (${formatEther(gasPrice * 1_000_000_000n)} gwei). Fund the deployer with ${formatEther(needWei)} ETH (1.5x margin), plus the USDC the lender pool, the
 maker and the first merchant's bond need.
 

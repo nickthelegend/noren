@@ -45,7 +45,11 @@ contract Deploy is Script {
     uint32 interval = uint32(vm.envOr('NOREN_BASE_INSTALLMENT_INTERVAL', uint256(14 days)));
     uint32 grace = uint32(vm.envOr('NOREN_BASE_GRACE', uint256(3 days)));
 
-    vm.startBroadcast();
+    // Mainnet (scripts/deploy-mainnet.ts): the key comes from the environment, never the command line.
+    // The fork scripts pass --private-key with a published Anvil key instead.
+    uint256 deployerKey = vm.envOr('NOREN_DEPLOYER_KEY', uint256(0));
+    if (deployerKey != 0) vm.startBroadcast(deployerKey);
+    else vm.startBroadcast();
     NorenAssetOracle oracle = new NorenAssetOracle{salt: SALT}(owner, BM.USDC);
     NorenVault vault = new NorenVault{salt: SALT}(owner, IERC20(BM.USDC), oracle);
     NorenGateway gateway =
