@@ -109,4 +109,5 @@ Basescan from Noren Merchant. Don't loop payments between your own wallets.
 
 1. An X post with the video demo, tagging **@buildonbase** (and build-in-public posts during the season).
 2. The submission form: https://docs.google.com/forms/d/1zotYvkeAtDjR2MKk3qNxyNIAfJ_IPQtzTtjNhOAF8js/viewform —
-   track **Programmable Stock Markets**, the X post link. Deadline **Dec 5 2026, 23:59 UTC**.
+   track **Programmable Stock Markets**, the X post link. Deadline **Dec 12 2026** (the Quest period); check the form's
+   own closing date, which read Dec 5 on Nov 24.

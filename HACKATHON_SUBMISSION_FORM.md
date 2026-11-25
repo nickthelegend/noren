@@ -8,18 +8,15 @@ Two things count as the submission:
 **Track:** Programmable Stock Markets ($23,000 on the event page): "net-new stock market primitives, e.g. …
 financing tools …". Noren's are pay-with-stocks, credit against stocks, protected payments and programmable gifts.
 
-**Deadline.** The sources disagree:
-- the rules page (base.org/stocksmaxxing/rules, §2, read Nov 24) runs the Quest **Nov 5 – Dec 12, 2026 UTC**;
-- the form's conditions say "Ends December 5, 2026, 11:59pm EST";
-- our event brief says Dec 5, 23:59 UTC.
-
-Submit before the earliest: **Dec 5, 23:59 UTC (Dec 6, 05:29 IST)**.
+**Deadline: Dec 12, 2026** (Nick, Nov 25). The rules page (base.org/stocksmaxxing/rules, §2) runs the Quest
+**Nov 5 – Dec 12, 2026 UTC**. On Nov 24 the form's conditions still read "Ends December 5, 2026, 11:59pm EST", so check
+the form's own date before submitting; if it still says Dec 5, that is the one that closes the form.
 
 > **Nick, before you press submit:**
 > 1. Decide the Current stage. Today it is **Prototype**: Noren runs on a fork of Base mainnet. After the mainnet
 >    deploy ([docs/DEPLOY-BASE.md](docs/DEPLOY-BASE.md)) and the first real payments, pick **Live product**.
 > 2. Paste the demo URL (the hosted app once deployed, otherwise the X post with the film).
-> 3. Post the film on X tagging @buildonbase and keep build-in-public posts going until Dec 5 (25% of the score).
+> 3. Post the film on X tagging @buildonbase and keep build-in-public posts going until the deadline (25% of the score).
 > 4. Traction is 50% of the score and counts only real onchain usage on Base. Never loop payments between your own
 >    wallets (inflating traction disqualifies).
 
@@ -98,7 +95,7 @@ of Base mainnet. US users are blocked.
 5. "Noren refuses US users: geo, a not-a-US-person confirmation, and Coinbase Verified Country (EAS on Base)."
 6. After the mainnet deploy: the Basescan links of the contracts and of the first real payment.
 
-## What was built in the window (Nov 5 – Dec 5 2026)
+## What was built in the window (Nov 5 – Dec 12 2026)
 
 Noren started at ETHGlobal in November 2026 (showcase noren-bh8wb) on Arc testnet and a Robinhood Chain snapshot. In
 this season it was moved to one chain, Base:
