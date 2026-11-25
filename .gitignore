@@ -17,3 +17,6 @@ deployments/
 
 # Templates with variable names only (no values) are tracked.
 !.env.example
+
+# deploy:mainnet:rehearse writes the hosted server's files here for its boot check, then removes them
+.rehearsal/

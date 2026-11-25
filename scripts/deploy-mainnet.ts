@@ -4,11 +4,14 @@
 //       A fresh base-anvil fork of Base mainnet. Uses NOREN_DEPLOYER_KEY when it is set (signing on the fork only, so
 //       the cost is measured from the real deployer's own nonce and address), else Anvil's published #0. Writes
 //       deployments/8453-rehearsal.json and docs/MAINNET-ASK.md: the deployer, the ETH and USD to fund, the command.
+//       It then boots the hosted merchant server (packages/server/src/hosted.ts) on the rehearsal's own deployment
+//       files and checks /config and the NorenProtect index, so what is deployed is what the server can run.
 //   NOREN_BASE_MAINNET_APPROVED=yes pnpm deploy:mainnet
 //       Base MAINNET, real ETH. Runs only with Nick's yes in NOREN_BASE_MAINNET_APPROVED=yes, the key and the three role
 //       addresses below (env, .env or .env.base-deployer, never printed), a rehearsal from the same deployer in the last
-//       24 hours, and a deployer balance that covers the rehearsal's measured cost. Writes deployments/8453.json and
-//       docs/DEPLOYMENT-MAINNET.md.
+//       24 hours, and a deployer balance that covers the rehearsal's measured cost. Writes the two files the hosted
+//       server reads (deployments/8453.json: the checkout; deployments/8453-stocks.json: the stock contracts), the full
+//       record (deployments/8453-record.json) and docs/DEPLOYMENT-MAINNET.md.
 //
 // Steps (both modes):
 //   1. the privacy checkout: verifiers, Entrypoint, the USDC pool, NorenCheckout (deploy-base.ts deployStack);
@@ -24,10 +27,10 @@
 // Chainlink CRE forwarder that reports into NorenCreditLine), NOREN_BASE_WORLD_ID_SIGNER (the World ID attester);
 // optional NOREN_BASE_OWNER (default: the deployer), NOREN_BASE_MAINNET_RPC (default https://mainnet.base.org).
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createPublicClient, createWalletClient, encodeDeployData, formatEther, http, isAddress, parseAbi, type Address, type Hex } from 'viem';
-import { privateKeyToAccount } from 'viem/accounts';
+import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { BASE_EXPLORER, BASE_RPC, jsonBigints, localFork } from '@noren/core';
 import { baseAnvil, deployStack, isLocal, loadEnvFiles } from './deploy-base.ts';
 import { BASE, contractTable, ethUsd, parseStockDeploy, verifyDeploy } from './deploy-checks.ts';
@@ -165,16 +168,63 @@ async function main() {
   const contracts = contractTable(checkout as any, s, creditLine);
   const date = new Date().toISOString();
   const gas = { transactions: txs, gasUsed, gasPriceWei: gasPrice, costWei, fundWei: fund, ethUsd: px.usd, costUsd: usd(costWei), fundUsd: usd(fund) };
+  // The two files hosted.ts reads, in the shapes deploy-base.ts and deploy-fork.sh write.
+  const serverFiles = (root: string) => {
+    mkdirSync(resolve(root, 'deployments'), { recursive: true });
+    writeFileSync(resolve(root, 'deployments/8453.json'), jsonBigints({ ...checkout, deployer: deployer.address, postman: deployer.address, rpcUrl: BROADCAST ? UPSTREAM : RPC, explorer: BASE_EXPLORER }) + '\n');
+    writeFileSync(resolve(root, 'deployments/8453-stocks.json'), jsonBigints({
+      network: BROADCAST ? 'base-mainnet' : 'base-mainnet-fork-rehearsal', chainId: 8453, deployBlock: Number(startBlock) + 1,
+      oracle: s.oracle, vault: s.vault, gateway: s.gateway, credit: s.credit, liquidity: s.liquidity, dutchAuction: s.dutchAuction,
+      reputation: s.reputation, borrow: s.borrow, creditLens: s.creditLens, protect: s.protect, gifts: s.gifts, umaArbiter: s.umaArbiter,
+      depositVaults: s.depositVaults, swapRouter: s.swapRouter, creditLine, aqua: BASE.aqua, usdc: BASE.usdc, weth: BASE.weth,
+      owner: roles.owner, underwriter: roles.underwriter, forwarder: roles.forwarder, worldIdSigner: roles.worldIdSigner,
+    }) + '\n');
+  };
   mkdirSync('deployments', { recursive: true });
   if (REHEARSE) {
+    // The ask is written only once the hosted server has booted on what was deployed.
+    await serverCheck(RPC, serverFiles, { checkout: checkout.checkout as Address, protect: s.protect, gateway: s.gateway, creditLine });
     writeFileSync('deployments/8453-rehearsal.json', jsonBigints({ network: 'base-mainnet-fork-rehearsal', chainId: 8453, date, forkBlock: startBlock, deployer: deployer.address, realKey: !!rawKey, roles, contracts, verified, gas }) + '\n');
     writeFileSync('docs/MAINNET-ASK.md', ask({ date, startBlock, txs, gasUsed, gasPrice, costWei, fund, px: px.usd, usd, verified: verified.length, contracts }));
     log('wrote deployments/8453-rehearsal.json and docs/MAINNET-ASK.md');
   } else {
-    writeFileSync('deployments/8453.json', jsonBigints({ network: 'base-mainnet', chainId: 8453, date, deployBlock: startBlock + 1n, deployer: deployer.address, roles, contracts, stocks: s, checkout, creditLine, verified, gas, explorer: BASE_EXPLORER }) + '\n');
+    serverFiles('.');
+    writeFileSync('deployments/8453-record.json', jsonBigints({ network: 'base-mainnet', chainId: 8453, date, deployBlock: startBlock + 1n, deployer: deployer.address, roles, contracts, verified, gas, explorer: BASE_EXPLORER }) + '\n');
     const rows = Object.entries(contracts).map(([n, a]) => `| ${n} | [\`${a}\`](${BASE_EXPLORER}/address/${a}) |`).join('\n');
     writeFileSync('docs/DEPLOYMENT-MAINNET.md', `# Noren on Base mainnet\n\nDeployed ${date.slice(0, 10)} from \`${deployer.address}\` (${txs} transactions, ${formatEther(costWei)} ETH). ${verified.length}/${verified.length} on-chain checks passed.\n\n| Contract | Address |\n|---|---|\n${rows}\n`);
-    log('wrote deployments/8453.json and docs/DEPLOYMENT-MAINNET.md');
+    log('wrote deployments/8453.json and 8453-stocks.json (what the hosted server reads), 8453-record.json and docs/DEPLOYMENT-MAINNET.md');
+  }
+}
+
+/** Boots the hosted merchant server on the rehearsal's deployment files (fork-only throwaway keys) and checks what it serves. */
+async function serverCheck(rpc: string, write: (root: string) => void, want: { checkout: Address; protect: Address; gateway: Address; creditLine: Address }) {
+  const root = resolve('.rehearsal');
+  rmSync(root, { recursive: true, force: true });
+  write(root);
+  const port = Number(process.env.NOREN_REHEARSAL_SERVER_PORT ?? 8797);
+  const server = spawn(process.execPath, ['--import', 'tsx', resolve('packages/server/src/hosted.ts')], {
+    cwd: root, stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, NOREN_RPC_URL: rpc, PORT: String(port), HOST: '127.0.0.1', NOREN_DATA_DIR: resolve(root, 'data'), NOREN_ASP_URL: 'http://127.0.0.1:9/asp',
+      NOREN_MERCHANT_KEY: generatePrivateKey(), NOREN_MERCHANT_TOKEN: generatePrivateKey().slice(2, 34), NOREN_RELAYER_KEY: generatePrivateKey(), NOREN_STORE_FUNDER_KEY: generatePrivateKey() },
+  });
+  let logs = '';
+  server.stdout?.on('data', (d) => (logs += d)); server.stderr?.on('data', (d) => (logs += d));
+  mkdirSync(resolve(root, 'data'), { recursive: true });
+  try {
+    const get = async (path: string) => (await fetch(`http://127.0.0.1:${port}${path}`)).json() as Promise<any>;
+    for (let i = 0; i < 90 && !/hosted merchant server ready/.test(logs); i++) { if (server.exitCode !== null) break; await new Promise((r) => setTimeout(r, 1000)); }
+    if (!/hosted merchant server ready/.test(logs)) fail(`the hosted server did not start on the rehearsal deployment: ${logs.split('\n').filter(Boolean).slice(-3).join(' | ')}`);
+    const cfg = await get('/config');
+    const eq = (a: unknown, b: unknown) => String(a).toLowerCase() === String(b).toLowerCase();
+    if (cfg.chainId !== 8453 || !eq(cfg.deployment?.checkout, want.checkout)) fail(`/config serves checkout ${cfg.deployment?.checkout}, expected ${want.checkout}`);
+    if (!eq(cfg.credit?.protect, want.protect) || !eq(cfg.credit?.gateway, want.gateway) || !eq(cfg.credit?.creditLine, want.creditLine)) fail('/config serves other stock contracts than the rehearsal deployed');
+    let st: any = {};
+    for (let i = 0; i < 60 && !st.ready; i++) { st = await get('/protect/status').catch(() => ({})); if (!st.ready) await new Promise((r) => setTimeout(r, 1000)); }
+    if (!st.ready) fail(`the NorenProtect index did not finish: ${JSON.stringify(st)}`);
+    log(`server    hosted.ts booted on the rehearsal's deployments/8453.json + 8453-stocks.json: /config serves NorenCheckout, NorenProtect, NorenGateway and NorenCreditLine as deployed; the NorenProtect index is ready at block ${st.block}`);
+  } finally {
+    server.kill();
+    rmSync(root, { recursive: true, force: true });
   }
 }
 
@@ -183,7 +233,8 @@ function ask(a: { date: string; startBlock: bigint; txs: number; gasUsed: bigint
 
 Measured by \`pnpm deploy:mainnet:rehearse\` on ${a.date.slice(0, 10)}: the exact mainnet code path (scripts/deploy-mainnet.ts) on a fresh
 fork of Base mainnet at block ${a.startBlock}, from ${rawKey ? 'the real deployer key' : "Anvil's published #0 (no NOREN_DEPLOYER_KEY set yet)"}.
-All ${a.verified} on-chain argument, wire and code checks passed.
+All ${a.verified} on-chain argument, wire and code checks passed, and the hosted merchant server (packages/server/src/hosted.ts)
+booted on the deployment files the run wrote, served the deployed contracts from /config and finished its NorenProtect index.
 
 ## Cost
 - **${a.txs} transactions, ${a.gasUsed} gas.**
@@ -217,7 +268,8 @@ Not live until each is funded, a separate decision with real USDC:
 - **Pay with stocks and market-lock gifts** need a maker's USDC behind the Aqua strategies (SeedMakers).
 - **Credit and pay later** need USDC in the lender vault.
 - **A merchant's refund bond** comes from that merchant.
-- The hosted server and the app then point at deployments/8453.json.
+- The deploy writes the two files the hosted server reads (deployments/8453.json and 8453-stocks.json); the server, the
+  ASP postman and the underwriter then run as in docs/DEPLOY-BASE.md, and the web app builds with \`VITE_NOREN_MAINNET=1\`.
 
 ## Contracts (rehearsal addresses; mainnet addresses are written to deployments/8453.json)
 ${Object.entries(a.contracts).map(([n, x]) => `- ${n}: \`${x}\``).join('\n')}

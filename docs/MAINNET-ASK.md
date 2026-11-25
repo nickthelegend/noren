@@ -1,13 +1,14 @@
 # Noren on Base mainnet: the ask
 
-Measured by `pnpm deploy:mainnet:rehearse` on 2026-11-24: the exact mainnet code path (scripts/deploy-mainnet.ts) on a fresh
-fork of Base mainnet at block 61750984, from Anvil's published #0 (no NOREN_DEPLOYER_KEY set yet).
-All 51 on-chain argument, wire and code checks passed.
+Measured by `pnpm deploy:mainnet:rehearse` on 2026-11-25: the exact mainnet code path (scripts/deploy-mainnet.ts) on a fresh
+fork of Base mainnet at block 62174896, from Anvil's published #0 (no NOREN_DEPLOYER_KEY set yet).
+All 51 on-chain argument, wire and code checks passed, and the hosted merchant server (packages/server/src/hosted.ts)
+booted on the deployment files the run wrote, served the deployed contracts from /config and finished its NorenProtect index.
 
 ## Cost
 - **88 transactions, 81244901 gas.**
-- At Base's gas price today (0.006008057 gwei): **0.000488123996167357 ETH, about $0.82** (Chainlink ETH/USD 1676.87).
-- **Fund the deployer with 0.000732185994251035 ETH (about $1.23)**, a 1.5x margin for gas moving.
+- At Base's gas price today (0.006 gwei): **0.000487469406 ETH, about $0.80** (Chainlink ETH/USD 1631.90).
+- **Fund the deployer with 0.000731204109 ETH (about $1.19)**, a 1.5x margin for gas moving.
 
 ## What Nick provides
 In `.env.base-deployer` (gitignored, never printed):
@@ -36,7 +37,8 @@ Not live until each is funded, a separate decision with real USDC:
 - **Pay with stocks and market-lock gifts** need a maker's USDC behind the Aqua strategies (SeedMakers).
 - **Credit and pay later** need USDC in the lender vault.
 - **A merchant's refund bond** comes from that merchant.
-- The hosted server and the app then point at deployments/8453.json.
+- The deploy writes the two files the hosted server reads (deployments/8453.json and 8453-stocks.json); the server, the
+  ASP postman and the underwriter then run as in docs/DEPLOY-BASE.md, and the web app builds with `VITE_NOREN_MAINNET=1`.
 
 ## Contracts (rehearsal addresses; mainnet addresses are written to deployments/8453.json)
 - NorenCheckout: `0x966a7ee5321a644f151c96f17d21cc26343f2611`
