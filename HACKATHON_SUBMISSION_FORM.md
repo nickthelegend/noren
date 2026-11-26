@@ -5,7 +5,7 @@ Two things count as the submission:
    (Google sign-in required), and
 2. a **public X post with the video demo, tagging @buildonbase**.
 
-**Track:** Programmable Stock Markets ($23,000 on the event page): "net-new stock market primitives, e.g. …
+**Track:** Programmable Stock Markets ($20,000 Base prize pool on the event page, read Nov 25 2026; partner prizes are separate): "net-new stock market primitives, e.g. …
 financing tools …". Noren's are pay-with-stocks, credit against stocks, protected payments and programmable gifts.
 
 **Deadline: Dec 12, 2026** (Nick, Nov 25). The rules page (base.org/stocksmaxxing/rules, §2) runs the Quest
