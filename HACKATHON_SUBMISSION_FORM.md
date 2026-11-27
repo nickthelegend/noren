@@ -8,17 +8,20 @@ Two things count as the submission:
 **Track:** Programmable Stock Markets ($20,000 Base prize pool on the event page, read Nov 25 2026; partner prizes are separate): "net-new stock market primitives, e.g. …
 financing tools …". Noren's are pay-with-stocks, credit against stocks, protected payments and programmable gifts.
 
-**Deadline: Dec 12, 2026** (Nick, Nov 25). The rules page (base.org/stocksmaxxing/rules, §2) runs the Quest
-**Nov 5 – Dec 12, 2026 UTC**. On Nov 24 the form's conditions still read "Ends December 5, 2026, 11:59pm EST", so check
-the form's own date before submitting; if it still says Dec 5, that is the one that closes the form.
+**Deadline: submit by Dec 5, 2026, 11:59 pm EST (Dec 6, 04:59 UTC).** Read on Nov 27: the landing page and its FAQ
+say Dec 12, 11:59 PM UTC, and the rules (§2) run the Quest Nov 5 – Dec 12. But the form's own conditions still say
+"Ends December 5, 2026, 11:59pm EST". The form is what closes, so Dec 5 is the safe date. Details are in
+[docs/NICK.md](docs/NICK.md).
 
 > **Nick, before you press submit:**
 > 1. Decide the Current stage. Today it is **Prototype**: Noren runs on a fork of Base mainnet. After the mainnet
 >    deploy ([docs/DEPLOY-BASE.md](docs/DEPLOY-BASE.md)) and the first real payments, pick **Live product**.
 > 2. Paste the demo URL (the hosted app once deployed, otherwise the X post with the film).
-> 3. Post the film on X tagging @buildonbase and keep build-in-public posts going until the deadline (25% of the score).
-> 4. Traction is 50% of the score and counts only real onchain usage on Base. Never loop payments between your own
->    wallets (inflating traction disqualifies).
+> 3. Post the film on X with the video demo, tagging @buildonbase (the rules require it), and keep build-in-public
+>    posts going: a separate $6,000 award goes to building in public, by community vote.
+> 4. The event pages publish no judging weights (rules: equal weights unless the Quest Page sets others). The old
+>    "traction 50%" note has no source on the pages, so it's dropped. Manipulating traction still disqualifies (rules §13),
+>    so never loop payments between your own wallets.
 
 ## What was built during the Quest Period (rules §6.2)
 
@@ -39,7 +42,7 @@ paragraph below wherever the form asks about prior work, and keep the ranges in 
 >     stockings, Secret Santa, all bought as real stock).
 >   - New products: the Noren Android app; the web Gifts and Disputes; Noren Merchant's Protection page; the server's
 >     dispute index.
->   - Readiness: a security pass with fixes; 430 tests on a fork of Base mainnet; a one-command mainnet deploy
+>   - Readiness: a security pass with fixes; 435 tests on a fork of Base mainnet; a one-command mainnet deploy
 >     dry run.
 >
 > No Noren contract is on Base mainnet yet; the deploy needs a funded deployer.
@@ -108,7 +111,7 @@ this season it was moved to one chain, Base:
 - buyer protection (NorenProtect: escrow or bond, 48 h merchant, 72 h arbiter, default refunds, slashing, public record);
 - gifts (NorenGifts: time-lock gifts with Aave interest on USDC, Secret Santa circles);
 - the Noren Android app (Expo), rebuilt in this season from our own earlier Expo codebase (polaris-clockin);
-- a Base fork dev stack, 430 tests on Base, and the deployment runbook.
+- a Base fork dev stack, 435 tests on Base, and the deployment runbook.
 
 The full ETHGlobal submission is kept in [docs/ethglobal/HACKATHON_SUBMISSION_FORM.md](docs/ethglobal/HACKATHON_SUBMISSION_FORM.md).
 

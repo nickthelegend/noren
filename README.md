@@ -77,13 +77,13 @@ If ports 8790/8791 are taken: `NOREN_SERVER_PORT=8794 NOREN_UNDERWRITER_PORT=879
 
 ## Tests
 
-**430 tests pass** across 13 suites (all rerun Nov 24), on a fork of Base mainnet (run by `base-anvil`) and live Base reads; details,
+**435 tests pass** across 13 suites (all rerun Nov 24; the Stocks SDK suite with the Gifts and Disputes tab tests on Nov 27), on a fork of Base mainnet (run by `base-anvil`) and live Base reads; details,
 commands and what isn't covered are in [TESTING.md](TESTING.md).
 
 | Suite | Passed |
 |---|---|
 | Stock contracts on a fresh Base mainnet fork (incl. NorenProtect 22, NorenProtect 26, NorenGifts 21, NorenUmaArbiter 4; security pass in docs/SECURITY-BASE.md) | 240 / 240 (weekday block) |
-| Stocks SDK + underwriter (fork + live Base) | 27 / 27 |
+| Stocks SDK + underwriter, incl. the Gifts and Disputes tabs end to end (fork + live Base) | 32 / 32 |
 | Unit (`pnpm test`, live Base Chainlink pricing) | 58 / 58 |
 | NorenCreditLine | 47 / 47 |
 | Private checkout e2e (`pnpm e2e`) | 9 / 9 + 5/5 on-chain attacks reverted |
@@ -154,7 +154,10 @@ NOREN_BASE_MAINNET_APPROVED=yes pnpm deploy:mainnet   # Base mainnet (refuses wi
 
 - **Runs on a fork today.** Everything above runs on a local fork of Base mainnet with real Base state. Nothing is
   deployed on Base mainnet yet: that needs a funded deployer and Nick's approval ([docs/DEPLOY-BASE.md](docs/DEPLOY-BASE.md)).
-  Stocks Maxxing scores traction on real onchain usage, so the mainnet deploy and real payments are the next step.
+  The rules allow a testnet or fork entry ("will not be judged less favorably"), but Coinbase stock tokens exist only on
+  Base mainnet, so real use needs the mainnet deploy.
+- **Makers need stock inventory.** Noren's makers start with USDC only, so buying a stock from them (a Santa stock pick)
+  works only after someone has paid or sold with that stock. Until then the gift arrives as USDC, by design.
 - **Liquidity.** On a fork, the demo makers are funded from real holders. On mainnet, makers need real USDC; Aerodrome's
   stock pools hold almost nothing today, which is why Noren pegs makers to Chainlink.
 - **Credit relay.** One keeper key is the forwarder of NorenCredit and NorenCreditLine. It is trusted to relay faithfully

@@ -7,12 +7,12 @@ balances come from impersonating real Base holders on the fork, prices from the 
 
 ## Totals
 
-**430 tests pass, 0 fail**, all rerun on Nov 24 2026 (the stock suite pinned to a weekday block; from a weekend or Monday-morning block a few time-of-week cases skip instead).
+**435 tests pass, 0 fail**. All were rerun on Nov 24 2026; the Stocks SDK suite, with the new Gifts and Disputes tab tests, was rerun on Nov 27 2026 (32/32 at block 63039976) (the stock suite pinned to a weekday block; from a weekend or Monday-morning block a few time-of-week cases skip instead).
 
 | Suite | Command | Chain | Passed |
 |---|---|---|---|
 | Stock contracts (oracle, gateway = pay with stocks, vault, credit = credit against stocks + Pay in 3, share-backed lines, reputation, 1inch Aqua makers, Dutch-auction liquidations, Earn, self-repaying loans, B20 behaviour, audit regressions, **NorenProtect** buyer protection 26, **NorenGifts** 21 (time-lock, market-lock, group stocking, Secret Santa), **NorenUmaArbiter** 4 against UMA's real OOv3 on Base) | `FORK_BLOCK=60036126 sh packages/stocks/scripts/test-fork.sh` | fresh Base mainnet fork | **240 / 240** in 18 suites (incl. the 6 security-pass tests in docs/SECURITY-BASE.md) at block 60036126 (Fri Nov 20 18:00 UTC) |
-| Stocks SDK + underwriter (pay USDC/NVDAc/ETH, Pay in 3, credit lines, Aqua best execution vs Aerodrome, Dutch partial liquidation, Earn → borrow → repay, self-repay, floor decisions, live history, protected payment → dispute → default refund) | `cd packages/stocks && vitest run` (after `sh scripts/fork.sh` + `sh scripts/deploy-fork.sh`) | Base fork + live Base reads | **27 / 27** |
+| Stocks SDK + underwriter (pay USDC/NVDAc/ETH, Pay in 3, credit lines, Aqua best execution vs Aerodrome, Dutch partial liquidation, Earn → borrow → repay, self-repay, floor decisions, live history, protected payment → dispute → default refund; **the Gifts and Disputes tabs end to end** (`tabs.fork.test.ts`, 5: a time-lock gift earning real Aave interest and claimed by link, a 4-wallet Secret Santa delivering NVDAc and USDC, a contested dispute ruled by the arbiter within 72 h, a silent arbiter, a late merchant)) | `cd packages/stocks && vitest run` (after `sh scripts/fork.sh` + `sh scripts/deploy-fork.sh`) | Base fork + live Base reads | **32 / 32** (Nov 27) |
 | Unit, no fork (core: invoices, merchant SDK, live Base Chainlink pricing; server: SIWE, Privy, stores, webhooks, private relay, Reclaim; postman) | `pnpm test` | live Base feeds for pricing | **58 / 58** |
 | NorenCreditLine (draws, Pay in 3 at merchants, draw-to-pool, freeze, reports) | `cd packages/credit-line && forge test` | none (unit) | **47 / 47** |
 | Private checkout end to end: browser-grade Groth16 proof, payment, 5 on-chain attacks, ASP blacklist with Base USDC's real blacklister, refund to a shielded inbox, signed webhooks | `pnpm e2e` | fresh Base mainnet fork | **9 / 9** Foundry checkout tests + 5/5 attacks reverted (22 s) |
@@ -89,3 +89,24 @@ test, the browser-wallet test and Aubelle.
 - The B20 pause branch of `checkTransferable`: the PAUSE_ROLE holder isn't discoverable from logs, so a paused stock
   can't be produced on a fork. The blocklist branch is tested with the issuer's real policy admin.
 - CCTP into Base: not in this build (a fork can't receive Circle attestations).
+
+## Gifts and Disputes tabs (Nov 27)
+
+`packages/stocks/sdk/test/tabs.fork.test.ts` makes the same NorenGifts and NorenProtect calls, digests and hashes as
+the app (`packages/mobile/src/chain/gifts.ts`, `packages/stocks/sdk/src/protect.ts`), on the fork:
+- **Time-lock:** 100 USDC is supplied to the real Aave V3 pool. The link key's signature only works for the wallet it
+  names: a thief can submit it, but can't redirect it. The gift opens on day 30 as 100.338401 USDC.
+- **Secret Santa:** four wallets join by invite, and a wallet without the invite is refused. The draw is one cycle,
+  and a sealed pick can't be changed at reveal. Unwrap delivers two NVDAc picks (0.16291565 NVDAc for 25 USDC) and
+  two USDC picks.
+- **Disputes:** the merchant contests inside its 48 h, and the arbiter rules 60 USDC back within 72 h; the buyer
+  receives 66 USDC, the ruling plus the 10% penalty from the bond. The arbiter can't rule after 72 h, and then anyone
+  settles it with the whole claim refunded. A merchant can't contest after 48 h.
+
+Two things this suite found:
+- **Makers have no stock to sell until someone sells to them.** Noren's Aqua makers are seeded with USDC only. A Santa
+  stock pick, or any purchase of a stock from them, needs NVDAc inventory first. Without it, `buyForGift` reverts with
+  `NoMakerLiquidity`, and the gift arrives as USDC (the contract's documented fallback). The test gives the makers
+  inventory with a real sale first. On mainnet, the makers need stock inventory as well as USDC.
+- **Anvil's `evm_revert` doesn't undo a time warp.** A 30-day warp left the clock offset in place, so later suites read
+  stale Chainlink rounds. Each test now puts the clock back to the offset it started with.
