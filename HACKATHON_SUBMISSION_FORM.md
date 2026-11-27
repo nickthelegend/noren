@@ -8,10 +8,10 @@ Two things count as the submission:
 **Track:** Programmable Stock Markets ($20,000 Base prize pool on the event page, read Nov 25 2026; partner prizes are separate): "net-new stock market primitives, e.g. …
 financing tools …". Noren's are pay-with-stocks, credit against stocks, protected payments and programmable gifts.
 
-**Deadline: submit by Dec 5, 2026, 11:59 pm EST (Dec 6, 04:59 UTC).** Read on Nov 27: the landing page and its FAQ
-say Dec 12, 11:59 PM UTC, and the rules (§2) run the Quest Nov 5 – Dec 12. But the form's own conditions still say
-"Ends December 5, 2026, 11:59pm EST". The form is what closes, so Dec 5 is the safe date. Details are in
-[docs/NICK.md](docs/NICK.md).
+**Deadline: Dec 12, 2026, 23:59 UTC**, from the Quest page FAQ and Official Rules §2 (the Quest Period runs
+Nov 5 – Dec 12). The older Google form above still says "Ends December 5, 2026, 11:59pm EST". That text is stale, and
+the submission form isn't linked from the Quest page yet. If Base links that same form unchanged, submit by Dec 5 to be
+safe. Details are in [docs/NICK.md](docs/NICK.md).
 
 > **Nick, before you press submit:**
 > 1. Decide the Current stage. Today it is **Prototype**: Noren runs on a fork of Base mainnet. After the mainnet

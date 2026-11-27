@@ -2,10 +2,11 @@
 
 ## The event, as the pages read on Nov 27
 Pages: base.org/stocksmaxxing, base.org/stocksmaxxing/rules, and the Google form linked from them.
-- **Deadline: submit by Fri Dec 5, 2026, 11:59 pm EST (Sat Dec 6, 04:59 UTC).**
-  - The landing page, its FAQ and the rules (§2) say Dec 12 (FAQ: 11:59 PM UTC).
-  - The form's own conditions say "Ends December 5, 2026, 11:59pm EST".
-  - The form is what closes, so plan for Dec 5. If Base confirms Dec 12, there's a week's slack.
+- **Deadline: Sat Dec 12, 2026, 23:59 UTC.** This comes from the Quest page FAQ ("by 11:59 PM UTC on December 12,
+  2026") and Official Rules §2 (the Quest Period runs Nov 5 – Dec 12).
+  - The older Google application form still says "Ends December 5, 2026, 11:59pm EST". That text is stale, and the
+    submission form isn't linked from the Quest page yet.
+  - If Base links that same old form with the Dec 5 text unchanged, submit by Dec 5 to be safe.
 - **Track: Programmable Stock Markets**, a $20,000 Base prize pool.
   - In the page's words: "net-new stock market primitives, e.g., custom portfolios, indexes, structured products,
     financing tools, prediction markets, and market infrastructure."
@@ -57,6 +58,6 @@ Pages: base.org/stocksmaxxing, base.org/stocksmaxxing/rules, and the Google form
 2. **Host the app**, so the X post and the form have a URL.
 3. **Record the film** (draft: `research/films/noren/FILM-DRAFT.md`). It opens on the live landing, "Stablecoins, stocks
    or credit — privately". Post it on X tagging @buildonbase.
-4. **Fill the form by Dec 5.** Stage: Prototype until mainnet, then Live product. Token: No. Entry: Build New.
+4. **Fill the submission form by Dec 12, 23:59 UTC** (once Base links it). Stage: Prototype until mainnet, then Live product. Token: No. Entry: Build New.
    Track: Programmable Stock Markets.
 5. **Optional:** build-in-public posts (drafts in `marketing/noren-base-x/BUILD-IN-PUBLIC.md`, none posted).
