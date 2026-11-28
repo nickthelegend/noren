@@ -13,6 +13,7 @@ import { payoutOf } from "./kit";
 import type { ReactNode } from "react";
 import { TxLink } from "./tx";
 import { Mark } from "./logos";
+import { MAINNET } from "./network";
 
 export function UsdcPay({ cfg, view, shop, onPaid }: { cfg: Config; view: InvoiceView; shop: string; onPaid: () => void }) {
   const [addr, setAddr] = useState<Address | null>(null);
@@ -57,7 +58,7 @@ export function UsdcPay({ cfg, view, shop, onPaid }: { cfg: Config; view: Invoic
         <div><span>Wallet on Base</span><b>{bal === null ? <span className="skel-t sm" /> : usdc(bal)}<em className="lg-row"><Mark id="USDC" size={16} />USDC</em></b><small className="faint mono">{addr ? short(addr, 6) : "…"}</small></div>
         <div><span>Pays to</span><b className="mono sm">{payout ? short(payout, 4) : "…"}</b><small className="faint">{shop}'s payout address</small></div>
       </div>
-      {bal !== null && !enough && !tx && (
+      {!MAINNET && bal !== null && !enough && !tx && (
         <button className="btn line full" disabled={!!busy} onClick={async () => { setBusy("faucet"); setNote(null); try { await api.faucet(addr!); await load(); } catch (e) { setNote({ t: msgOf(e), bad: true }); } finally { setBusy(null); } }}>
           {busy === "faucet" ? <><span className="spin" /> Sending…</> : "Get test USDC on Base"}
         </button>

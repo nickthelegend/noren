@@ -11,6 +11,7 @@ import type { Line, Onchain } from "./onchain";
 import type { Wallet } from "./wallet";
 import { TxLink } from "./tx";
 import { Mark } from "./logos";
+import { MAINNET } from "./network";
 
 type Phase = "idle" | "drawing" | "screening" | "paying";
 type PayStep = "idle" | "binding" | "proving" | "relaying" | "paid" | "error";
@@ -107,7 +108,7 @@ export function CreditPrivatePay({ cfg, view, shop, wallet, bal, payStep, proofS
           return <li key={t} data-state={state}><i>{state === "done" ? <Icon.check /> : state === "now" ? <span className="spin xs" /> : i + 1}</i><div><b>{t}</b><span>{d}</span></div></li>;
         })}
       </ol>
-      {needGas && (
+      {needGas && !MAINNET && (
         <button className="btn line full" disabled={working} onClick={async () => { setBusy("gas"); try { await api.faucet(tk!.address); await load(); } catch (e) { setNote({ t: msgOf(e), bad: true }); } finally { setBusy(null); } }}>
           {busy === "gas" ? <><span className="spin" /> Sending…</> : "Get test gas on Base"}
         </button>

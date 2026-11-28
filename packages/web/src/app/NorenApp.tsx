@@ -140,8 +140,8 @@ function Profile({ w, onClose }: { w: Wallet; onClose: () => void }) {
         <span>{h ? (Number(h.eth) / 1e18).toLocaleString("en-US", { maximumFractionDigits: 4 }) : "…"}<em><Mark id="ETH" size={14} />ETH</em></span>
         <span>{h ? (Number(h.stocks.find((s) => s.sym === "NVDA")?.balance ?? 0n) / 1e8).toLocaleString("en-US", { maximumFractionDigits: 4 }) : "…"}<em><Mark id="NVDA" size={14} />NVDA</em></span>
       </div>
-      <button className="nk-btn" disabled={!!busy} onClick={() => run("rh", async () => { const r = await api.stockFaucet(w.oc.address); return `Test faucet (${NET_LABEL}): stocks, USDC and gas moved from real Base holders (${Object.keys(r).join(", ")}).`; })}>{busy === "rh" ? "Moving tokens…" : "Get test stock (Base fork)"}</button>
-      <button className="nk-btn" disabled={!!busy} onClick={() => run("arc", async () => { await api.faucet(w.oc.address); return `Test faucet (${NET_LABEL}): USDC and gas moved from a real Base holder.`; })}>{busy === "arc" ? "Sending…" : "Get test USDC (Base fork)"}</button>
+      {!MAINNET && <button className="nk-btn" disabled={!!busy} onClick={() => run("rh", async () => { const r = await api.stockFaucet(w.oc.address); return `Test faucet (${NET_LABEL}): stocks, USDC and gas moved from real Base holders (${Object.keys(r).join(", ")}).`; })}>{busy === "rh" ? "Moving tokens…" : "Get test stock (Base fork)"}</button>}
+      {!MAINNET && <button className="nk-btn" disabled={!!busy} onClick={() => run("arc", async () => { await api.faucet(w.oc.address); return `Test faucet (${NET_LABEL}): USDC and gas moved from a real Base holder.`; })}>{busy === "arc" ? "Sending…" : "Get test USDC (Base fork)"}</button>}
       {note && <div className={note.bad ? "nk-err" : "nk-note"} role="status">{note.t}</div>}
       <button className="nk-x" onClick={onClose} aria-label="Close">×</button>
     </div>

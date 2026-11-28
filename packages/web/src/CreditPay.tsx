@@ -11,6 +11,7 @@ import type { Line, Onchain } from "./onchain";
 import type { ReactNode } from "react";
 import { TxLink } from "./tx";
 import { Mark } from "./logos";
+import { MAINNET } from "./network";
 
 export function CreditPay({ cfg, view, shop, onPaid }: { cfg: Config; view: InvoiceView; shop: string; onPaid: () => void }) {
   const [tk, setTk] = useState<Onchain | null>(null);
@@ -77,7 +78,7 @@ export function CreditPay({ cfg, view, shop, onPaid }: { cfg: Config; view: Invo
         <Icon.layers />
         <p><b>Not private.</b> A credit payment is tied to your credit line, and the line to your wallet on Base. {shop} is paid in full now; you repay the pool in USDC.</p>
       </div>
-      {needGas && (
+      {needGas && !MAINNET && (
         <button className="btn line full" disabled={!!busy} onClick={async () => { setBusy("gas"); try { await api.faucet(tk!.address); await load(); } catch (e) { setNote({ t: msgOf(e), bad: true }); } finally { setBusy(null); } }}>
           {busy === "gas" ? <><span className="spin" /> Sending…</> : "Get test gas on Base"}
         </button>

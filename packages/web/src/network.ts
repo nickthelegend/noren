@@ -6,8 +6,9 @@
 export type Net = "fork";
 /** Hosted mode (VITE_NOREN_HOSTED=1): the app always runs against the Noren server it is built for (VITE_NOREN_API). */
 export const HOSTED = import.meta.env.VITE_NOREN_HOSTED === "1" || import.meta.env.VITE_NOREN_HOSTED === "true";
-/** Set on a hosted build whose server runs on Base mainnet (real funds); otherwise the network is a fork of Base mainnet. */
-export const MAINNET = import.meta.env.VITE_NOREN_MAINNET === "1" || import.meta.env.VITE_NOREN_MAINNET === "true";
+/** VITE_NOREN_NETWORK=mainnet (or VITE_NOREN_MAINNET=1): a hosted build whose server runs on Base mainnet (real funds); no test
+ * faucets are shown. Otherwise the network is a fork of Base mainnet. */
+export const MAINNET = import.meta.env.VITE_NOREN_NETWORK === "mainnet" || import.meta.env.VITE_NOREN_MAINNET === "1" || import.meta.env.VITE_NOREN_MAINNET === "true";
 /** How the UI names the network: Base mainnet, or a fork of it (never "mainnet" for a fork). */
 export const NET_LABEL = MAINNET ? "Base" : "Base · mainnet fork";
 export const EXPLORER = "https://basescan.org";
