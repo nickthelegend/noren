@@ -1,14 +1,14 @@
 # Noren on Base mainnet: the ask
 
-Measured by `pnpm deploy:mainnet:rehearse` on 2026-11-25: the exact mainnet code path (scripts/deploy-mainnet.ts) on a fresh
-fork of Base mainnet at block 62174896, from Anvil's published #0 (no NOREN_DEPLOYER_KEY set yet).
+Measured by `pnpm deploy:mainnet:rehearse` on 2026-11-28: the exact mainnet code path (scripts/deploy-mainnet.ts) on a fresh
+fork of Base mainnet at block 63554013, from Anvil's published #0 (no NOREN_DEPLOYER_KEY set yet).
 All 51 on-chain argument, wire and code checks passed, and the hosted merchant server (packages/server/src/hosted.ts)
 booted on the deployment files the run wrote, served the deployed contracts from /config and finished its NorenProtect index.
 
 ## Cost
 - **88 transactions, 81244901 gas.**
-- At Base's gas price today (0.006 gwei): **0.000487469406 ETH, about $0.80** (Chainlink ETH/USD 1631.90).
-- **Fund the deployer with 0.000731204109 ETH (about $1.19)**, a 1.5x margin for gas moving.
+- At Base's gas price today (0.006 gwei): **0.000487469406 ETH, about $0.80** (Chainlink ETH/USD 1645.16).
+- **Fund the deployer with 0.000731204109 ETH (about $1.20)**, a 1.5x margin for gas moving.
 
 ## What Nick provides
 In `.env.base-deployer` (gitignored, never printed):
@@ -41,11 +41,11 @@ Not live until each is funded, a separate decision with real USDC:
   ASP postman and the underwriter then run as in docs/DEPLOY-BASE.md, and the web app builds with `VITE_NOREN_MAINNET=1`.
 
 ## Contracts (rehearsal addresses; mainnet addresses are written to deployments/8453.json)
-- NorenCheckout: `0x966a7ee5321a644f151c96f17d21cc26343f2611`
-- Entrypoint: `0x426c6db9b86b856149ad8a887b010eedd95c4b61`
-- Privacy pool (USDC): `0x91ee3edcfbd177e22ecde84bff2b5439c4a63899`
-- WithdrawalVerifier: `0xb2103d1aacc468178f15e79c2c74cb4e016ae386`
-- CommitmentVerifier: `0xc1e378a7ec921524a5625994d6a74d4553e4945d`
+- NorenCheckout: `0xa13dd94aa2e8f58ee1937a039fa5affb8da34122`
+- Entrypoint: `0x67cef7b111b3892ebfc335e8861ca6f918767bcb`
+- Privacy pool (USDC): `0x7f9c61b6ea4a4c2c361bc4ad14ff0d6e28627d92`
+- WithdrawalVerifier: `0x800703a540e944e17305fa8db1473ee5459f4d18`
+- CommitmentVerifier: `0xd5e65761db2ce2a84d4a244b1c62c747ac2bd46b`
 - NorenAssetOracle: `0x389F19c118D59EA6Bd5f7eb9210E08514897c301`
 - NorenVault: `0xC0579cE347320BaAaDa5f3f93eEF2310c72BBfcD`
 - NorenGateway: `0xBd999bab2Faa32e71A2aF8BEbb398EeC21E76850`
@@ -59,6 +59,6 @@ Not live until each is funded, a separate decision with real USDC:
 - NorenProtect: `0x625094118a9Fcdb1cdd02ebf5D91eD035A02ab19`
 - NorenUmaArbiter: `0x06eaCdD3258a907e18517783Ca880205379dFC99`
 - NorenGifts: `0x52eb7206Aee5F73D7e70b3d6d67219fA06bAd86E`
-- NorenCreditLine: `0xf9c233cfe69b7324e61dbc6668fc031aea3d445e`
+- NorenCreditLine: `0xd7195f824a7a72da694efb62ca99521d809e8068`
 - Earn vault (0x420000…): `0xEac86F94912b9Af64d863f474A49dC83e600BAa0`
 - Earn vault (0xb20000…): `0x08585a55CBAFdb809a608a8C29D19FA9359F6e2C`
