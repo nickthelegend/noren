@@ -30,7 +30,7 @@ other rights in the company, and Noren claims none.
 | Tests on a Base mainnet fork (real B20 stocks, Chainlink, Aave V3, UMA, 1inch Aqua; no mocks) | [TESTING.md](TESTING.md) | 452 pass |
 | Group pot in the browser, three wallets at 375 px | `packages/web/e2e/pot.fork.e2e.mjs`, screens in `shots/noren-web/pot-0*.png` | PASS Nov 28 |
 | Agent surface: the Noren MCP server (read-only: quotes, merchant protection, disputes, pots) | [`packages/stocks/mcp/noren-mcp.ts`](packages/stocks/mcp/noren-mcp.ts) | 6 fork tests |
-| Self-judging on the event's rules | [docs/JUDGE.md](docs/JUDGE.md) | 7.0 / 10 |
+| Self-judging on the event's rules | [docs/JUDGE.md](docs/JUDGE.md) | 7.3 / 10 |
 
 ## What it is
 
