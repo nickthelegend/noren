@@ -16,6 +16,7 @@
   "include": [
     "sdk/**/*.ts",
     "underwriter/**/*.ts",
+    "mcp/**/*.ts",
     "scripts/gen-abi.ts",
     "vitest.config.ts"
   ]
