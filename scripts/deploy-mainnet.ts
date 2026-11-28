@@ -179,7 +179,7 @@ async function main() {
     writeFileSync(resolve(root, 'deployments/8453-stocks.json'), jsonBigints({
       network: BROADCAST ? 'base-mainnet' : 'base-mainnet-fork-rehearsal', chainId: 8453, deployBlock: Number(startBlock) + 1,
       oracle: s.oracle, vault: s.vault, gateway: s.gateway, credit: s.credit, liquidity: s.liquidity, dutchAuction: s.dutchAuction,
-      reputation: s.reputation, borrow: s.borrow, creditLens: s.creditLens, protect: s.protect, gifts: s.gifts, umaArbiter: s.umaArbiter,
+      reputation: s.reputation, borrow: s.borrow, creditLens: s.creditLens, protect: s.protect, gifts: s.gifts, pots: s.pots, umaArbiter: s.umaArbiter,
       depositVaults: s.depositVaults, swapRouter: s.swapRouter, creditLine, aqua: BASE.aqua, usdc: BASE.usdc, weth: BASE.weth,
       owner: roles.owner, underwriter: roles.underwriter, forwarder: roles.forwarder, worldIdSigner: roles.worldIdSigner,
     }) + '\n');
@@ -192,7 +192,7 @@ async function main() {
     writeFileSync('docs/MAINNET-ASK.md', ask({ date, startBlock, txs, gasUsed, gasPrice, costWei, fund, px: px.usd, usd, verified: verified.length, contracts }));
     log('wrote deployments/8453-rehearsal.json and docs/MAINNET-ASK.md');
     // The e2e on what was just deployed (fork only: throwaway wallets, a real holder's USDC, clock moves).
-    const e2e = await rehearsalE2e(RPC, { protect: s.protect, gifts: s.gifts, oracle: s.oracle, liquidity: s.liquidity, usdc: BASE.usdc });
+    const e2e = await rehearsalE2e(RPC, { protect: s.protect, gifts: s.gifts, pots: s.pots, oracle: s.oracle, liquidity: s.liquidity, usdc: BASE.usdc });
     for (const x of e2e) log(`e2e       ${x.ok ? 'ok ' : 'BAD'} ${x.step}: ${x.detail}`);
     // The sweep step, exercised on the fork: the leftover goes to a throwaway address unless NOREN_BASE_SWEEP_TO is set.
     const to = sweepTarget() ?? privateKeyToAccount(generatePrivateKey()).address;

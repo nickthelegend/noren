@@ -20,7 +20,7 @@ export const BASE = {
 export interface StockContracts {
   oracle: Address; vault: Address; gateway: Address; credit: Address; swapRouter: Address; liquidity: Address;
   dutchAuction: Address; reputation: Address; borrow: Address; creditLens: Address; protect: Address; umaArbiter: Address;
-  gifts: Address; depositVaults: { asset: Address; vault: Address }[]; forwarder: Address;
+  gifts: Address; pots: Address; depositVaults: { asset: Address; vault: Address }[]; forwarder: Address;
 }
 export interface CheckoutContracts { checkout: Address; entrypoint: Address; pool: Address; withdrawalVerifier: Address; commitmentVerifier: Address }
 export type Check = { check: string; value: string; ok: boolean };
@@ -37,7 +37,7 @@ export function parseStockDeploy(out: string, forwarder: Address): StockContract
     oracle: pick('NOREN_BASE_ORACLE'), vault: pick('NOREN_BASE_VAULT'), gateway: pick('NOREN_BASE_GATEWAY'), credit: pick('NOREN_BASE_CREDIT'),
     swapRouter: pick('NOREN_BASE_SWAPVM_ROUTER'), liquidity: pick('NOREN_BASE_LIQUIDITY'), dutchAuction: pick('NOREN_BASE_DUTCH_AUCTION'),
     reputation: pick('NOREN_BASE_REPUTATION'), borrow: pick('NOREN_BASE_BORROW'), creditLens: pick('NOREN_BASE_CREDIT_LENS'),
-    protect: pick('NOREN_BASE_PROTECT'), umaArbiter: pick('NOREN_BASE_UMA_ARBITER'), gifts: pick('NOREN_BASE_GIFTS'), depositVaults, forwarder,
+    protect: pick('NOREN_BASE_PROTECT'), umaArbiter: pick('NOREN_BASE_UMA_ARBITER'), gifts: pick('NOREN_BASE_GIFTS'), pots: pick('NOREN_BASE_POTS'), depositVaults, forwarder,
   };
 }
 
@@ -45,7 +45,7 @@ export function contractTable(c: CheckoutContracts, s: StockContracts, creditLin
   const contracts: Record<string, Address> = {
     NorenCheckout: c.checkout, Entrypoint: c.entrypoint, 'Privacy pool (USDC)': c.pool, WithdrawalVerifier: c.withdrawalVerifier, CommitmentVerifier: c.commitmentVerifier,
     NorenAssetOracle: s.oracle, NorenVault: s.vault, NorenGateway: s.gateway, NorenCredit: s.credit, 'Noren SwapVM router': s.swapRouter, NorenLiquidity: s.liquidity,
-    NorenDutchAuction: s.dutchAuction, NorenReputation: s.reputation, NorenBorrow: s.borrow, NorenCreditLens: s.creditLens, NorenProtect: s.protect, NorenUmaArbiter: s.umaArbiter, NorenGifts: s.gifts, NorenCreditLine: creditLine,
+    NorenDutchAuction: s.dutchAuction, NorenReputation: s.reputation, NorenBorrow: s.borrow, NorenCreditLens: s.creditLens, NorenProtect: s.protect, NorenUmaArbiter: s.umaArbiter, NorenGifts: s.gifts, NorenPotFactory: s.pots, NorenCreditLine: creditLine,
   };
   for (const v of s.depositVaults) contracts[`Earn vault (${v.asset.slice(0, 8)}…)`] = v.vault;
   return contracts;
@@ -76,6 +76,7 @@ export async function verifyDeploy(pub: any, c: CheckoutContracts, s: StockContr
     ['NorenGifts.aave', () => read(s.gifts, 'aave'), BASE.aave],
     ['NorenGifts.liquidity', () => read(s.gifts, 'liquidity'), s.liquidity],
     ['NorenGifts.oracle', () => read(s.gifts, 'oracle'), s.oracle],
+    ['NorenPotFactory.usdc', () => read(s.pots, 'usdc'), BASE.usdc],
     ['NorenUmaArbiter.protect', () => read(s.umaArbiter, 'protect'), s.protect],
     ['NorenUmaArbiter.oo', () => read(s.umaArbiter, 'oo'), BASE.umaOov3],
     ['NorenUmaArbiter.currency', () => read(s.umaArbiter, 'currency'), BASE.usdc],

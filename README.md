@@ -141,6 +141,7 @@ Details are in [HACKATHON_SUBMISSION_FORM.md](HACKATHON_SUBMISSION_FORM.md#what-
 | NorenProtect | pending: needs a funded deployer | `0x62509411…ab19` |
 | NorenUmaArbiter | pending: needs a funded deployer | `0x06eaCdD3…FC99` |
 | NorenGifts | pending: needs a funded deployer | `0x52eb7206…d86E` |
+| NorenPotFactory | pending: needs a funded deployer | (new: deployed in the next rehearsal) |
 | NorenBorrow | pending: needs a funded deployer | `0x009FF5Ba…260F` |
 | NorenVault | pending: needs a funded deployer | `0xC0579cE3…BfcD` |
 

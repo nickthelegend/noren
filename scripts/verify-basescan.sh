@@ -19,6 +19,7 @@ STOCKS="$ROOT/packages/stocks/contracts"
 for n in NorenAssetOracle NorenVault NorenGateway NorenCredit NorenLiquidity NorenDutchAuction NorenReputation NorenBorrow NorenCreditLens NorenProtect NorenUmaArbiter NorenGifts; do
   a=$(addr "$n"); [ -n "$a" ] && verify "$STOCKS" "$a" "src/$n.sol:$n"
 done
+a=$(addr NorenPotFactory); [ -n "$a" ] && verify "$STOCKS" "$a" "src/NorenPot.sol:NorenPotFactory"
 a=$(addr NorenCheckout); [ -n "$a" ] && verify "$ROOT/packages/contracts" "$a" "src/NorenCheckout.sol:NorenCheckout"
 a=$(addr NorenCreditLine); [ -n "$a" ] && verify "$ROOT/packages/credit-line" "$a" "src/NorenCreditLine.sol:NorenCreditLine"
 echo "Privacy pool, verifiers, the SwapVM router and the Earn vaults: verify by hand on Basescan if needed (see docs/MAINNET.md)."

@@ -15,6 +15,7 @@ import {NorenCreditLens} from '../src/NorenCreditLens.sol';
 import {NorenProtect} from '../src/NorenProtect.sol';
 import {NorenUmaArbiter, IOptimisticOracleV3} from '../src/NorenUmaArbiter.sol';
 import {NorenGifts, IAaveV3Pool, IGiftLiquidity} from '../src/NorenGifts.sol';
+import {NorenPotFactory} from '../src/NorenPot.sol';
 import {INorenReputationLtv} from '../src/NorenCredit.sol';
 import {NorenDutchAuction} from '../src/NorenDutchAuction.sol';
 import {INorenReceivables} from '../src/interfaces/INorenVault.sol';
@@ -102,6 +103,8 @@ contract Deploy is Script {
     NorenUmaArbiter umaArbiter = new NorenUmaArbiter{salt: SALT}(protect, IOptimisticOracleV3(BM.UMA_OOV3), IERC20(BM.USDC), 24 hours, 'ASSERT_TRUTH2');
     // Gifts: time-lock gifts (USDC earns Aave V3 interest on Base) and Secret Santa circles bought through the Aqua makers.
     NorenGifts gifts = new NorenGifts{salt: SALT}(IERC20(BM.USDC), IAaveV3Pool(BM.AAVE_POOL), IGiftLiquidity(address(liquidity)), oracle);
+    // Pots: one NorenPot per group, in USDC; every spend follows the pot's public rules (k-of-n, small-spend limit).
+    NorenPotFactory pots = new NorenPotFactory{salt: SALT}(IERC20(BM.USDC));
     vm.stopBroadcast();
 
     console2.log('NOREN_BASE_ORACLE', address(oracle));
@@ -117,6 +120,7 @@ contract Deploy is Script {
     console2.log('NOREN_BASE_PROTECT', address(protect));
     console2.log('NOREN_BASE_UMA_ARBITER', address(umaArbiter));
     console2.log('NOREN_BASE_GIFTS', address(gifts));
+    console2.log('NOREN_BASE_POTS', address(pots));
     NorenDepositVault[] memory vs = borrow.vaults();
     for (uint256 i; i < vs.length; ++i) console2.log('NOREN_BASE_DEPOSIT_VAULT', vs[i].asset(), address(vs[i]));
   }
