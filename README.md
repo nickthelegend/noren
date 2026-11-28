@@ -20,6 +20,16 @@ other visitor to confirm they aren't a US person, and refuse wallets whose Coinb
 Coinbase tokenized stocks are certificates that give economic exposure to a company's shares; they carry no voting or
 other rights in the company, and Noren claims none.
 
+## Proof
+
+| What | Where | State |
+|---|---|---|
+| Demo video | (the X post tagging @buildonbase goes here) | Not recorded yet: draft in the film plan |
+| Base mainnet contracts | [Deployment](#deployment), `docs/proof/mainnet.json` | Pending: one command once Nick funds the deployer with $1.20 of ETH ([docs/MAINNET.md](docs/MAINNET.md)) |
+| Mainnet dry run: the exact deploy command on a Base mainnet fork, plus an e2e on that fresh deployment | [`docs/proof/mainnet-dryrun.json`](docs/proof/mainnet-dryrun.json) | Done Nov 29 |
+| Tests on a Base mainnet fork (real B20 stocks, Chainlink, Aave V3, UMA, 1inch Aqua; no mocks) | [TESTING.md](TESTING.md) | 435 pass |
+| Self-judging on the event's rules | [docs/JUDGE.md](docs/JUDGE.md) | 7.0 / 10 |
+
 ## What it is
 
 One product, three surfaces:
@@ -136,7 +146,7 @@ Details are in [HACKATHON_SUBMISSION_FORM.md](HACKATHON_SUBMISSION_FORM.md#what-
 
 **Base mainnet: pending, needs a funded deployer** (`NOREN_DEPLOYER_KEY`) and `NOREN_BASE_MAINNET_APPROVED=yes`. Nothing is
 on mainnet yet. The ask, with the measured cost (about 0.00049 ETH, under $1, at today's gas), the settings and the
-one command, is in [docs/MAINNET-ASK.md](docs/MAINNET-ASK.md):
+one command, is in [docs/MAINNET.md](docs/MAINNET.md) (budget, plan, maker inventory) and [docs/MAINNET-ASK.md](docs/MAINNET-ASK.md) (the rehearsal's own output):
 
 ```sh
 pnpm deploy:mainnet:rehearse                          # the exact mainnet code path on a fork: 51/51 checks, the cost in ETH and USD

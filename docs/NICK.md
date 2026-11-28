@@ -1,4 +1,4 @@
-# Noren on Base: what Nick needs to know and do (Nov 27 2026)
+# Noren on Base: what Nick needs to know and do (updated Nov 29 2026)
 
 ## The event, as the pages read on Nov 27
 Pages: base.org/stocksmaxxing, base.org/stocksmaxxing/rules, and the Google form linked from them.
@@ -49,15 +49,24 @@ Pages: base.org/stocksmaxxing, base.org/stocksmaxxing/rules, and the Google form
 | Gifts: Secret Santa | 4 wallets, invite-only, a one-cycle draw, sealed picks, unwrap in NVDAc and USDC | SDK `tabs.fork`; web `e2e:santa` 1/1 |
 | Disputes | Escrow or bond; the merchant's 48 h; the arbiter's 72 h; default refunds; penalties | SDK `tabs.fork` + `protect.fork`; Foundry 26 |
 
-## Nick's to-do, in order
-1. **Decide mainnet.**
-   - Fund a new deployer with **0.000731 ETH on Base (about $1.19)**, measured Nov 25, in [MAINNET-ASK.md](MAINNET-ASK.md).
-   - Put the key and three role addresses (underwriter, CRE forwarder, World ID signer) in `.env.base-deployer`.
-   - Say go. The run is `pnpm deploy:mainnet:rehearse`, then `NOREN_BASE_MAINNET_APPROVED=yes pnpm deploy:mainnet`.
-   - Makers need USDC and some stock inventory to serve stock purchases.
-2. **Host the app**, so the X post and the form have a URL.
-3. **Record the film** (draft: `research/films/noren/FILM-DRAFT.md`). It opens on the live landing, "Stablecoins, stocks
-   or credit — privately". Post it on X tagging @buildonbase.
-4. **Fill the submission form by Dec 12, 23:59 UTC** (once Base links it). Stage: Prototype until mainnet, then Live product. Token: No. Entry: Build New.
-   Track: Programmable Stock Markets.
-5. **Optional:** build-in-public posts (drafts in `marketing/noren-base-x/BUILD-IN-PUBLIC.md`, none posted).
+## Nick's to-do, in order (exact commands)
+Everything runs from `projects/_wt/noren-base` (branch `base`). Nothing has been pushed, deployed or posted.
+1. **Make the deployer and fund it.** `sh scripts/new-base-deployer.sh` prints the one address to fund. Send it
+   **0.000731204109 ETH on Base (about $1.20)**. The leftover gets swept back at the end. Budget: [MAINNET.md](MAINNET.md).
+2. **Fill the three role addresses** in `.env.base-deployer`: `NOREN_BASE_UNDERWRITER`, `NOREN_BASE_FORWARDER`,
+   `NOREN_BASE_WORLD_ID_SIGNER`. Optionally add `NOREN_BASE_OWNER` (a Safe) and `NOREN_BASE_SWEEP_TO` (where the
+   leftover ETH goes).
+3. **Rehearse from the funded key** (fork, no spend): `pnpm deploy:mainnet:rehearse`. It must end with
+   "wrote docs/proof/mainnet-dryrun.json".
+4. **Deploy (real ETH):** `NOREN_BASE_MAINNET_APPROVED=yes pnpm deploy:mainnet`. It writes `docs/proof/mainnet.json`,
+   fills the README table and sweeps the leftover.
+5. **Verify on Basescan:** `ETHERSCAN_API_KEY=… sh scripts/verify-basescan.sh`.
+6. **Optional, for Pay with stocks:** a maker with a small USDC float (20 USDC), per [MAINNET.md](MAINNET.md#maker-inventory-the-honest-plan).
+7. **Host it:** run the server on the deployment files, then build the app with
+   `VITE_NOREN_API=<server URL> pnpm --dir packages/web build:mainnet` and serve `packages/web/dist-mainnet`.
+8. **Record the film** (`research/films/noren/FILM-DRAFT.md`), opening on the live landing, "Stablecoins, stocks or
+   credit — privately". Post it on X tagging @buildonbase. This is required to enter.
+9. **Fill the submission form by Dec 12, 23:59 UTC**, once Base links it. Answers are in
+   [HACKATHON_SUBMISSION_FORM.md](../HACKATHON_SUBMISSION_FORM.md). Stage: Live product after step 4 (else
+   Prototype). Token: No. Entry: Build New. Track: Programmable Stock Markets.
+10. **Optional:** the build-in-public posts (`marketing/noren-base-x/BUILD-IN-PUBLIC.md`), for the $6,000 community award.
