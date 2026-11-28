@@ -3,7 +3,8 @@
  *   Time-lock: a stock or USDC that opens on a date (USDC earns Aave V3 interest, a stock keeps its dividends);
  *   Market-lock: opens only when a stock reaches a price on the live Chainlink feed (a stale feed never opens it);
  *   Group stocking: friends chip in USDC, and on close the pot buys a stock for one person;
- *   Secret Santa: one invite link, a committed draw, sealed picks, everyone unwraps together.
+ *   Secret Santa: one invite link, a committed draw, sealed picks, everyone unwraps together;
+ *   Group pot: friends chip in USDC, and every spend follows the pot's public rules (NorenPot; see PotsView.tsx).
  * Gift and circle links carry a one-time key (#/gift/<id>?k=…, #/circle/<id>?k=…); keys and pick salts stay in this
  * browser. The unwrap animation plays only after the real transaction lands.
  */
@@ -17,6 +18,8 @@ import { Mark } from "../logos";
 import type { Wallet } from "./NorenApp";
 import { Card, Empty, SetupCard, Skel, Spin, Toggle, shortHex } from "./kit";
 import "./gifts.css";
+import { NewPot, PotList, PotView, PotsSetup } from "./PotsView";
+import { potsDeployed } from "./gifts/pots";
 import { STOCKS, USDC, decimalsOf, symOf, type Onchain } from "./gifts/onchain";
 import {
   chipIn, circleSecrets, claimGift, closeStocking, commitPick, createCircle, createStocking, deliveries, drawCircle, giftKey, giftMarketLock,
@@ -29,7 +32,8 @@ import { countdown, day, units, usdc2, usdcFine, useChainNow, useGiftsOnchain } 
 
 type View =
   | { k: "home" }
-  | { k: "new"; kind: "timelock" | "market" | "circle" | "stocking" }
+  | { k: "new"; kind: "timelock" | "market" | "circle" | "stocking" | "pot" }
+  | { k: "pot"; address: Address }
   | { k: "gift"; id: bigint; key: Hex | null }
   | { k: "circle"; id: bigint; key: Hex | null }
   | { k: "stocking"; id: bigint };
@@ -40,10 +44,11 @@ export function viewFromHash(h = location.hash): View {
   let m = /^#\/(?:app\/gifts\/)?gift\/(\d+)/.exec(h); if (m) return { k: "gift", id: BigInt(m[1]), key };
   m = /^#\/(?:app\/gifts\/)?circle\/(\d+)/.exec(h); if (m) return { k: "circle", id: BigInt(m[1]), key };
   m = /^#\/(?:app\/gifts\/)?stocking\/(\d+)/.exec(h); if (m) return { k: "stocking", id: BigInt(m[1]) };
-  m = /^#\/app\/gifts\/new\/(timelock|market|circle|stocking)/.exec(h); if (m) return { k: "new", kind: m[1] as "timelock" };
+  m = /^#\/(?:app\/gifts\/)?pot\/(0x[0-9a-fA-F]{40})/.exec(h); if (m) return { k: "pot", address: m[1] as Address };
+  m = /^#\/app\/gifts\/new\/(timelock|market|circle|stocking|pot)/.exec(h); if (m) return { k: "new", kind: m[1] as "timelock" };
   return { k: "home" };
 }
-const hashOf = (v: View) => v.k === "home" ? "#/app/gifts" : v.k === "new" ? `#/app/gifts/new/${v.kind}` : v.k === "stocking" ? `#/app/gifts/stocking/${v.id}` : `#/app/gifts/${v.k}/${v.id}${v.key ? `?k=${v.key}` : ""}`;
+const hashOf = (v: View) => v.k === "home" ? "#/app/gifts" : v.k === "new" ? `#/app/gifts/new/${v.kind}` : v.k === "pot" ? `#/app/gifts/pot/${v.address}` : v.k === "stocking" ? `#/app/gifts/stocking/${v.id}` : `#/app/gifts/${v.k}/${v.id}${v.key ? `?k=${v.key}` : ""}`;
 const shareUrl = (path: string) => `${location.origin}${location.pathname}#/${path}`;
 const ART = { timelock: "time-lock", market: "market-lock", circle: "santa-circle", stocking: "stocking", gift: "gift-box" } as const;
 const Art = ({ n, alt }: { n: keyof typeof ART; alt: string }) => <img src={`/art/gifts/${ART[n]}.webp`} alt={alt} width={112} height={112} />;
@@ -61,7 +66,9 @@ export function GiftsTab({ w }: { w: Wallet }) {
   return (
     <div className="nk-col">
       {view.k === "home" && <Home w={w} oc={oc} go={go} />}
-      {view.k === "new" && <>{back}{view.kind === "timelock" ? <NewTimeLock w={w} oc={oc} go={go} /> : view.kind === "market" ? <NewMarketLock w={w} oc={oc} go={go} /> : view.kind === "circle" ? <NewCircle w={w} oc={oc} go={go} /> : <NewStocking w={w} oc={oc} go={go} />}</>}
+      {view.k === "new" && view.kind === "pot" && <>{back}{potsDeployed(oc) ? <NewPot w={w} oc={oc} onMade={(address) => go({ k: "pot", address })} /> : <PotsSetup />}</>}
+      {view.k === "pot" && <>{back}{potsDeployed(oc) ? <PotView key={view.address} w={w} oc={oc} address={view.address} /> : <PotsSetup />}</>}
+      {view.k === "new" && view.kind !== "pot" && <>{back}{view.kind === "timelock" ? <NewTimeLock w={w} oc={oc} go={go} /> : view.kind === "market" ? <NewMarketLock w={w} oc={oc} go={go} /> : view.kind === "circle" ? <NewCircle w={w} oc={oc} go={go} /> : <NewStocking w={w} oc={oc} go={go} />}</>}
       {view.k === "gift" && <>{back}<GiftView key={String(view.id)} w={w} oc={oc} id={view.id} linkKey={view.key} /></>}
       {view.k === "circle" && <>{back}<CircleView key={String(view.id)} w={w} oc={oc} id={view.id} invite={view.key} /></>}
       {view.k === "stocking" && <>{back}<StockingView key={String(view.id)} w={w} oc={oc} id={view.id} /></>}
@@ -88,8 +95,10 @@ function Home({ w, oc, go }: { w: Wallet; oc: Onchain; go: (v: View) => void }) 
         <button className="kaki" onClick={() => go({ k: "new", kind: "timelock" })}><Art n="timelock" alt="" /><b>Time-lock</b><small>Opens on a date</small></button>
         <button onClick={() => go({ k: "new", kind: "market" })}><Art n="market" alt="" /><b>Market-lock</b><small>Opens on a price</small></button>
         <button onClick={() => go({ k: "new", kind: "stocking" })}><Art n="stocking" alt="" /><b>Group stocking</b><small>Everyone chips in</small></button>
+        <button style={{ gridColumn: "1 / -1", minHeight: 0 }} onClick={() => go({ k: "new", kind: "pot" })}><b>Group pot</b><small>Friends chip in; every spend follows rules everyone can read</small></button>
       </div>
       {err && <div className="nk-err" role="alert">{err}</div>}
+      <PotList oc={oc} w={w} onOpen={(address) => go({ k: "pot", address })} />
       {!g || !circles || !stockings ? <Skel rows={3} /> : empty ? (
         <div className="nk-empty nk-empty-art"><img src="/art/gifts/empty-gifts.webp" alt="An open, empty gift box" width={144} height={144} /><b>No gifts yet</b><p>Give a stock that opens on a date or a price, start a Secret Santa, or open a stocking that friends chip into.</p></div>
       ) : (
