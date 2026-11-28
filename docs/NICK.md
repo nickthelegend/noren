@@ -39,7 +39,7 @@ Pages: base.org/stocksmaxxing, base.org/stocksmaxxing/rules, and the Google form
   - data sharing yes/no, rules read, conditions accepted.
   - The answers are in [HACKATHON_SUBMISSION_FORM.md](../HACKATHON_SUBMISSION_FORM.md).
 
-## What works today, on a fork of Base mainnet (435 tests)
+## What works today, on a fork of Base mainnet (452 tests)
 | Tab | What runs for real | Test |
 |---|---|---|
 | Pay with USDC | Invoice, payment and signed webhook; private checkout with a browser proof | `pnpm e2e` 9/9, SDK `sdk.fork` |
@@ -48,11 +48,13 @@ Pages: base.org/stocksmaxxing, base.org/stocksmaxxing/rules, and the Google form
 | Gifts: time-lock | 100 USDC earns real Aave interest; a link claim bound to one wallet; opens on the day | SDK `tabs.fork` (Nov 27) |
 | Gifts: Secret Santa | 4 wallets, invite-only, a one-cycle draw, sealed picks, unwrap in NVDAc and USDC | SDK `tabs.fork`; web `e2e:santa` 1/1 |
 | Disputes | Escrow or bond; the merchant's 48 h; the arbiter's 72 h; default refunds; penalties | SDK `tabs.fork` + `protect.fork`; Foundry 26 |
+| Group pot | Friends chip in; spends follow k-of-n rules on chain; close and claim shares | Foundry 11, the rehearsal e2e, browser `pot.fork.e2e.mjs` |
+| Agent surface | Read-only MCP server: quotes, merchant protection, disputes, pot rule checks | MCP fork test 6/6 |
 
 ## Nick's to-do, in order (exact commands)
 Everything runs from `projects/_wt/noren-base` (branch `base`). Nothing has been pushed, deployed or posted.
 1. **Make the deployer and fund it.** `sh scripts/new-base-deployer.sh` prints the one address to fund. Send it
-   **0.000731204109 ETH on Base (about $1.20)**. The leftover gets swept back at the end. Budget: [MAINNET.md](MAINNET.md).
+   **0.000747491202 ETH on Base (about $1.23)**. The leftover gets swept back at the end. Budget: [MAINNET.md](MAINNET.md).
 2. **Fill the three role addresses** in `.env.base-deployer`: `NOREN_BASE_UNDERWRITER`, `NOREN_BASE_FORWARDER`,
    `NOREN_BASE_WORLD_ID_SIGNER`. Optionally add `NOREN_BASE_OWNER` (a Safe) and `NOREN_BASE_SWEEP_TO` (where the
    leftover ETH goes).

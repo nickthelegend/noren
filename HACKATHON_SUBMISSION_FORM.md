@@ -42,7 +42,7 @@ paragraph below wherever the form asks about prior work, and keep the ranges in 
 >     stockings, Secret Santa, all bought as real stock).
 >   - New products: the Noren Android app; the web Gifts and Disputes; Noren Merchant's Protection page; the server's
 >     dispute index.
->   - Readiness: a security pass with fixes; 435 tests on a fork of Base mainnet; a one-command mainnet deploy
+>   - Readiness: a security pass with fixes; 452 tests on a fork of Base mainnet; a one-command mainnet deploy
 >     dry run.
 >
 > No Noren contract is on Base mainnet yet; the deploy needs a funded deployer.
@@ -111,7 +111,7 @@ this season it was moved to one chain, Base:
 - buyer protection (NorenProtect: escrow or bond, 48 h merchant, 72 h arbiter, default refunds, slashing, public record);
 - gifts (NorenGifts: time-lock gifts with Aave interest on USDC, Secret Santa circles);
 - the Noren Android app (Expo), rebuilt in this season from our own earlier Expo codebase (polaris-clockin);
-- a Base fork dev stack, 435 tests on Base, and the deployment runbook.
+- a Base fork dev stack, 452 tests on Base, and the deployment runbook.
 
 The full ETHGlobal submission is kept in [docs/ethglobal/HACKATHON_SUBMISSION_FORM.md](docs/ethglobal/HACKATHON_SUBMISSION_FORM.md).
 

@@ -7,7 +7,7 @@ balances come from impersonating real Base holders on the fork, prices from the 
 
 ## Totals
 
-**435 tests pass, 0 fail**. All were rerun on Nov 24 2026; the Stocks SDK suite, with the new Gifts and Disputes tab tests, was rerun on Nov 27 2026 (32/32 at block 63039976) (the stock suite pinned to a weekday block; from a weekend or Monday-morning block a few time-of-week cases skip instead).
+**452 tests pass, 0 fail**: 435 rerun on Nov 24 and Nov 27 2026, plus 17 new ones on Nov 28 (UTC) for Pot (NorenPot, 11 Foundry fork tests) and the Noren MCP server (6). The new suites ran on their own, not inside a full rerun of every suite (the stock suite pinned to a weekday block; from a weekend or Monday-morning block a few time-of-week cases skip instead).
 
 | Suite | Command | Chain | Passed |
 |---|---|---|---|
@@ -48,7 +48,8 @@ balances come from impersonating real Base holders on the fork, prices from the 
 |---|---|---|
 | Full walkthrough in the Noren app (Expo web build, Nov 24) | `pnpm dev:all` + the app, on a fresh Base fork | Onboarding → protected payment → dispute; a real Aubelle order paid **with NVDAc** (1inch Aqua maker) and another **with USDC** (Aubelle: paid); a credit line opened against NVDAc and a 40 USDC invoice **paid from it, in 3** (server: paid); a time-lock gift, a market-lock gift and a group stocking; a 4-wallet **Secret Santa** (setup, chip-ins, draw, reveal, unwrap); send by link and claim; the fork clock moved 48 h → the dispute **settled by default, 120 USDC refunded** and the merchant's record shows the loss |
 | Full walkthrough on the web (Nov 24) | `pnpm dev:all` + the web app, at 1440 and 375 | Region gate, sign-in, every app tab, Gifts (time-lock, market-lock, stocking, Santa), checkout, Noren Merchant (home, payments, links, balances, **protection terms and a 500 USDC bond**, settings), a protected payment and a dispute, then the fork clock +48 h → **refunded by default**: no failures, no horizontal overflow, no page errors at either width |
-| Mainnet dry run: the exact deploy command (`pnpm deploy:mainnet:rehearse`) on a fork of Base mainnet, then an e2e on that fresh deployment (Nov 28 UTC) | `pnpm deploy:mainnet:rehearse` | **51/51 checks, 88 transactions, 0.000487 ETH; e2e 8/8** (escrow payment contested and ruled, default refund, Aave time-lock gift, NVDAc oracle, no maker yet, sweep): `docs/proof/mainnet-dryrun.json` |
+| Mainnet dry run: the exact deploy command (`pnpm deploy:mainnet:rehearse`) on a fork of Base mainnet, then an e2e on that fresh deployment (Nov 28 UTC, with Pot) | `pnpm deploy:mainnet:rehearse` | **53/53 checks, 89 transactions, 0.000498 ETH; e2e 12/12** (escrow payment contested and ruled, default refund, Aave time-lock gift, a 2-of-3 pot: chip-ins, a spend alone, an approved spend, close and claim; NVDAc oracle, no maker yet, sweep): `docs/proof/mainnet-dryrun.json` |
+| Group pot in the browser: three test wallets at 375 px make a 2-of-3 pot, chip in, spend 15 alone, request 50 that a second member approves, close and claim (Nov 28 UTC) | `node packages/web/e2e/pot.fork.e2e.mjs` against `pnpm dev:all` + the web app | **PASS**: no page errors, no horizontal overflow; screens in `grokbot/shots/noren-web/pot-0*.png` |
 | Credit against stocks, pay later, pay with stocks, relay, repay | `pnpm e2e:credit` against `pnpm dev:all` | **8/8 steps in 16.3 s**: 6 NVDAc + 120 USDC from real Base holders → underwriter attestation (collateral floor, tier 1, 150%) → 2 NVDAc locked ($246.67 at Chainlink, weekend haircut) → 150 USDC line synced to NorenCreditLine in 1.0 s → 7.50 USDC paid later → 0.05979697 NVDAc at $129.82 paid a 7.50 USDC invoice through a 1inch Aqua maker → Drawn and Repaid relayed back to NorenCredit |
 | Shopper path in the browser | `pnpm dev:all` + the web app | Aubelle ($248 dress, €225.87 from Chainlink EUR/USD on Base) → Noren checkout → **Pay with stocks: 1.934596 NVDAc at $132.69** through a 1inch Aqua maker → Aubelle shows Paid, confirmed by a signed Noren webhook |
 
@@ -111,3 +112,11 @@ Two things this suite found:
   inventory with a real sale first. On mainnet, the makers need stock inventory as well as USDC.
 - **Anvil's `evm_revert` doesn't undo a time warp.** A 30-day warp left the clock offset in place, so later suites read
   stale Chainlink rounds. Each test now puts the clock back to the offset it started with.
+
+## Pot and the MCP server (Nov 28 UTC)
+
+| Suite | Command | Chain | Passed |
+|---|---|---|---|
+| **NorenPot**: rules readable on chain, member-only chip-ins and spends, a small spend alone, 2-of-4 big spends (no double approval), a spend waiting for money then sent by anyone, expiry, the pro-rata close (285 + 95 of 380 USDC; 0 for a member who put nothing in), bad rules refused, a pot where every spend is a request | `sh packages/stocks/scripts/test-fork.sh --match-contract NorenPotTest` | Base mainnet fork, real USDC | **11 / 11** |
+| **Noren MCP server** over stdio: initialize, tools/list (6 tools), the network, an NVDAc quote (Chainlink plus the fork makers' bid; no maker ask yet), the demo merchant's terms and record, a pot and three spend checks (goes out now / needs 2 approvals / refused), bad input answered as an error | `cd packages/stocks && vitest run mcp/noren-mcp.fork.test.ts` (on the stocks fork) | Base fork | **6 / 6** |
+| Gifts and Disputes tabs, rerun on the dev:all fork in the same session | `vitest run sdk/test/tabs.fork.test.ts` | Base fork | **5 / 5** |

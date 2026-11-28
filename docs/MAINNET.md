@@ -1,21 +1,21 @@
 # Noren on Base mainnet: budget, plan and the one command
 
-Last dry run on Nov 28 2026 (UTC), at fork block 63554013, by `pnpm deploy:mainnet:rehearse`. It ran the exact mainnet
+Last dry run on Nov 28 2026 (UTC), at fork block 63569217, by `pnpm deploy:mainnet:rehearse` (now with Pot). It ran the exact mainnet
 code path on a fork of Base mainnet, then an e2e on the fresh deployment. Raw log: [proof/mainnet-dryrun.json](proof/mainnet-dryrun.json).
-Prices: Base gas at the time of the run (0.006 gwei), and ETH/USD 1645.16 from Chainlink on Base.
+Prices: Base gas at the time of the run (0.006 gwei), and ETH/USD 1642.06 from Chainlink on Base.
 
 ## Budget
 | Line | Amount | USD | Needed? | Refundable? | Source |
 |---|---|---|---|---|---|
-| Deploy gas: 88 transactions, 81,244,901 gas, for 21 contracts + 4 Earn vaults, the wiring and the sequencer feed | 0.000487469406 ETH | $0.80 | Yes | No (spent on gas) | dry run, `gas.costWei` |
-| **Fund the deployer with** (1.5× the measured gas, for gas price moves) | **0.000731204109 ETH** | **$1.20** | Yes | The unspent part (about 0.00024 ETH) is swept to `NOREN_BASE_SWEEP_TO` at the end | dry run, `gas.fundWei` |
+| Deploy gas: 89 transactions, 83,054,578 gas, for 22 contracts (with NorenPotFactory) + 4 Earn vaults, the wiring and the sequencer feed | 0.000498327468 ETH | $0.82 | Yes | No (spent on gas) | dry run, `gas.costWei` |
+| **Fund the deployer with** (1.5× the measured gas, for gas price moves) | **0.000747491202 ETH** | **$1.23** | Yes | The unspent part (about 0.00025 ETH) is swept to `NOREN_BASE_SWEEP_TO` at the end | dry run, `gas.fundWei` |
 | Maker USDC float: an Aqua maker buys the stock a customer pays with and pays the shop USDC | Your choice; 20 USDC covers demo payments up to $20 | $20 | Only for Pay with stocks | Yes: the USDC stays in the maker's wallet (Aqua records virtual balances) | `SeedMakers.s.sol`, `NOREN_AQUA_MAKER_USDC` |
 | Maker gas: approve Aqua, ship and register one strategy per asset (9 assets) | Not measured on a fork yet | about cents at 0.006 gwei | Only for Pay with stocks | No | run `SeedMakers` on a fork first |
 | Stock inventory for the makers (NVDAc to sell) | 0 to start | $0 | No (see the plan below) | — | `SeedMakers` ships `amounts[1] = 0` |
 | Merchant refund bond (bond mode only) | 0 in escrow mode | $0 | No | Yes, withdrawable | `NorenProtect.setTerms(bondMode=false)` |
 | UMA bond for a disputed ruling (`NorenUmaArbiter`) | Per dispute, only if a merchant names UMA | — | No | Returned to the side that wins | UMA OOv3 |
 
-**The only required spend is $1.20 of ETH on Base.** Everything else is optional and only needed to turn on Pay with
+**The only required spend is $1.23 of ETH on Base.** Everything else is optional and only needed to turn on Pay with
 stocks for real customers.
 
 ## Funding address
@@ -49,14 +49,16 @@ ETHERSCAN_API_KEY=… sh scripts/verify-basescan.sh
 - **The hosted web app:** `VITE_NOREN_API=<server URL> pnpm --dir packages/web build:mainnet` (the app reads its
   network as `VITE_NOREN_NETWORK=mainnet`; no test faucets).
 
-## What the dry run proved on the fresh deployment (e2e 8/8)
+## What the dry run proved on the fresh deployment (e2e 12/12)
 - NorenAssetOracle prices NVDAc from Chainlink on Base ($149.61, market closed).
 - **Disputes:**
   - 100 USDC held in escrow; the merchant contests at 24 h; the arbiter rules 40 USDC back to the buyer, and the
     merchant gets 60;
   - a silent merchant: anyone settles after 48 h, and the buyer gets 100 USDC back.
-- **Gifts:** a 50 USDC time-lock in Aave V3 opens on day 7 as 50.040372 USDC, claimed by a link that only works for
+- **Gifts:** a 50 USDC time-lock in Aave V3 opens on day 7 as 50.039658 USDC, claimed by a link that only works for
   the wallet it names.
+- **Pot:** a 2-of-3 pot takes 60 + 30 USDC; one member spends 10 alone; a 50 USDC spend waits for a second
+  approval, then goes out; a 2-of-3 close, and the member who put in a third takes back a third of the 30 left.
 - **Makers:** none on a fresh deploy, so Pay with stocks needs one first (below).
 - The hosted server boots on the deployment files and serves those contracts. The sweep moves the leftover ETH off
   the deployer.

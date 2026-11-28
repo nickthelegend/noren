@@ -25,9 +25,11 @@ other rights in the company, and Noren claims none.
 | What | Where | State |
 |---|---|---|
 | Demo video | (the X post tagging @buildonbase goes here) | Not recorded yet: draft in the film plan |
-| Base mainnet contracts | [Deployment](#deployment), `docs/proof/mainnet.json` | Pending: one command once Nick funds the deployer with $1.20 of ETH ([docs/MAINNET.md](docs/MAINNET.md)) |
-| Mainnet dry run: the exact deploy command on a Base mainnet fork, plus an e2e on that fresh deployment | [`docs/proof/mainnet-dryrun.json`](docs/proof/mainnet-dryrun.json) | Done Nov 29 |
-| Tests on a Base mainnet fork (real B20 stocks, Chainlink, Aave V3, UMA, 1inch Aqua; no mocks) | [TESTING.md](TESTING.md) | 435 pass |
+| Base mainnet contracts | [Deployment](#deployment), `docs/proof/mainnet.json` | Pending: one command once Nick funds the deployer with $1.23 of ETH ([docs/MAINNET.md](docs/MAINNET.md)) |
+| Mainnet dry run: the exact deploy command on a Base mainnet fork, plus an e2e on that fresh deployment | [`docs/proof/mainnet-dryrun.json`](docs/proof/mainnet-dryrun.json) | 53/53 checks, e2e 12/12 (Nov 28 UTC) |
+| Tests on a Base mainnet fork (real B20 stocks, Chainlink, Aave V3, UMA, 1inch Aqua; no mocks) | [TESTING.md](TESTING.md) | 452 pass |
+| Group pot in the browser, three wallets at 375 px | `packages/web/e2e/pot.fork.e2e.mjs`, screens in `shots/noren-web/pot-0*.png` | PASS Nov 28 |
+| Agent surface: the Noren MCP server (read-only: quotes, merchant protection, disputes, pots) | [`packages/stocks/mcp/noren-mcp.ts`](packages/stocks/mcp/noren-mcp.ts) | 6 fork tests |
 | Self-judging on the event's rules | [docs/JUDGE.md](docs/JUDGE.md) | 7.0 / 10 |
 
 ## What it is
@@ -44,6 +46,16 @@ One product, three surfaces:
 
 **Aubelle** (`examples/shop`) is a demo boutique that takes Noren with one server file: a $248 dress, a euro estimate
 from Chainlink EUR/USD on Base, "Checkout with Noren", and a signed webhook that marks the order paid.
+
+### Group pots and the agent surface
+- **Group pot** (in Gifts): friends chip USDC into one `NorenPot` contract. The rules are fixed when it's made and anyone
+  can read them: who the members are, how many must approve a spend, how much one member may spend alone, and how
+  long a request stays open. The chain checks every spend against them. Closing takes the same approvals; then each
+  member takes back their share, in proportion to what they put in.
+- **Noren MCP server** (`npx tsx packages/stocks/mcp/noren-mcp.ts`, set `NOREN_RPC` and `NOREN_DEPLOYMENT`):
+  read-only tools for an AI agent. It can quote a stock payment, read a merchant's protection and dispute record,
+  follow a protected payment's deadlines, read a pot, and check a spend against the pot's rules before asking. It
+  never signs.
 
 ## Run it
 
@@ -87,7 +99,7 @@ If ports 8790/8791 are taken: `NOREN_SERVER_PORT=8794 NOREN_UNDERWRITER_PORT=879
 
 ## Tests
 
-**435 tests pass** across 13 suites (all rerun Nov 24; the Stocks SDK suite with the Gifts and Disputes tab tests on Nov 27), on a fork of Base mainnet (run by `base-anvil`) and live Base reads; details,
+**452 tests pass** (435 rerun Nov 24 and 27; Pot's 11 and the MCP server's 6 added Nov 28), on a fork of Base mainnet (run by `base-anvil`) and live Base reads; details,
 commands and what isn't covered are in [TESTING.md](TESTING.md).
 
 | Suite | Passed |
@@ -141,7 +153,7 @@ Details are in [HACKATHON_SUBMISSION_FORM.md](HACKATHON_SUBMISSION_FORM.md#what-
 | NorenProtect | pending: needs a funded deployer | `0x62509411…ab19` |
 | NorenUmaArbiter | pending: needs a funded deployer | `0x06eaCdD3…FC99` |
 | NorenGifts | pending: needs a funded deployer | `0x52eb7206…d86E` |
-| NorenPotFactory | pending: needs a funded deployer | (new: deployed in the next rehearsal) |
+| NorenPotFactory | pending: needs a funded deployer | in the Nov 28 rehearsal |
 | NorenBorrow | pending: needs a funded deployer | `0x009FF5Ba…260F` |
 | NorenVault | pending: needs a funded deployer | `0xC0579cE3…BfcD` |
 
