@@ -1,14 +1,14 @@
 # Noren on Base mainnet: the ask
 
 Measured by `pnpm deploy:mainnet:rehearse` on 2026-11-28: the exact mainnet code path (scripts/deploy-mainnet.ts) on a fresh
-fork of Base mainnet at block 63554013, from Anvil's published #0 (no NOREN_DEPLOYER_KEY set yet).
-All 51 on-chain argument, wire and code checks passed, and the hosted merchant server (packages/server/src/hosted.ts)
+fork of Base mainnet at block 63569217, from Anvil's published #0 (no NOREN_DEPLOYER_KEY set yet).
+All 53 on-chain argument, wire and code checks passed, and the hosted merchant server (packages/server/src/hosted.ts)
 booted on the deployment files the run wrote, served the deployed contracts from /config and finished its NorenProtect index.
 
 ## Cost
-- **88 transactions, 81244901 gas.**
-- At Base's gas price today (0.006 gwei): **0.000487469406 ETH, about $0.80** (Chainlink ETH/USD 1645.16).
-- **Fund the deployer with 0.000731204109 ETH (about $1.20)**, a 1.5x margin for gas moving.
+- **89 transactions, 83054578 gas.**
+- At Base's gas price today (0.006 gwei): **0.000498327468 ETH, about $0.82** (Chainlink ETH/USD 1642.06).
+- **Fund the deployer with 0.000747491202 ETH (about $1.23)**, a 1.5x margin for gas moving.
 
 ## What Nick provides
 In `.env.base-deployer` (gitignored, never printed):
@@ -59,6 +59,7 @@ Not live until each is funded, a separate decision with real USDC:
 - NorenProtect: `0x625094118a9Fcdb1cdd02ebf5D91eD035A02ab19`
 - NorenUmaArbiter: `0x06eaCdD3258a907e18517783Ca880205379dFC99`
 - NorenGifts: `0x52eb7206Aee5F73D7e70b3d6d67219fA06bAd86E`
-- NorenCreditLine: `0xd7195f824a7a72da694efb62ca99521d809e8068`
+- NorenPotFactory: `0x9b3C874e7a69174604eE2B905aF28c32428a673e`
+- NorenCreditLine: `0xf76f9a0c1ca54b3b241ea3d7e22f7bdf839d41d7`
 - Earn vault (0x420000…): `0xEac86F94912b9Af64d863f474A49dC83e600BAa0`
 - Earn vault (0xb20000…): `0x08585a55CBAFdb809a608a8C29D19FA9359F6e2C`
