@@ -25,7 +25,10 @@
 //
 // Settings: NOREN_DEPLOYER_KEY; NOREN_BASE_UNDERWRITER (the credit underwriter's signer), NOREN_BASE_FORWARDER (the
 // Chainlink CRE forwarder that reports into NorenCreditLine), NOREN_BASE_WORLD_ID_SIGNER (the World ID attester);
-// optional NOREN_BASE_OWNER (default: the deployer), NOREN_BASE_MAINNET_RPC (default https://mainnet.base.org).
+// optional NOREN_BASE_OWNER (default: the deployer), NOREN_BASE_MAINNET_RPC (default https://mainnet.base.org),
+// NOREN_BASE_SWEEP_TO (where the deployer's leftover ETH goes at the end; default the owner when it isn't the deployer).
+// Proof: the rehearsal writes docs/proof/mainnet-dryrun.json (deploy, checks, cost, the server check and the e2e on the
+// fresh deployment); the broadcast writes docs/proof/mainnet.json and fills the README deployment table.
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -34,6 +37,7 @@ import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { BASE_EXPLORER, BASE_RPC, jsonBigints, localFork } from '@noren/core';
 import { baseAnvil, deployStack, isLocal, loadEnvFiles } from './deploy-base.ts';
 import { BASE, contractTable, ethUsd, parseStockDeploy, verifyDeploy } from './deploy-checks.ts';
+import { rehearsalE2e } from './mainnet-e2e.ts';
 
 const args = new Set(process.argv.slice(2));
 const REHEARSE = args.has('--rehearse');
@@ -187,13 +191,69 @@ async function main() {
     writeFileSync('deployments/8453-rehearsal.json', jsonBigints({ network: 'base-mainnet-fork-rehearsal', chainId: 8453, date, forkBlock: startBlock, deployer: deployer.address, realKey: !!rawKey, roles, contracts, verified, gas }) + '\n');
     writeFileSync('docs/MAINNET-ASK.md', ask({ date, startBlock, txs, gasUsed, gasPrice, costWei, fund, px: px.usd, usd, verified: verified.length, contracts }));
     log('wrote deployments/8453-rehearsal.json and docs/MAINNET-ASK.md');
+    // The e2e on what was just deployed (fork only: throwaway wallets, a real holder's USDC, clock moves).
+    const e2e = await rehearsalE2e(RPC, { protect: s.protect, gifts: s.gifts, oracle: s.oracle, liquidity: s.liquidity, usdc: BASE.usdc });
+    for (const x of e2e) log(`e2e       ${x.ok ? 'ok ' : 'BAD'} ${x.step}: ${x.detail}`);
+    // The sweep step, exercised on the fork: the leftover goes to a throwaway address unless NOREN_BASE_SWEEP_TO is set.
+    const to = sweepTarget() ?? privateKeyToAccount(generatePrivateKey()).address;
+    const swept = await sweep(pub, wallet, chain, to);
+    log(`sweep     ${swept.detail}`);
+    mkdirSync('docs/proof', { recursive: true });
+    writeFileSync('docs/proof/mainnet-dryrun.json', jsonBigints({
+      kind: 'Base mainnet fork dry run of pnpm deploy:mainnet (the exact mainnet code path) plus the e2e on the fresh deployment',
+      date, upstream: UPSTREAM.replace(/\/\/[^@/]*@/, '//'), forkBlock: startBlock, deployer: deployer.address, realKey: !!rawKey, roles,
+      contracts, checks: { passed: verified.length, of: verified.length }, gas, server: 'hosted.ts booted on the deployment files; /config and the NorenProtect index matched',
+      e2e, sweep: swept, seconds: Math.round((Date.now() - t0) / 1000),
+    }) + '\n');
+    log('wrote docs/proof/mainnet-dryrun.json');
   } else {
     serverFiles('.');
     writeFileSync('deployments/8453-record.json', jsonBigints({ network: 'base-mainnet', chainId: 8453, date, deployBlock: startBlock + 1n, deployer: deployer.address, roles, contracts, verified, gas, explorer: BASE_EXPLORER }) + '\n');
     const rows = Object.entries(contracts).map(([n, a]) => `| ${n} | [\`${a}\`](${BASE_EXPLORER}/address/${a}) |`).join('\n');
     writeFileSync('docs/DEPLOYMENT-MAINNET.md', `# Noren on Base mainnet\n\nDeployed ${date.slice(0, 10)} from \`${deployer.address}\` (${txs} transactions, ${formatEther(costWei)} ETH). ${verified.length}/${verified.length} on-chain checks passed.\n\n| Contract | Address |\n|---|---|\n${rows}\n`);
     log('wrote deployments/8453.json and 8453-stocks.json (what the hosted server reads), 8453-record.json and docs/DEPLOYMENT-MAINNET.md');
+    const to = sweepTarget();
+    const swept = to ? await sweep(pub, wallet, chain, to) : { to: null, detail: `no sweep: set NOREN_BASE_SWEEP_TO to move the deployer's leftover ETH off this Mac's key` };
+    log(`sweep     ${swept.detail}`);
+    mkdirSync('docs/proof', { recursive: true });
+    writeFileSync('docs/proof/mainnet.json', jsonBigints({ network: 'base-mainnet', chainId: 8453, date, deployBlock: startBlock + 1n, deployer: deployer.address, roles, contracts, checks: { passed: verified.length, of: verified.length }, gas, sweep: swept, explorer: BASE_EXPLORER }) + '\n');
+    fillReadme(contracts);
+    log('wrote docs/proof/mainnet.json and filled the README deployment table');
   }
+}
+
+/** Where the deployer's leftover ETH goes: NOREN_BASE_SWEEP_TO, else the owner when the owner isn't the deployer. */
+function sweepTarget(): Address | null {
+  const v = process.env.NOREN_BASE_SWEEP_TO;
+  if (v !== undefined && v !== '' && !isAddress(v)) fail('NOREN_BASE_SWEEP_TO is not an address');
+  if (v) return v as Address;
+  return roles.owner.toLowerCase() !== deployer.address.toLowerCase() ? roles.owner : null;
+}
+
+/** Sends the deployer's balance, less a reserve for this transfer's L2 and L1 fees, to `to`. */
+async function sweep(pub: any, wallet: any, chain: any, to: Address) {
+  const balance: bigint = await pub.getBalance({ address: deployer.address });
+  const gasPrice: bigint = await pub.getGasPrice();
+  const reserve = 21_000n * gasPrice * 3n + 2_000_000_000_000n; // L2 gas with margin + up to 0.000002 ETH of L1 data fee
+  if (balance <= reserve) return { to, sentWei: 0n, detail: `nothing to sweep (${formatEther(balance)} ETH left, under the ${formatEther(reserve)} ETH reserve)` };
+  const value = balance - reserve;
+  const before: bigint = await pub.getBalance({ address: to });
+  const hash = await wallet.sendTransaction({ to, value, chain });
+  const r = await pub.waitForTransactionReceipt({ hash, timeout: 180_000 });
+  if (r.status !== 'success') fail(`sweep reverted: ${hash}`);
+  const got = (await pub.getBalance({ address: to })) - before;
+  if (got !== value) fail(`sweep: ${to} received ${got}, expected ${value}`);
+  return { to, sentWei: value, tx: hash, detail: `${formatEther(value)} ETH swept to ${to} (${hash})` };
+}
+
+/** Puts the mainnet address, with its Basescan link, into the README deployment table. */
+function fillReadme(contracts: Record<string, Address>) {
+  const file = resolve('README.md');
+  let md = readFileSync(file, 'utf8');
+  for (const [name, addr] of Object.entries(contracts)) {
+    md = md.replace(`| ${name} | pending: needs a funded deployer |`, `| ${name} | [\`${addr}\`](${BASE_EXPLORER}/address/${addr}) |`);
+  }
+  writeFileSync(file, md);
 }
 
 /** Boots the hosted merchant server on the rehearsal's deployment files (fork-only throwaway keys) and checks what it serves. */
