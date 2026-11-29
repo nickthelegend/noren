@@ -57,18 +57,21 @@ const rawKey = process.env.NOREN_DEPLOYER_KEY;
 if (rawKey !== undefined && !/^0x[0-9a-fA-F]{64}$/.test(rawKey)) fail('NOREN_DEPLOYER_KEY is set but is not a 0x-prefixed 32-byte hex key');
 const key = (rawKey as Hex | undefined) ?? (REHEARSE ? ANVIL0 : fail('Setup required: NOREN_DEPLOYER_KEY (the funded Base deployer)'));
 const deployer = privateKeyToAccount(key);
-const role = (name: string, fork: string) => {
+// The three roles default to the deployer's own address (Nick, Nov 29: "underwriter, CRE forwarder and World ID signer
+// = the deployer address for now"). Setting the env variable overrides it; a published fork stand-in is still refused.
+const defaultedRoles: string[] = [];
+const role = (name: string) => {
   const v = process.env[name];
-  if (v !== undefined && !isAddress(v)) fail(`${name} is not an address`);
+  if (v !== undefined && v !== '' && !isAddress(v)) fail(`${name} is not an address`);
   if (v) return v as Address;
-  if (BROADCAST) fail(`Setup required: ${name}`);
-  return fork as Address;
+  defaultedRoles.push(name);
+  return deployer.address;
 };
 const roles = {
   owner: (process.env.NOREN_BASE_OWNER && isAddress(process.env.NOREN_BASE_OWNER) ? process.env.NOREN_BASE_OWNER : deployer.address) as Address,
-  underwriter: role('NOREN_BASE_UNDERWRITER', FORK_ROLES.underwriter),
-  forwarder: role('NOREN_BASE_FORWARDER', FORK_ROLES.forwarder),
-  worldIdSigner: role('NOREN_BASE_WORLD_ID_SIGNER', FORK_ROLES.worldId),
+  underwriter: role('NOREN_BASE_UNDERWRITER'),
+  forwarder: role('NOREN_BASE_FORWARDER'),
+  worldIdSigner: role('NOREN_BASE_WORLD_ID_SIGNER'),
 };
 if (BROADCAST) {
   if (process.env.NOREN_BASE_MAINNET_APPROVED !== 'yes') fail('BLOCKED: a Base mainnet deploy spends real ETH and needs Nick\'s approval (NOREN_BASE_MAINNET_APPROVED=yes). Run pnpm deploy:mainnet:rehearse first.');
@@ -98,6 +101,7 @@ async function main() {
   const pub: any = createPublicClient({ chain, transport: http(RPC, { timeout: 180_000 }), cacheTime: 0 });
   if (Number(await pub.getChainId()) !== 8453) fail('the RPC is not Base (8453)');
   log(`${REHEARSE ? `rehearsal on a fork of Base mainnet (${RPC})` : 'BASE MAINNET'} · deployer ${deployer.address}${rawKey ? '' : ' (Anvil #0: no NOREN_DEPLOYER_KEY set)'}`);
+  if (defaultedRoles.length) log(`roles     ${defaultedRoles.join(', ')} = the deployer ${deployer.address} (its key signs credit approvals, CRE reports and World ID attestations)`);
 
   let fundWei = 0n;
   if (BROADCAST) {

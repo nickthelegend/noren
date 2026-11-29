@@ -32,9 +32,12 @@ describe('pnpm deploy:mainnet refuses before sending anything', () => {
     const r = run({ NOREN_DEPLOYER_KEY: generatePrivateKey(), ...REAL_LOOKING }, '--broadcast');
     expect(r.out).toMatch(/BLOCKED: a Base mainnet deploy spends real ETH and needs Nick's approval/);
   });
-  it('without the three role addresses', () => {
+  it('without the three role addresses: they default to the deployer, and the next gate (the rehearsal) still stops it', () => {
     const r = run({ NOREN_DEPLOYER_KEY: generatePrivateKey(), NOREN_BASE_MAINNET_APPROVED: 'yes' }, '--broadcast');
-    expect(r.out).toMatch(/Setup required: NOREN_BASE_UNDERWRITER/);
+    expect(r.status).not.toBe(0);
+    expect(r.out).not.toMatch(/Setup required: NOREN_BASE_UNDERWRITER/);
+    expect(r.out).toMatch(/rehearse/i);
+    expect(r.out).not.toMatch(/checkout {2}|wrote deployments\/8453\.json/);
   });
   it('with a fork stand-in as a role', () => {
     const r = run({ NOREN_DEPLOYER_KEY: generatePrivateKey(), NOREN_BASE_MAINNET_APPROVED: 'yes', ...REAL_LOOKING, NOREN_BASE_FORWARDER: '0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f' }, '--broadcast');
