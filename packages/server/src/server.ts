@@ -1,3 +1,4 @@
+import { createX402 } from './x402.ts';
 import { createServer as createHttpServer, type Server } from 'node:http';
 import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -16,7 +17,7 @@ import { createPrivateRelay, type PrivateRelayOptions } from './private.ts';
 import { findStoreBySecret, mayAct, newSecretKey, publicStore, validName, validPayout, validateRedirect, validateMetadata, type Principal, type Store } from './stores.ts';
 
 export type DraftInvoice = Pick<Invoice, 'invoiceId' | 'merchant' | 'amount' | 'expiry'> & Partial<Pick<Invoice, 'refundPrecommitment' | 'receiptCommitment'>>;
-export type RecordRow = { invoice: DraftInvoice; status: 'draft' | 'open' | 'paid' | 'refunded'; quote?: UsdcQuote; paymentTx?: Hex; refundTx?: Hex; refundAmount?: bigint; createdAt?: number; boundAt?: number; paidAt?: number; refundedAt?: number; description?: string; successUrl?: string; cancelUrl?: string; metadata?: Record<string, string>; paymentGasUsed?: string; refundGasUsed?: string; paymentBlock?: string; method?: 'private' | 'credit' | 'stocks' | 'usdc' | 'protected'; creditLineId?: Hex; protectId?: Hex; protectWindowEnd?: number; rateCheck?: RateCheck; stock?: { asset: Address; assetIn: string; usdcOut: string; priceUsd8: string; chainId: number; route?: 'aqua-maker' | 'vault'; maker?: Address; strategyHash?: Hex; makerFeeUsdc?: string } };
+export type RecordRow = { invoice: DraftInvoice; status: 'draft' | 'open' | 'paid' | 'refunded'; quote?: UsdcQuote; paymentTx?: Hex; refundTx?: Hex; refundAmount?: bigint; createdAt?: number; boundAt?: number; paidAt?: number; refundedAt?: number; description?: string; successUrl?: string; cancelUrl?: string; metadata?: Record<string, string>; paymentGasUsed?: string; refundGasUsed?: string; paymentBlock?: string; method?: 'private' | 'credit' | 'stocks' | 'usdc' | 'protected' | 'x402'; payer?: Address; creditLineId?: Hex; protectId?: Hex; protectWindowEnd?: number; rateCheck?: RateCheck; stock?: { asset: Address; assetIn: string; usdcOut: string; priceUsd8: string; chainId: number; route?: 'aqua-maker' | 'vault'; maker?: Address; strategyHash?: Hex; makerFeeUsdc?: string } };
 type Endpoint = { id: string; merchant: string; url: string; createdAt: number; secret: string };
 type Delivery = { endpointId: string; url: string; attempt: number; status: number | null; ok: boolean; ms: number; error?: string; at: number };
 type MerchantEvent = { id: string; merchant: string; type: string; created: number; data: { invoiceId: Hex; amount: string; status: string; method: string | null; description: string | null; metadata: Record<string, string> | null; paymentTx: Hex | null; refundTx: Hex | null; refundAmount: string | null; quote: UsdcQuote | null }; deliveries: Delivery[] };
@@ -47,7 +48,10 @@ export type ServerOptions = { /** Privy app ID for "Sign in with Privy" (default
   /** Extra route handlers mounted before Noren's own (World ID's createWorldIdHandler). Return true when handled. */
   mounts?: ((req: any, res: any) => Promise<boolean>)[];
   /** "Send privately": relay Kohaku withdrawals to any address (GET /private/relayer, POST /private/send). */
-  privateRelay?: Omit<PrivateRelayOptions, 'deployment' | 'rpcUrl'> };
+  privateRelay?: Omit<PrivateRelayOptions, 'deployment' | 'rpcUrl'>;
+  /** x402 (v2, exact): GET /x402/invoices/<id> answers 402 with USDC payment requirements; a PAYMENT-SIGNATURE
+   *  (EIP-3009 authorization) is verified and settled on chain by this relayer key (dev: Anvil #9 on a fork). */
+  x402?: { relayerKey?: Hex; publicUrl?: string } };
 /** Pay later and pay with stocks: NorenCreditLine and the stock contracts, all on Base. */
 /** A fiat quote re-checked at its own Chainlink rounds on Base (getRoundData), so anyone can verify the USDC amount. */
 export type RateCheck = { feeds: Address[]; verified: boolean; detail: string };
@@ -218,6 +222,26 @@ export function createMerchantServer(options: ServerOptions): Server {
   }
   // On the dev stack (a loopback Base fork, checked by assertLocalFork) the relayer is Anvil's published dev account #9.
   const relayConfig = options.privateRelay ?? (options.dev ? { relayerKey: ANVIL_DEV_KEY_9 } : undefined);
+  // x402: agents pay an open invoice with one signed USDC authorization; Noren verifies and settles it itself.
+  const x402Key = options.x402?.relayerKey ?? relayConfig?.relayerKey;
+  const x402 = x402Key ? createX402({
+    rpcUrl: options.rpcUrl, usdc: options.deployment.usdc as Address, relayerKey: x402Key, publicUrl: options.x402?.publicUrl,
+    invoice: async (id) => {
+      const row = rows.get(id.toLowerCase());
+      if (!row) return null;
+      if (row.invoice.expiry && BigInt(Math.floor(Date.now() / 1000)) > BigInt(row.invoice.expiry)) return { id, amount: row.invoice.amount, payTo: row.invoice.merchant, status: 'expired' };
+      const payTo = await publicClient.readContract({ address: options.deployment.checkout, abi: checkoutAbi, functionName: 'merchantPayout', args: [row.invoice.merchant] }) as Address;
+      return { id, amount: row.invoice.amount, payTo: payTo && payTo !== '0x0000000000000000000000000000000000000000' ? payTo : row.invoice.merchant, status: row.status, description: row.description };
+    },
+    onPaid: async (id, settled) => {
+      const row = rows.get(id.toLowerCase());
+      if (!row) return;
+      const receipt = await publicClient.getTransactionReceipt({ hash: settled.transaction as Hex });
+      row.status = 'paid'; row.method = 'x402'; row.payer = settled.payer; row.paymentTx = settled.transaction as Hex;
+      row.paidAt = Number((await publicClient.getBlock({ blockNumber: receipt.blockNumber })).timestamp); row.paymentBlock = receipt.blockNumber.toString(); row.paymentGasUsed = receipt.gasUsed.toString();
+      await save(); emit('paid', row); publish('payment.succeeded', row, row.paidAt);
+    },
+  }) : null;
   const privateRelay = relayConfig ? createPrivateRelay({ deployment: options.deployment, rpcUrl: options.rpcUrl, ...relayConfig }) : undefined;
   const server = createHttpServer(async (req, res) => {
     try {
@@ -230,6 +254,7 @@ export function createMerchantServer(options: ServerOptions): Server {
       (req as any).norenAuthenticated = () => !!principal(req);
       for (const mount of options.mounts ?? []) if (await mount(req, res)) return;
       if (privateRelay && await privateRelay.mount(req, res)) return;
+      if (x402 && await x402(req, res)) return;
       if (req.method === 'GET' && path === '/auth/nonce') return send(res, 200, { nonce: auth.nonce() });
       if (req.method === 'POST' && path === '/auth/siwe') { const b = await body(req); const result = await auth.siwe(b.message, b.signature); await saveSessions(); return send(res, 200, result); }
       if (req.method === 'GET' && path === '/auth/privy') return send(res, 200, { configured: !!privy, ...(privy ? {} : { error: 'Setup required: PRIVY_APP_ID is not set on the Noren server' }) });
