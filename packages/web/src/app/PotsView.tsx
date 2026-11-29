@@ -11,6 +11,7 @@ import type { Wallet } from "./NorenApp";
 import { Card, SetupCard, Skel, Spin, shortHex } from "./kit";
 import type { Onchain } from "./gifts/onchain";
 import { usdc2, useChainNow, countdown } from "./gifts/useChain";
+import { basenameOf, isBasename, toAddress } from "../basenames";
 import { approveSpend, chipIntoPot, claimShare, createPot, executeSpend, isLive, myPots, potsDeployed, proposeClose, readPot, shareOf, spendFromPot, type Pot } from "./gifts/pots";
 
 const ADDR = /^0x[0-9a-fA-F]{40}$/;
@@ -54,22 +55,29 @@ export function NewPot({ w, oc, onMade }: { w: Wallet; oc: Onchain; onMade: (a: 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const others = friends.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean);
-  const bad = others.filter((a) => !ADDR.test(a));
-  const members = [...new Set([oc.address.toLowerCase(), ...others.filter((a) => ADDR.test(a)).map((a) => a.toLowerCase())])] as Address[];
-  const n = members.length;
+  const bad = others.filter((a) => !ADDR.test(a) && !isBasename(a));
+  const n = new Set([oc.address.toLowerCase(), ...others.map((a) => a.toLowerCase())]).size;
   const smallUnits = toUnits(small);
   const ok = name.trim().length > 0 && name.trim().length <= 40 && !bad.length && n >= 2 && k >= 1 && k <= n && smallUnits !== null;
   const create = async () => {
     setBusy(true); setErr(null);
-    try { const r = await createPot(oc, { name: name.trim(), members, approvalsNeeded: k, smallSpendLimit: smallUnits!, proposalTtl: ttl }); w.refresh(); onMade(r.pot); }
+    try {
+      // name.base.eth entries resolve through Basenames on Base; every member must end up a distinct address.
+      const resolved = await Promise.all(others.map((a) => toAddress(oc.pub as never, a)));
+      const failed = resolved.find((r) => "error" in r);
+      if (failed && "error" in failed) throw new Error(failed.error);
+      const members = [...new Set([oc.address.toLowerCase(), ...resolved.map((r) => ("address" in r ? r.address.toLowerCase() : ""))])] as Address[];
+      if (k > members.length) throw new Error(`Two entries are the same person: ${members.length} members, but ${k} approvals asked`);
+      const r = await createPot(oc, { name: name.trim(), members, approvalsNeeded: k, smallSpendLimit: smallUnits!, proposalTtl: ttl }); w.refresh(); onMade(r.pot);
+    }
     catch (e) { setErr(msgOf(e)); } finally { setBusy(false); }
   };
   return (
     <Card title="Group pot" sub="Friends chip in USDC. Every spend follows the rules below, and the chain enforces them: anyone can read them." pill={<span className="nk-pill">Base{fork ? " · fork" : ""}</span>}>
       <div className="nk-pad">
         <div className="nk-box"><label htmlFor="p-name">Name</label><div className="nk-row"><input id="p-name" style={{ fontSize: 16 }} placeholder="Goa trip" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" /></div></div>
-        <div className="nk-box" style={{ marginTop: 10 }}><label htmlFor="p-friends">Friends (Base addresses; you're in already)</label><div className="nk-row"><textarea id="p-friends" rows={3} style={{ fontSize: 15, fontFamily: "var(--nk-mono)", width: "100%", resize: "vertical", border: 0, background: "transparent", color: "inherit" }} placeholder={"0x…\n0x…"} value={friends} onChange={(e) => setFriends(e.target.value)} /></div></div>
-        {bad.length > 0 && <div className="nk-err" role="alert">Not a Base address: {bad[0].slice(0, 14)}{bad[0].length > 14 ? "…" : ""}</div>}
+        <div className="nk-box" style={{ marginTop: 10 }}><label htmlFor="p-friends">Friends (Base addresses or name.base.eth; you're in already)</label><div className="nk-row"><textarea id="p-friends" rows={3} style={{ fontSize: 15, fontFamily: "var(--nk-mono)", width: "100%", resize: "vertical", border: 0, background: "transparent", color: "inherit" }} placeholder={"0x…\njesse.base.eth"} value={friends} onChange={(e) => setFriends(e.target.value)} /></div></div>
+        {bad.length > 0 && <div className="nk-err" role="alert">Not a Base address or name.base.eth: {bad[0].slice(0, 20)}{bad[0].length > 20 ? "…" : ""}</div>}
         <span className="nk-tag" style={{ display: "block", marginTop: 14 }}>Approvals for a big spend · {n} {n === 1 ? "member" : "members"}</span>
         <div className="nk-chips">{Array.from({ length: Math.max(n, 2) }, (_, i) => i + 1).map((x) => <button key={x} aria-pressed={k === x} disabled={x > n} onClick={() => setK(x)}>{x} of {n}</button>)}</div>
         <div className="nk-box" style={{ marginTop: 14 }}><label htmlFor="p-small">One member may spend alone up to (USDC; 0 = always ask)</label><div className="nk-row"><input id="p-small" inputMode="decimal" style={{ fontSize: 16 }} value={small} onChange={(e) => setSmall(e.target.value)} /></div></div>
@@ -92,7 +100,13 @@ export function PotView({ w, oc, address }: { w: Wallet; oc: Onchain; address: A
   const [to, setTo] = useState("");
   const [spendAmt, setSpendAmt] = useState("");
   const [reason, setReason] = useState("");
+  const [names, setNames] = useState<Record<string, string>>({});
   const load = useCallback(() => { readPot(oc, address).then((x) => { setP(x); setErr(null); }).catch((e) => setErr(msgOf(e))); }, [oc, address]);
+  useEffect(() => {
+    if (!p) return;
+    Promise.all(p.members.map(async (m) => [m.toLowerCase(), await basenameOf(oc.pub as never, m).catch(() => null)] as const))
+      .then((xs) => setNames(Object.fromEntries(xs.filter(([, n]) => !!n) as [string, string][])));
+  }, [p?.address, p?.members.length, oc]);
   useEffect(load, [load, w.tick]);
   const run = async (label: string, f: () => Promise<Hex>) => {
     setBusy(label); setNote(null);
@@ -118,7 +132,7 @@ export function PotView({ w, oc, address }: { w: Wallet; oc: Onchain; address: A
         </ul>
       </Card>
       <Card title="Members">
-        <ul className="nk-items">{p.members.map((m) => <li key={m}><Mark id="USDC" size={24} /><div><b className="mono">{m.toLowerCase() === oc.address.toLowerCase() ? "You" : shortHex(m)}</b><small>{m.toLowerCase() === oc.address.toLowerCase() ? `put in $${usdc2(p.mine)}` : "member"}</small></div></li>)}</ul>
+        <ul className="nk-items">{p.members.map((m) => <li key={m}><Mark id="USDC" size={24} /><div><b className={names[m.toLowerCase()] ? undefined : "mono"}>{m.toLowerCase() === oc.address.toLowerCase() ? (names[m.toLowerCase()] ? `You · ${names[m.toLowerCase()]}` : "You") : names[m.toLowerCase()] ?? shortHex(m)}</b><small>{m.toLowerCase() === oc.address.toLowerCase() ? `put in $${usdc2(p.mine)}` : "member"}</small></div></li>)}</ul>
       </Card>
       {!member && <div className="nk-note" role="status">You're not a member of this pot, so you can read it but not chip in, spend or approve.</div>}
       {member && !p.closed && (

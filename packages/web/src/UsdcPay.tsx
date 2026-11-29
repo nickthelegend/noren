@@ -14,6 +14,7 @@ import type { ReactNode } from "react";
 import { TxLink } from "./tx";
 import { Mark } from "./logos";
 import { MAINNET } from "./network";
+import { BUILDER_SUFFIX } from "./builder-code";
 
 export function UsdcPay({ cfg, view, shop, onPaid }: { cfg: Config; view: InvoiceView; shop: string; onPaid: () => void }) {
   const [addr, setAddr] = useState<Address | null>(null);
@@ -37,7 +38,7 @@ export function UsdcPay({ cfg, view, shop, onPaid }: { cfg: Config; view: Invoic
     setBusy("pay"); setNote(null);
     try {
       const account = activeAccount();
-      const w = createWalletClient({ chain, transport: walletTransport(cfg.rpcUrl), account });
+      const w = createWalletClient({ dataSuffix: BUILDER_SUFFIX, chain, transport: walletTransport(cfg.rpcUrl), account });
       await pub.simulateContract({ account, address: cfg.deployment.usdc, abi: erc20Abi, functionName: "transfer", args: [payout, amount] });
       const h = await w.writeContract({ address: cfg.deployment.usdc, abi: erc20Abi, functionName: "transfer", args: [payout, amount], chain });
       const r = await pub.waitForTransactionReceipt({ hash: h });

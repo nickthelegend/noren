@@ -10,6 +10,7 @@ import { activeAccount, walletTransport } from "./signer";
 import { localFork } from "@noren/core";
 import type { Config } from "./api";
 import { HOSTED } from "./network";
+import { BUILDER_SUFFIX } from "./builder-code";
 /** Pay later needs NorenCreditLine plus the CRE credit bridge, which the hosted demo does not run. */
 const NO_CREDIT_LINE = HOSTED ? "Setup required: this server has no NorenCreditLine; Pay later needs the credit line and its relay (see README)" : "Setup required: NorenCreditLine isn't deployed on the Base fork (pnpm dev:all, packages/credit-line)";
 
@@ -83,7 +84,7 @@ export function makeOnchain(cfg: Config) {
   const account = activeAccount();
   const arcChain = localFork(cfg.rpcUrl);
   const arc = createPublicClient({ chain: arcChain, transport: http(cfg.rpcUrl) });
-  const arcWallet = createWalletClient({ chain: arcChain, transport: walletTransport(cfg.rpcUrl), account });
+  const arcWallet = createWalletClient({ dataSuffix: BUILDER_SUFFIX, chain: arcChain, transport: walletTransport(cfg.rpcUrl), account });
   const rhChain = credit?.stocksRpc ? baseChain(credit.stocksRpc, credit.stocksChainId ?? 8453) : null;
   // A fresh fork fetches each contract from Base mainnet on first touch, so allow slow first reads.
   const rh = rhChain ? createPublicClient({ chain: rhChain, transport: http(credit!.stocksRpc!, { timeout: 45_000, retryCount: 2 }) }) : null;
@@ -198,7 +199,7 @@ export function makeOnchain(cfg: Config) {
     /** Approve the stock to the gateway, then pay. maxAssetIn allows 1% price movement. */
     async payWithStock(gateway: Address, merchant: Address, invoiceId: Hex, asset: Address, quoted: bigint) {
       const c = need(); const chain = rhChain!;
-      const w = createWalletClient({ chain, transport: walletTransport(credit!.stocksRpc!), account });
+      const w = createWalletClient({ dataSuffix: BUILDER_SUFFIX, chain, transport: walletTransport(credit!.stocksRpc!), account });
       const max = quoted + quoted / 100n;
       const allowance = await c.readContract({ address: asset, abi: erc20Abi, functionName: "allowance", args: [account.address, gateway] });
       if (allowance < max) {
@@ -215,7 +216,7 @@ export function makeOnchain(cfg: Config) {
      *  through the same Aqua makers or vault, and refunds any excess over the quote. maxAssetIn allows 1% movement. */
     async payWithEth(gateway: Address, merchant: Address, invoiceId: Hex, quoted: bigint) {
       const c = need(); const chain = rhChain!;
-      const w = createWalletClient({ chain, transport: walletTransport(credit!.stocksRpc!), account });
+      const w = createWalletClient({ dataSuffix: BUILDER_SUFFIX, chain, transport: walletTransport(credit!.stocksRpc!), account });
       const max = quoted + quoted / 100n;
       await c.simulateContract({ account, address: gateway, abi: gatewayAbi, functionName: "pay", args: [invoiceId, merchant, NATIVE_ETH, max], value: max });
       const hash = await w.writeContract({ address: gateway, abi: gatewayAbi, functionName: "pay", args: [invoiceId, merchant, NATIVE_ETH, max], value: max, chain });
@@ -237,7 +238,7 @@ export function makeOnchain(cfg: Config) {
     /** Raw access to the Base RPC for the stock and credit calls (credit-actions.ts). */
     base() {
       const c = need();
-      return { pub: c, wallet: createWalletClient({ chain: rhChain!, transport: walletTransport(credit!.stocksRpc!, { timeout: 45_000 }), account }), chain: rhChain!, account };
+      return { pub: c, wallet: createWalletClient({ dataSuffix: BUILDER_SUFFIX, chain: rhChain!, transport: walletTransport(credit!.stocksRpc!, { timeout: 45_000 }), account }), chain: rhChain!, account };
     },
     /** The settlement chain's public client (reads only); on Base the same chain as the stocks. */
     arcPublic: () => arc,

@@ -8,6 +8,7 @@ import { activeAccount, activeKey, kohakuSeed, walletTransport } from "./signer"
 import { createCustomer } from "@noren/core/customer";
 import { localFork, type Invoice } from "@noren/core";
 import type { Config } from "./api";
+import { BUILDER_SUFFIX } from "./builder-code";
 
 /**
  * Kohaku's sync cache, namespaced per deployment so a redeployed pool (or a fresh fork) never reads stale state, and per
@@ -25,7 +26,7 @@ export function makeWallet(cfg: Config) {
   const account = activeAccount(), walletKey = activeKey();
   const chain = localFork(cfg.rpcUrl);
   const pub = createPublicClient({ chain, transport: http(cfg.rpcUrl) });
-  const wallet = createWalletClient({ chain, transport: walletTransport(cfg.rpcUrl), account });
+  const wallet = createWalletClient({ dataSuffix: BUILDER_SUFFIX, chain, transport: walletTransport(cfg.rpcUrl), account });
   const customer = createCustomer({
     deployment: cfg.deployment as never, rpcUrl: cfg.rpcUrl, aspUrl: cfg.aspUrl, storage: storageFor(cfg, walletKey),
     // Same-origin prover artifacts (served from /zk by this app): the browser makes no third-party request.
