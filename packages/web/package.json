@@ -11,6 +11,7 @@
     "build:mainnet": "VITE_NOREN_NETWORK=mainnet VITE_NOREN_HOSTED=1 tsc --noEmit && VITE_NOREN_NETWORK=mainnet VITE_NOREN_HOSTED=1 vite build --outDir dist-mainnet"
   },
   "dependencies": {
+    "@base-org/account": "1.1.1",
     "@fontsource-variable/geist": "5.3.0",
     "@fontsource-variable/geist-mono": "5.3.0",
     "@fontsource-variable/urbanist": "5.3.0",

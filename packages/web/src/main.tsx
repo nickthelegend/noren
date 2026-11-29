@@ -7,5 +7,8 @@ import "@fontsource-variable/geist-mono";
 import "@fontsource/instrument-serif/400.css";
 import "@fontsource/instrument-serif/400-italic.css";
 import "./styles.css";
+import { announceBaseAccount } from "./base-account";
 
+// Base Account (passkey smart wallet) joins the wallet picker over EIP-6963.
+announceBaseAccount();
 ReactDOM.createRoot(document.getElementById("root")!).render(<React.StrictMode><App /></React.StrictMode>);
