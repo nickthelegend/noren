@@ -32,6 +32,7 @@
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { createServer as createNetServer } from 'node:net';
 import { createPublicClient, createWalletClient, encodeDeployData, formatEther, http, isAddress, parseAbi, type Address, type Hex } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { BASE_EXPLORER, BASE_RPC, jsonBigints, localFork } from '@noren/core';
@@ -260,12 +261,17 @@ function fillReadme(contracts: Record<string, Address>) {
   writeFileSync(file, md);
 }
 
+function freePort(): Promise<number> {
+  return new Promise((ok, bad) => { const s = createNetServer(); s.once('error', bad); s.listen(0, '127.0.0.1', () => { const p = (s.address() as { port: number }).port; s.close(() => ok(p)); }); });
+}
+
 /** Boots the hosted merchant server on the rehearsal's deployment files (fork-only throwaway keys) and checks what it serves. */
 async function serverCheck(rpc: string, write: (root: string) => void, want: { checkout: Address; protect: Address; gateway: Address; creditLine: Address }) {
   const root = resolve('.rehearsal');
   rmSync(root, { recursive: true, force: true });
   write(root);
-  const port = Number(process.env.NOREN_REHEARSAL_SERVER_PORT ?? 8797);
+  // A port the OS says is free (8797 can be taken, e.g. by Docker), unless NOREN_REHEARSAL_SERVER_PORT names one.
+  const port = process.env.NOREN_REHEARSAL_SERVER_PORT ? Number(process.env.NOREN_REHEARSAL_SERVER_PORT) : await freePort();
   const server = spawn(process.execPath, ['--import', 'tsx', resolve('packages/server/src/hosted.ts')], {
     cwd: root, stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, NOREN_RPC_URL: rpc, PORT: String(port), HOST: '127.0.0.1', NOREN_DATA_DIR: resolve(root, 'data'), NOREN_ASP_URL: 'http://127.0.0.1:9/asp',

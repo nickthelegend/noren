@@ -1,14 +1,14 @@
 # Noren on Base mainnet: the ask
 
-Measured by `pnpm deploy:mainnet:rehearse` on 2026-11-28: the exact mainnet code path (scripts/deploy-mainnet.ts) on a fresh
-fork of Base mainnet at block 63569217, from Anvil's published #0 (no NOREN_DEPLOYER_KEY set yet).
+Measured by `pnpm deploy:mainnet:rehearse` on 2026-11-29: the exact mainnet code path (scripts/deploy-mainnet.ts) on a fresh
+fork of Base mainnet at block 63763163, from Anvil's published #0 (no NOREN_DEPLOYER_KEY set yet).
 All 53 on-chain argument, wire and code checks passed, and the hosted merchant server (packages/server/src/hosted.ts)
 booted on the deployment files the run wrote, served the deployed contracts from /config and finished its NorenProtect index.
 
 ## Cost
-- **89 transactions, 83054578 gas.**
-- At Base's gas price today (0.006 gwei): **0.000498327468 ETH, about $0.82** (Chainlink ETH/USD 1642.06).
-- **Fund the deployer with 0.000747491202 ETH (about $1.23)**, a 1.5x margin for gas moving.
+- **89 transactions, 83054554 gas.**
+- At Base's gas price today (0.006000013 gwei): **0.000498328403709202 ETH, about $0.81** (Chainlink ETH/USD 1622.19).
+- **Fund the deployer with 0.000747492605563803 ETH (about $1.21)**, a 1.5x margin for gas moving.
 
 ## What Nick provides
 In `.env.base-deployer` (gitignored, never printed):
@@ -49,13 +49,13 @@ Not live until each is funded, a separate decision with real USDC:
 - NorenAssetOracle: `0x389F19c118D59EA6Bd5f7eb9210E08514897c301`
 - NorenVault: `0xC0579cE347320BaAaDa5f3f93eEF2310c72BBfcD`
 - NorenGateway: `0xBd999bab2Faa32e71A2aF8BEbb398EeC21E76850`
-- NorenCredit: `0x860FBa15E91a5207D9bC8197b324FF139A14eA29`
+- NorenCredit: `0xB99D101787383fD1f98f6B52C240ED53F203D775`
 - Noren SwapVM router: `0x3CDed2316b67199Ec21ddc18230B615af8DeE008`
 - NorenLiquidity: `0x72c59d5e5a04451AAed4103c22A68Fdba31e0441`
-- NorenDutchAuction: `0x559186A17711042915C56742320BE71330145b67`
-- NorenReputation: `0xd6bA7A085746D424860B1fDA4Fdc172Ea6A634c1`
-- NorenBorrow: `0x4D3126DfdE026b7A3316F9C32eeF5651cfF20b3F`
-- NorenCreditLens: `0x87053e83166B47E0aBfCe4f7d80511c915953c83`
+- NorenDutchAuction: `0x11fe40F49Ad6CfCE1136965734EC70B1bF5278Ec`
+- NorenReputation: `0x8b3E22ff00DbBAEa25f8bEd926ce9919d3AC186B`
+- NorenBorrow: `0x41Ace0f288A0Bda81139d93eA8c07FF00d8f0684`
+- NorenCreditLens: `0x58EF4B3984D140F76fBE1DD08c82b446a931d7fF`
 - NorenProtect: `0x625094118a9Fcdb1cdd02ebf5D91eD035A02ab19`
 - NorenUmaArbiter: `0x06eaCdD3258a907e18517783Ca880205379dFC99`
 - NorenGifts: `0x52eb7206Aee5F73D7e70b3d6d67219fA06bAd86E`
