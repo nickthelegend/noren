@@ -1,6 +1,6 @@
 // End-to-end: a group pot run by three people on the Noren web app, against a fork of Base mainnet, at phone width.
 // Three browser profiles (three test wallets, each key kept in its own browser): Ana makes a "Goa trip" pot for Ana,
-// Ben and Cai (2 of 3 approve a big spend, anyone may spend 20 USDC alone, requests live 3 days). Ana and Ben chip
+// Ben, Cai and jesse.base.eth, added by Basename (2 of 4 approve a big spend, anyone may spend 20 USDC alone, requests live 3 days). Ana and Ben chip
 // in; Ben spends 15 alone; Ana asks to spend 50, which waits until Cai approves; then Ana asks to close the pot, Ben
 // approves, and Ana takes back her share. Every assertion reads the page, which reads the chain (NorenPot): no mocks.
 // Screens go to SHOTS (default grokbot/shots/noren-web/pot-*.png).
@@ -50,6 +50,10 @@ const full = async (p) => { await p.page.getByRole("button", { name: /0x/ }).fir
 
 try {
   for (const p of [ana, ben, cai]) log(`${p.name}'s test wallet: ${await p.address()}`);
+  // Base Account (passkey smart wallet) is announced to wallet pickers over EIP-6963.
+  const announced = await ana.page.evaluate(() => new Promise((r) => { const names = []; const on = (e) => names.push(e.detail.info.name); addEventListener("eip6963:announceProvider", on); dispatchEvent(new Event("eip6963:requestProvider")); setTimeout(() => { removeEventListener("eip6963:announceProvider", on); r(names); }, 400); }));
+  assert.ok(announced.includes("Base Account"), "Base Account is announced over EIP-6963: " + JSON.stringify(announced));
+  log(`wallets announced over EIP-6963: ${announced.join(", ")}`);
   const [benAddr, caiAddr] = [await full(ben), await full(cai)];
   assert.match(benAddr ?? "", /^0x[0-9a-fA-F]{40}$/, "Ben's full address is shown in his wallet sheet");
   await ana.usdc(); await ben.usdc(); await cai.usdc(); // the fork faucet sends USDC and gas; Cai needs gas to approve
@@ -60,16 +64,18 @@ try {
   await ana.text("Group pot");
   await ana.shot("pot-01-gifts-home.png");
   await ana.click(/Group pot/);
-  await ana.page.getByLabel("Name").fill("Goa trip");
-  await ana.page.getByLabel(/Friends/).fill(`${benAddr}\n${caiAddr}`);
-  await ana.click("2 of 3");
+  await ana.page.getByLabel("Name", { exact: true }).fill("Goa trip");
+  await ana.page.getByLabel(/Friends/).fill(`${benAddr}\n${caiAddr}\njesse.base.eth`); // a friend by Basename
+  await ana.click("2 of 4");
   await ana.page.getByLabel(/spend alone up to/).fill("20");
   await ana.click("3 days");
   await ana.shot("pot-02-new-pot.png");
   await ana.click("Create the pot");
   await ana.page.waitForURL(/#\/app\/gifts\/pot\/0x[0-9a-fA-F]{40}/, { timeout: 120000 });
   const potHash = "#" + ana.page.url().split("#")[1];
-  await ana.text("2 of 3 members");
+  await ana.text("2 of 4 members");
+  await ana.text("jesse.base.eth"); // resolved on Base, shown by name
+  log("jesse.base.eth joined by Basename and is shown by name");
   log(`Ana made the pot ${potHash}`);
 
   // ---- chip-ins
@@ -112,7 +118,7 @@ try {
   await ana.text("Take back your share");
   await ana.shot("pot-05-closed-share.png");
   await ana.click(/^Take back \$/); await ana.text(/Took back your share/);
-  log("closed by 2 of 3; Ana took back her share of the 25 USDC left");
+  log("closed by 2 of 4; Ana took back her share of the 25 USDC left");
   for (const p of [ana, ben, cai]) assert.ok((await p.overflow()) <= 0, `${p.name}: no horizontal overflow at 375 px`);
   assert.deepEqual(errors, [], "no page errors");
   log("PASS");
