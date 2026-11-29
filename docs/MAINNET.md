@@ -1,21 +1,21 @@
 # Noren on Base mainnet: budget, plan and the one command
 
-Last dry run on Nov 28 2026 (UTC), at fork block 63569217, by `pnpm deploy:mainnet:rehearse` (now with Pot). It ran the exact mainnet
+Last dry run on Nov 29 2026 (UTC), at fork block 63763163, by `pnpm deploy:mainnet:rehearse` (with Pot, and the three roles defaulting to the deployer). It ran the exact mainnet
 code path on a fork of Base mainnet, then an e2e on the fresh deployment. Raw log: [proof/mainnet-dryrun.json](proof/mainnet-dryrun.json).
-Prices: Base gas at the time of the run (0.006 gwei), and ETH/USD 1642.06 from Chainlink on Base.
+Prices: Base gas at the time of the run (0.006 gwei), and ETH/USD 1622.19 from Chainlink on Base.
 
 ## Budget
 | Line | Amount | USD | Needed? | Refundable? | Source |
 |---|---|---|---|---|---|
-| Deploy gas: 89 transactions, 83,054,578 gas, for 22 contracts (with NorenPotFactory) + 4 Earn vaults, the wiring and the sequencer feed | 0.000498327468 ETH | $0.82 | Yes | No (spent on gas) | dry run, `gas.costWei` |
-| **Fund the deployer with** (1.5× the measured gas, for gas price moves) | **0.000747491202 ETH** | **$1.23** | Yes | The unspent part (about 0.00025 ETH) is swept to `NOREN_BASE_SWEEP_TO` at the end | dry run, `gas.fundWei` |
+| Deploy gas: 89 transactions, 83,054,578 gas, for 22 contracts (with NorenPotFactory) + 4 Earn vaults, the wiring and the sequencer feed | 0.000498328404 ETH | $0.81 | Yes | No (spent on gas) | dry run, `gas.costWei` |
+| **Fund the deployer with** (1.5× the measured gas, for gas price moves) | **0.000747492606 ETH** | **$1.21** | Yes | The unspent part (about 0.00025 ETH) is swept to `NOREN_BASE_SWEEP_TO` at the end | dry run, `gas.fundWei` |
 | Maker USDC float: an Aqua maker buys the stock a customer pays with and pays the shop USDC | Your choice; 20 USDC covers demo payments up to $20 | $20 | Only for Pay with stocks | Yes: the USDC stays in the maker's wallet (Aqua records virtual balances) | `SeedMakers.s.sol`, `NOREN_AQUA_MAKER_USDC` |
 | Maker gas: approve Aqua, ship and register one strategy per asset (9 assets) | Not measured on a fork yet | about cents at 0.006 gwei | Only for Pay with stocks | No | run `SeedMakers` on a fork first |
 | Stock inventory for the makers (NVDAc to sell) | 0 to start | $0 | No (see the plan below) | — | `SeedMakers` ships `amounts[1] = 0` |
 | Merchant refund bond (bond mode only) | 0 in escrow mode | $0 | No | Yes, withdrawable | `NorenProtect.setTerms(bondMode=false)` |
 | UMA bond for a disputed ruling (`NorenUmaArbiter`) | Per dispute, only if a merchant names UMA | — | No | Returned to the side that wins | UMA OOv3 |
 
-**The only required spend is $1.23 of ETH on Base.** Everything else is optional and only needed to turn on Pay with
+**The only required spend is $1.21 of ETH on Base.** Everything else is optional and only needed to turn on Pay with
 stocks for real customers.
 
 ## Funding address
@@ -35,14 +35,15 @@ NOREN_BASE_MAINNET_APPROVED=yes pnpm deploy:mainnet
 ```bash
 ETHERSCAN_API_KEY=… sh scripts/verify-basescan.sh
 ```
-- **Settings.** Fill `.env.base-deployer` with `NOREN_BASE_UNDERWRITER`, `NOREN_BASE_FORWARDER` and
-  `NOREN_BASE_WORLD_ID_SIGNER` (all addresses), and optionally `NOREN_BASE_OWNER` (a Safe) and `NOREN_BASE_SWEEP_TO`.
-  The names are in `.env.example`.
+- **Settings.** The underwriter, the CRE forwarder and the World ID signer **default to the deployer's own address**
+  (Nick, Nov 29). So the deployer key also signs credit approvals, CRE reports and World ID attestations. Set
+  `NOREN_BASE_UNDERWRITER`, `NOREN_BASE_FORWARDER` or `NOREN_BASE_WORLD_ID_SIGNER` to separate them later. Optional:
+  `NOREN_BASE_OWNER` (a Safe) and `NOREN_BASE_SWEEP_TO`. The names are in `.env.example`.
 - **The gate.** The broadcast refuses to run without:
   - the approval flag;
   - a rehearsal from the same deployer in the last 24 hours;
   - a balance that covers the measured cost;
-  - real role addresses (the fork stand-ins are refused).
+  - role addresses that are not fork stand-ins (the default is the deployer).
 - **What it writes.** It prints only addresses, then writes `docs/proof/mainnet.json`, fills the README deployment
   table with Basescan links, writes the files the hosted server reads (`deployments/8453.json`, `8453-stocks.json`),
   and sweeps the leftover ETH.

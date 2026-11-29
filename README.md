@@ -25,9 +25,10 @@ other rights in the company, and Noren claims none.
 | What | Where | State |
 |---|---|---|
 | Demo video | (the X post tagging @buildonbase goes here) | Not recorded yet: draft in the film plan |
-| Base mainnet contracts | [Deployment](#deployment), `docs/proof/mainnet.json` | Pending: one command once Nick funds the deployer with $1.23 of ETH ([docs/MAINNET.md](docs/MAINNET.md)) |
-| Mainnet dry run: the exact deploy command on a Base mainnet fork, plus an e2e on that fresh deployment | [`docs/proof/mainnet-dryrun.json`](docs/proof/mainnet-dryrun.json) | 53/53 checks, e2e 12/12 (Nov 28 UTC) |
-| Tests on a Base mainnet fork (real B20 stocks, Chainlink, Aave V3, UMA, 1inch Aqua; no mocks) | [TESTING.md](TESTING.md) | 452 pass |
+| Base mainnet contracts | [Deployment](#deployment), `docs/proof/mainnet.json` | Pending: one command once Nick funds the deployer with $1.21 of ETH ([docs/MAINNET.md](docs/MAINNET.md)) |
+| Mainnet dry run: the exact deploy command on a Base mainnet fork, plus an e2e on that fresh deployment | [`docs/proof/mainnet-dryrun.json`](docs/proof/mainnet-dryrun.json) | 53/53 checks, e2e 12/12 (Nov 29 UTC) |
+| Tests on a Base mainnet fork (real B20 stocks, Chainlink, Aave V3, UMA, 1inch Aqua; no mocks) | [TESTING.md](TESTING.md) | 464 pass |
+| Base sponsors: x402 invoices, Builder Code (ERC-8021), Basenames, Base Account | [docs/BASE-SPONSORS.md](docs/BASE-SPONSORS.md) | x402 5/5 on the fork; Builder Code and Basenames 7 |
 | Group pot in the browser, three wallets at 375 px | `packages/web/e2e/pot.fork.e2e.mjs`, screens in `shots/noren-web/pot-0*.png` | PASS Nov 28 |
 | Agent surface: the Noren MCP server (read-only: quotes, merchant protection, disputes, pots) | [`packages/stocks/mcp/noren-mcp.ts`](packages/stocks/mcp/noren-mcp.ts) | 6 fork tests |
 | Self-judging on the event's rules | [docs/JUDGE.md](docs/JUDGE.md) | 7.3 / 10 |
@@ -46,6 +47,16 @@ One product, three surfaces:
 
 **Aubelle** (`examples/shop`) is a demo boutique that takes Noren with one server file: a $248 dress, a euro estimate
 from Chainlink EUR/USD on Base, "Checkout with Noren", and a signed webhook that marks the order paid.
+
+### Base sponsor technology
+Details and status are in [docs/BASE-SPONSORS.md](docs/BASE-SPONSORS.md).
+- **Builder Codes (ERC-8021):** every app transaction carries Noren's code.
+- **Base Account:** passkey smart wallet, in the wallet picker.
+- **Paymaster:** gas sponsorship through Base Account.
+- **Basenames:** friends by `name.base.eth`.
+- **x402:** agents pay a Noren invoice with one signed USDC authorization.
+
+Key-gated pieces (the builder code, the CDP Paymaster URL, CDP Onramp) show Setup required until Nick adds them.
 
 ### Group pots and the agent surface
 - **Group pot** (in Gifts): friends chip USDC into one `NorenPot` contract. The rules are fixed when it's made and anyone
@@ -99,7 +110,7 @@ If ports 8790/8791 are taken: `NOREN_SERVER_PORT=8794 NOREN_UNDERWRITER_PORT=879
 
 ## Tests
 
-**452 tests pass** (435 rerun Nov 24 and 27; Pot's 11 and the MCP server's 6 added Nov 28), on a fork of Base mainnet (run by `base-anvil`) and live Base reads; details,
+**464 tests pass** (435 rerun Nov 24 and 27; Pot's 11 and the MCP server's 6 added Nov 28; x402's 5 and Builder Code + Basenames' 7 added Nov 29), on a fork of Base mainnet (run by `base-anvil`) and live Base reads; details,
 commands and what isn't covered are in [TESTING.md](TESTING.md).
 
 | Suite | Passed |

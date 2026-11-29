@@ -39,7 +39,7 @@ Pages: base.org/stocksmaxxing, base.org/stocksmaxxing/rules, and the Google form
   - data sharing yes/no, rules read, conditions accepted.
   - The answers are in [HACKATHON_SUBMISSION_FORM.md](../HACKATHON_SUBMISSION_FORM.md).
 
-## What works today, on a fork of Base mainnet (452 tests)
+## What works today, on a fork of Base mainnet (464 tests)
 | Tab | What runs for real | Test |
 |---|---|---|
 | Pay with USDC | Invoice, payment and signed webhook; private checkout with a browser proof | `pnpm e2e` 9/9, SDK `sdk.fork` |
@@ -54,8 +54,9 @@ Pages: base.org/stocksmaxxing, base.org/stocksmaxxing/rules, and the Google form
 ## Nick's to-do, in order (exact commands)
 Everything runs from `projects/_wt/noren-base` (branch `base`). Nothing has been pushed, deployed or posted.
 1. **Make the deployer and fund it.** `sh scripts/new-base-deployer.sh` prints the one address to fund. Send it
-   **0.000747491202 ETH on Base (about $1.23)**. The leftover gets swept back at the end. Budget: [MAINNET.md](MAINNET.md).
-2. **Fill the three role addresses** in `.env.base-deployer`: `NOREN_BASE_UNDERWRITER`, `NOREN_BASE_FORWARDER`,
+   **0.000747492606 ETH on Base (about $1.21)**. The leftover gets swept back at the end. Budget: [MAINNET.md](MAINNET.md).
+2. **Roles:** the underwriter, CRE forwarder and World ID signer default to the deployer (your Nov 29 call), so there's
+   nothing to fill. To separate them later, set `NOREN_BASE_UNDERWRITER`, `NOREN_BASE_FORWARDER`,
    `NOREN_BASE_WORLD_ID_SIGNER`. Optionally add `NOREN_BASE_OWNER` (a Safe) and `NOREN_BASE_SWEEP_TO` (where the
    leftover ETH goes).
 3. **Rehearse from the funded key** (fork, no spend): `pnpm deploy:mainnet:rehearse`. It must end with

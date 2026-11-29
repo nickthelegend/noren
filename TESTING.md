@@ -7,7 +7,7 @@ balances come from impersonating real Base holders on the fork, prices from the 
 
 ## Totals
 
-**452 tests pass, 0 fail**: 435 rerun on Nov 24 and Nov 27 2026, plus 17 new ones on Nov 28 (UTC) for Pot (NorenPot, 11 Foundry fork tests) and the Noren MCP server (6). The new suites ran on their own, not inside a full rerun of every suite (the stock suite pinned to a weekday block; from a weekend or Monday-morning block a few time-of-week cases skip instead).
+**464 tests pass, 0 fail**: 435 rerun on Nov 24 and Nov 27 2026; 17 new on Nov 28 (UTC) for Pot (NorenPot, 11 Foundry fork tests) and the Noren MCP server (6); and 12 new on Nov 29 for the Base sponsor work (x402 5 on the fork, Builder Code and Basenames 5 live + 2 on the fork). The new suites ran on their own, not inside a full rerun of every suite (the stock suite pinned to a weekday block; from a weekend or Monday-morning block a few time-of-week cases skip instead).
 
 | Suite | Command | Chain | Passed |
 |---|---|---|---|
@@ -120,3 +120,13 @@ Two things this suite found:
 | **NorenPot**: rules readable on chain, member-only chip-ins and spends, a small spend alone, 2-of-4 big spends (no double approval), a spend waiting for money then sent by anyone, expiry, the pro-rata close (285 + 95 of 380 USDC; 0 for a member who put nothing in), bad rules refused, a pot where every spend is a request | `sh packages/stocks/scripts/test-fork.sh --match-contract NorenPotTest` | Base mainnet fork, real USDC | **11 / 11** |
 | **Noren MCP server** over stdio: initialize, tools/list (6 tools), the network, an NVDAc quote (Chainlink plus the fork makers' bid; no maker ask yet), the demo merchant's terms and record, a pot and three spend checks (goes out now / needs 2 approvals / refused), bad input answered as an error | `cd packages/stocks && vitest run mcp/noren-mcp.fork.test.ts` (on the stocks fork) | Base fork | **6 / 6** |
 | Gifts and Disputes tabs, rerun on the dev:all fork in the same session | `vitest run sdk/test/tabs.fork.test.ts` | Base fork | **5 / 5** |
+
+## Base sponsor technology (Nov 29 UTC)
+
+| Suite | Command | Chain | Passed |
+|---|---|---|---|
+| **x402** v2 `exact`: the 402 requirements; a paid invoice settled on chain with real USDC (transferWithAuthorization), marked paid, with PAYMENT-RESPONSE; refused: already paid, a replayed nonce, wrong amount, wrong payee, expired, forged signature, too little USDC; unknown invoice | `NOREN_BASE_RPC=… pnpm exec vitest run --config /dev/null packages/server/src/x402.fork.test.ts` | Base mainnet fork | **5 / 5** |
+| **Builder Code** (ERC-8021) encoding against Base's documented example, decode, bad codes; **Basenames** jesse.base.eth both ways, unknown name and address | `pnpm exec vitest run packages/web/src/base-sponsors.live.test.ts` | live Base mainnet reads | **5 / 5** |
+| A real transaction from a wallet client with the builder-code suffix carries it on chain; Basenames on the fork | `vitest run --config /dev/null packages/web/src/base-sponsors.fork.test.ts` | Base fork | **2 / 2** |
+| Mainnet deploy gates, with the roles defaulting to the deployer | `pnpm exec vitest run scripts/deploy-mainnet.test.ts` | none | **7 / 7** |
+| Mainnet rehearsal (roles = deployer) | `pnpm deploy:mainnet:rehearse` | Base mainnet fork | 53/53 checks, e2e 12/12, 0.000498 ETH |
