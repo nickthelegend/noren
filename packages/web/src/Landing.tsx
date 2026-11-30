@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { createPublicClient, formatUnits, http } from "viem";
+import { BASE_RPC, FEEDS } from "@noren/stocks/sdk";
+import { feedAbi } from "@noren/core/pricing";
 import { Icon } from "./ui";
 import { Mark } from "./logos";
 import { EXPLORER, HOSTED, MAINNET } from "./network";
@@ -104,7 +107,7 @@ const BUILT: { name: string; logos: string[]; use: string; s: Status; note?: str
 /** The real Base contracts Noren runs on, linked to Basescan (on Base mainnet; the dev stack forks this same state). */
 const LIVE_STRIP: { t: string; d: string; href: string; marks: string[] }[] = [
   { t: "NVDAc, NVIDIA on Base", d: "Coinbase tokenized stock (B20)", href: `${EXPLORER}/token/0xb20000000000000000000078ee7ce2fE4908108C`, marks: ["NVDA", "BASE"] },
-  { t: "Chainlink · Coinbase NVDA", d: "Tokenized-equity feed, 24/5", href: `${EXPLORER}/address/0x04689a41629776563E6822F76f2e57D148d28513`, marks: ["CHAINLINK"] },
+  { t: "Chainlink · Coinbase NVDA", d: "Tokenized-equity feed, 24/5", href: `${EXPLORER}/address/${FEEDS.NVDA}`, marks: ["CHAINLINK"] },
   { t: "1inch Aqua on Base", d: "The shared-liquidity registry Noren's makers use", href: `${EXPLORER}/address/0x1111113CCf1426A8E30e2bfF5E005d929bF6a90a`, marks: ["1INCH"] },
   { t: "USDC on Base", d: "What every merchant receives", href: `${EXPLORER}/token/0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`, marks: ["USDC"] },
   { t: "Coinbase Verifications", d: "EAS attestations Noren reads", href: `${EXPLORER}/address/0x2c7eE1E5f416dfF40054c27A62f7B357C4E8619C`, marks: ["BASE"] },
@@ -122,7 +125,7 @@ const NUMBERS: { v: string; u?: string; l: string }[] = [
   { v: "5/5", l: "attacks reverted on-chain: stale root, tamper, outsider relay, expiry, replay" },
   { v: "1.0", u: "s", l: "for a new credit line against stock to become spendable" },
   { v: "8/8", l: "steps of the stocks + pay-later run, end to end, in 16 s" },
-  { v: "430", l: "tests passing across 13 suites, on a fork of Base mainnet and live Base reads" },
+  { v: "53", l: "deployment checks passed in the November 29 Base fork rehearsal" },
 ];
 
 function useReveal() {
@@ -192,22 +195,64 @@ function GlyphField() {
 
 const Tag = ({ children, dark }: { children: string; dark?: boolean }) => <span className={`lx-tag mono ${dark ? "dark" : ""}`}>■ {children}</span>;
 
+/** The original feed is public even while Noren's own checkout runs on a fork. */
+function StockReferencePrice() {
+  const [round, setRound] = useState<{ price: string; time: string } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setFailed(false);
+    const client = createPublicClient({ transport: http(BASE_RPC, { timeout: 8000, retryCount: 0 }) });
+    const feed = { address: FEEDS.NVDA, abi: feedAbi } as const;
+    Promise.all([
+      client.readContract({ ...feed, functionName: "latestRoundData" }),
+      client.readContract({ ...feed, functionName: "decimals" }),
+    ]).then(([[id, answer, , updated, answeredInRound], decimals]) => {
+      if (answer <= 0n || updated <= 0n || answeredInRound < id) throw new Error("Incomplete feed round");
+      if (active) setRound({
+        price: Number(formatUnits(answer, decimals)).toLocaleString("en-US", { style: "currency", currency: "USD" }),
+        time: new Date(Number(updated) * 1000).toISOString(),
+      });
+    }).catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [attempt]);
+  return <div className="lx-reference">
+    <Mark id="NVDA" size={22} />
+    <div aria-live="polite"><b>NVDAc · {round ? round.price : failed ? "Price unavailable" : "Reading price…"}</b>
+      <small>{round ? <time dateTime={round.time}>Base mainnet feed · {round.time.slice(0, 10)} · {round.time.slice(11, 16)} UTC</time> : "Chainlink reference price on Base mainnet"}</small>
+    </div>
+    {failed ? <button type="button" onClick={() => setAttempt((n) => n + 1)}>Retry</button>
+      : <a href={`${EXPLORER}/address/${FEEDS.NVDA}`} target="_blank" rel="noreferrer">View feed ↗</a>}
+  </div>;
+}
+
 export function Landing() {
   const [tab, setTab] = useState<keyof typeof CODE>("link");
   const ref = useReveal();
   return (
     <div className="lp" ref={ref}>
-      {/* ---------------------------------------------------------------- hero (unchanged) */}
       <section className="lx-hero">
         <GlyphField />
         <div className="lx-hero-in">
-          <span className="lx-pill mono"><i />{MAINNET ? "Live on Base" : "For merchants on Base · real Coinbase tokenized stocks"}</span>
-          <h1>Stablecoins, stocks or credit <em>— privately.</em></h1>
-          <p>Noren is the payment provider for merchants on Base. Your customers pay with the Coinbase stocks they hold at the Chainlink price, with USDC, or on credit against their stocks, and can keep who paid hidden from you. You always receive USDC.</p>
-          <div className="lx-ctas">
-            <a className="lx-btn light" href="#/dashboard/onboard">Start taking payments</a>
-            <a className="lx-btn dark" href="#/app">Open the Noren app</a>
+          <div className="lx-pitch">
+            <span className="lx-pill mono">Noren for merchants · Base</span>
+            <h1>Accept stocks.<br /><em>Get paid in USDC.</em></h1>
+            <p>Your customers can pay with Coinbase tokenized stocks or borrow against them at checkout. They can also pay privately with USDC.</p>
+            <div className="lx-ctas">
+              <a className="lx-btn light" href="#/dashboard/onboard">Start taking payments</a>
+              <a className="lx-btn dark" href="#/app">Open the Noren app</a>
+            </div>
           </div>
+          <figure className="lx-demo">
+            <video controls playsInline preload="none" poster="/demo/stock-checkout.jpg"
+              aria-label="Watch a stock payment and a stock-backed credit line on a Base mainnet fork">
+              <source src="/demo/stock-checkout.mp4" type="video/mp4" />
+              <track kind="captions" src="/demo/stock-checkout.en.vtt" srcLang="en" label="English" />
+            </video>
+            <figcaption><a href="/demo/stock-checkout.mp4">Stock checkout and credit ↗</a><span>1:01 · Base fork · test funds</span></figcaption>
+            <StockReferencePrice />
+          </figure>
         </div>
         <div className="lx-horizon" aria-hidden />
       </section>
@@ -305,16 +350,16 @@ export function Landing() {
       </section>
 
       {/* ---------------------------------------------------------------- features under every payment */}
-      <section className="nx-sec nx-feat" id="protection" aria-label="Every payment protected, and Gifts">
+      <section className="nx-sec nx-feat" id="protection" aria-label="Buyer protection and gifts">
         <div className="nx-head" data-reveal>
-          <Tag>Under every payment</Tag>
+          <Tag>Protection and gifts</Tag>
           <h2>Two features your customers will notice. <span>Refunds in days when something goes wrong, and gifts that are real stock.</span></h2>
         </div>
         <div className="nx-feat-grid">
           <article className="nx-feat-card" data-reveal>
             <img src="/art/gifts/empty-disputes.webp" alt="A calm shield with a check mark" width={168} height={168} loading="lazy" />
             <Chip s="live" />
-            <h3>Every payment protected</h3>
+            <h3>Buyer protection</h3>
             <p>A protected payment waits in escrow, or you are paid at once against a refund bond you stake. A buyer opens a dispute in one tap; you have 48 hours to refund or answer, then your named arbiter has 72. Silence refunds the buyer, a lost dispute is paid from your bond, and your record is public. An arbiter can be UMA's Optimistic Oracle on Base.</p>
             <ul className="nx-feat-facts mono"><li><b>~100 days</b>a card chargeback (a real bank's written estimate)</li><li><b>≤ 5 days</b>a Noren dispute, start to refund or ruling</li></ul>
           </article>
@@ -404,7 +449,7 @@ export function Landing() {
         <div className="nx-num-grid" data-reveal>
           {NUMBERS.map((n) => <div key={n.l}><b>{n.v}{n.u && <em>{n.u}</em>}</b><span>{n.l}</span></div>)}
         </div>
-        <p className="nx-note mono">Measured on a local fork of Base mainnet (chain 8453) with real Coinbase tokenized stocks and Chainlink feeds, Nov 22–24 2026. The commands are in TESTING.md.</p>
+        <p className="nx-note mono">Measured on a local fork of Base mainnet (chain 8453) with real Coinbase tokenized stocks and Chainlink feeds, Nov 22–29 2026. The commands are in TESTING.md.</p>
       </section>
 
       {/* ---------------------------------------------------------------- (h) cta */}

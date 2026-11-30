@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --port 5190 --strictPort",
     "build": "tsc --noEmit && vite build",
+    "e2e:landing": "node e2e/landing.e2e.mjs",
     "e2e:santa": "node e2e/santa.fork.e2e.mjs",
     "preview": "vite preview --port 5190",
     "build:mainnet": "VITE_NOREN_NETWORK=mainnet VITE_NOREN_HOSTED=1 tsc --noEmit && VITE_NOREN_NETWORK=mainnet VITE_NOREN_HOSTED=1 vite build --outDir dist-mainnet"
