@@ -77,11 +77,28 @@ function RegionGate({ children }: { children: ReactNode }) {
   const [country, setCountry] = useState<string | null | undefined>(undefined);
   const [ok, setOk] = useState(() => { try { return localStorage.getItem(NOT_US_KEY) === "1"; } catch { return false; } });
   const [check, setCheck] = useState(false);
-  useEffect(() => { fetch(`${SERVER}/geo`).then((r) => r.json()).then((j) => setCountry(j.country ?? null)).catch(() => setCountry(null)); }, []);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    fetch(`${SERVER}/geo`, { signal: AbortSignal.timeout(8000) })
+      .then(async (r) => r.ok ? (await r.json()).country : null)
+      .then((value) => {
+        if (active) setCountry(typeof value === "string" && /^[A-Z]{2}$/.test(value) && value !== "XX" ? value : null);
+      })
+      .catch(() => { if (active) setCountry(null); });
+    return () => { active = false; };
+  }, [attempt]);
   if (country === "US") return (
     <div className="gate"><div className="gate-card"><Logo /><h1>Noren isn't available in the United States</h1><p>Paying with or borrowing against tokenized stocks isn't offered to people in the US. Nothing was sent or stored.</p><a className="gate-btn" href="#/">Back to the site</a></div></div>
   );
   if (country === undefined) return <div className="boot" aria-busy="true" aria-label="Checking region" />;
+  if ((HOSTED || MAINNET) && !country) return (
+    <div className="gate"><div className="gate-card"><Logo /><h1>Region check unavailable</h1>
+      <p>Setup required. Noren needs a country from its hosting provider before checkout can open.</p>
+      <button className="gate-btn" onClick={() => { setCountry(undefined); setAttempt((n) => n + 1); }}>Check again</button>
+      <a className="faint" href="#/">Back to the site</a>
+    </div></div>
+  );
   if (ok) return <>{children}</>;
   return (
     <div className="gate"><div className="gate-card">

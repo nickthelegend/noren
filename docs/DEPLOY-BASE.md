@@ -95,7 +95,7 @@ Record the printed `NOREN_BASE_*` addresses in `deployments/8453-stocks.json` (s
 On a small VPS: the merchant server (`packages/server/src/hosted.ts`, reads `deployments/8453.json` and
 `deployments/8453-stocks.json`), the ASP postman (`packages/postman`), the underwriter
 (`packages/stocks/underwriter`), and the credit relay (`scripts/dev-credit-relay.ts` logic with the relay key). Put
-them behind a geo-aware proxy (Cloudflare or Vercel) so `/geo` sees the visitor's country; the app refuses US.
+them behind a geo-aware proxy that overwrites the country header and restrict direct access to the origin. The hosted checkout requires a country from `/geo` and refuses US visitors.
 
 Web: `VITE_NOREN_API=<public API URL> pnpm --dir packages/web build:mainnet`, then
 deploy `packages/web/dist-mainnet` and `examples/shop` (with `NOREN_CHECKOUT_URL` set to the app's URL).
