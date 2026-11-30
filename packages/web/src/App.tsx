@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
-import { HOSTED } from "./network";
+import { HOSTED, MAINNET } from "./network";
 import { Landing } from "./Landing";
 import { Dashboard } from "./Dashboard";
 import { Checkout } from "./Checkout";
@@ -49,7 +49,7 @@ function Site({ children, solid = false }: { children: ReactNode; solid?: boolea
         <div className="site-brand"><Logo /><span>Noren</span></div>
         <p>Stablecoins, stocks or credit — privately. Payments for merchants on Base: Coinbase tokenized stocks at the Chainlink price, credit against stocks, and private payments built on the Ethereum Foundation's Kohaku and 0xbow's Privacy Pools. MIT licensed.</p>
         <nav className="site-legal mono" aria-label="Legal"><a href="#/legal/terms">Terms</a><a href="#/legal/privacy">Privacy</a><a href="#/legal/us">Not offered in the US</a></nav>
-        <p className="faint">{HOSTED ? "Test mode: a fork of Base mainnet. No real funds." : "Test mode: a local fork of Base mainnet. No real money moves."}</p>
+        <p className="faint">{MAINNET ? "Base mainnet · real funds." : HOSTED ? "Test mode: a fork of Base mainnet. No real funds." : "Test mode: a local fork of Base mainnet. No real money moves."}</p>
       </footer>
     </div>
   );
@@ -81,8 +81,8 @@ function RegionGate({ children }: { children: ReactNode }) {
   if (country === "US") return (
     <div className="gate"><div className="gate-card"><Logo /><h1>Noren isn't available in the United States</h1><p>Paying with or borrowing against tokenized stocks isn't offered to people in the US. Nothing was sent or stored.</p><a className="gate-btn" href="#/">Back to the site</a></div></div>
   );
+  if (country === undefined) return <div className="boot" aria-busy="true" aria-label="Checking region" />;
   if (ok) return <>{children}</>;
-  if (country === undefined) return <div className="boot" aria-busy="true" />;
   return (
     <div className="gate"><div className="gate-card">
       <Logo />
