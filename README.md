@@ -1,13 +1,6 @@
 # Noren (暖簾) on Base
 
-> **Stablecoins, stocks or credit — privately.**
->
-> Noren is a payment provider for merchants. Their customers **pay with Coinbase tokenized stocks** (NVDAc, TSLAc,
-> AAPLc and five more) at the Chainlink price, with USDC, or **on credit against their stocks without selling**, and
-> can pay any Noren checkout **privately**, so the shop never learns who paid. The merchant always receives USDC on Base.
->
-> Under that, two features: **every payment protected** (a dispute settles on-chain in days, not the ~100 of a card
-> chargeback) and **Gifts** (stocks and USDC that open on a date, a price or Christmas).
+> **Accept Coinbase tokenized stocks. Get paid in USDC.** Customers can spend a stock at checkout or keep it as collateral for a USDC credit line. Private USDC checkout, merchant refund protection and stock gifts also run on the Base fork.
 
 Built for Base's **Stocks Maxxing Season**, track **Programmable Stock Markets** ("financing tools"). This is the
 ETHGlobal Noren ([showcase](https://ethglobal.com/showcase/noren-bh8wb)) moved to one chain, Base: same product, same
@@ -24,14 +17,14 @@ other rights in the company, and Noren claims none.
 
 | What | Where | State |
 |---|---|---|
-| Demo video | (the X post tagging @buildonbase goes here) | Not recorded yet: draft in the film plan |
-| Base mainnet contracts | [Deployment](#deployment), `docs/proof/mainnet.json` | Pending: one command once Nick funds the deployer with $1.21 of ETH ([docs/MAINNET.md](docs/MAINNET.md)) |
+| Stock checkout and credit demo | [Watch the 61-second film](packages/web/public/demo/stock-checkout.mp4) or play it on the landing page with English captions | Recorded on a Base mainnet fork with test funds. The required X post is pending. |
+| Base mainnet contracts | [Deployment](#deployment), `docs/proof/mainnet.json` | Pending: one command after funding and approval (Nov 29 gas budget $1.21) ([docs/MAINNET.md](docs/MAINNET.md)) |
 | Mainnet dry run: the exact deploy command on a Base mainnet fork, plus an e2e on that fresh deployment | [`docs/proof/mainnet-dryrun.json`](docs/proof/mainnet-dryrun.json) | 53/53 checks, e2e 12/12 (Nov 29 UTC) |
-| Tests on a Base mainnet fork (real B20 stocks, Chainlink, Aave V3, UMA, 1inch Aqua; no mocks) | [TESTING.md](TESTING.md) | 464 pass |
+| Fork, live-read and unit tests (including real B20 stocks, Chainlink, Aave V3, UMA and 1inch Aqua) | [TESTING.md](TESTING.md) | 465 recorded passes across dated runs |
 | Base sponsors: x402 invoices, Builder Code (ERC-8021), Basenames, Base Account | [docs/BASE-SPONSORS.md](docs/BASE-SPONSORS.md) | x402 5/5 on the fork; Builder Code and Basenames 7 |
 | Group pot in the browser, three wallets at 375 px | `packages/web/e2e/pot.fork.e2e.mjs`, screens in `shots/noren-web/pot-0*.png` | PASS Nov 28 |
 | Agent surface: the Noren MCP server (read-only: quotes, merchant protection, disputes, pots) | [`packages/stocks/mcp/noren-mcp.ts`](packages/stocks/mcp/noren-mcp.ts) | 6 fork tests |
-| Self-judging on the event's rules | [docs/JUDGE.md](docs/JUDGE.md) | 7.3 / 10 |
+| Self-judging on the event's rules | [docs/JUDGE.md](docs/JUDGE.md) | 8.1 / 10 (Dec 1 self-assessment) |
 
 ## What it is
 
@@ -42,7 +35,7 @@ One product, three surfaces:
 | **Noren Merchant** (`#/dashboard`) | Sign in, create a store (registered on-chain), API keys, payment links priced in USDC or 8 fiat currencies (Chainlink on Base), payments with their method, refunds, balances, signed webhooks, credit-line exposure. Every payment lands as USDC on Base. A **Protection** page publishes NorenProtect terms (arbiter, dispute window, penalty, bond or escrow) and stakes the refund bond from the store's merchant account, with the public record. |
 | **Hosted checkout** (`#/pay/<invoice>`) | Four ways to pay: **pay privately** (a zero-knowledge proof made in the browser; the shop never learns the payer), **pay with USDC**, **pay with stocks or crypto** (a 1inch Aqua maker buys the stock at the Chainlink price and pays the shop USDC in the same transaction), **Pay in 3 / pay later, privately** (from a credit line backed by stock). |
 | **Noren app** (`#/app`) | Home · Pay · Credit · Gifts · Disputes · Earn · Borrow · Swap · Bridge. Deposit stock into Earn (it becomes 1inch Aqua liquidity and earns fees), borrow against it at 66% → 80% LTV as reputation grows, open a credit line without selling, repay, let the stock's fees pay the loan down. **Gifts** (time-lock, market-lock, group stocking, Secret Santa) and **Disputes** (protected payments, one-tap disputes, settle by default, merchant records) match the phone app. |
-| **Noren mobile** (`packages/mobile`, Expo, Android first) | Home · Pay · Gifts · Disputes. Pay with USDC, a Coinbase stock or credit against stocks; protected payments with a one-tap dispute and a live 48 h / 72 h timeline; the merchant's public record; time-lock gifts and Secret Santa circles; send by link. Screens: `grokbot/shots/noren-mobile/`. The mobile app started from our own earlier Expo codebase (polaris-clockin) and was rebuilt for Noren on Base during the Quest. |
+| **Noren mobile** (`packages/mobile`, Expo, Android first) | Home · Pay · Gifts · Disputes. Pay with USDC, a Coinbase stock or credit against stocks; protected payments with a one-tap dispute and a live 48 h / 72 h timeline; the merchant's public record; time-lock gifts and Secret Santa circles; group pots with shared spending approvals; send by link. Screens: `grokbot/shots/noren-mobile/`. The mobile app started from our own earlier Expo codebase (polaris-clockin) and was rebuilt for Noren on Base during the Quest. |
 | **Noren SDK** | `@noren/core` (merchant API client, invoices, webhooks, private customer), `@noren/stocks/sdk` (pay with stocks, credit, Earn, Dutch liquidations). |
 
 **Aubelle** (`examples/shop`) is a demo boutique that takes Noren with one server file: a $248 dress, a euro estimate
@@ -50,13 +43,13 @@ from Chainlink EUR/USD on Base, "Checkout with Noren", and a signed webhook that
 
 ### Base sponsor technology
 Details and status are in [docs/BASE-SPONSORS.md](docs/BASE-SPONSORS.md).
-- **Builder Codes (ERC-8021):** every app transaction carries Noren's code.
+- **Builder Codes (ERC-8021):** the web wallet adds Noren’s attribution suffix when its registered code is configured.
 - **Base Account:** passkey smart wallet, in the wallet picker.
-- **Paymaster:** gas sponsorship through Base Account.
+- **Paymaster:** Base Account can request sponsorship once the CDP Paymaster URL is configured.
 - **Basenames:** friends by `name.base.eth`.
 - **x402:** agents pay a Noren invoice with one signed USDC authorization.
 
-Key-gated pieces (the builder code, the CDP Paymaster URL, CDP Onramp) show Setup required until Nick adds them.
+Builder attribution and sponsorship await account configuration. The CDP onramp still needs implementation and credentials.
 
 ### Group pots and the agent surface
 - **Group pot** (in Gifts): friends chip USDC into one `NorenPot` contract. The rules are fixed when it's made and anyone
@@ -110,12 +103,11 @@ If ports 8790/8791 are taken: `NOREN_SERVER_PORT=8794 NOREN_UNDERWRITER_PORT=879
 
 ## Tests
 
-**464 tests pass** (435 rerun Nov 24 and 27; Pot's 11 and the MCP server's 6 added Nov 28; x402's 5 and Builder Code + Basenames' 7 added Nov 29), on a fork of Base mainnet (run by `base-anvil`) and live Base reads; details,
-commands and what isn't covered are in [TESTING.md](TESTING.md).
+The dated suite ledger contains **465 passes**. On Dec 1 the root suite passed 65/65 (including the seven deploy-gate tests), mobile logic passed 25/25, and the new mobile Pot client passed a two-wallet lifecycle on a fresh fork. The earlier contract and browser results retain their original dates. [Commands and coverage](TESTING.md)
 
 | Suite | Passed |
 |---|---|
-| Stock contracts on a fresh Base mainnet fork (incl. NorenProtect 22, NorenProtect 26, NorenGifts 21, NorenUmaArbiter 4; security pass in docs/SECURITY-BASE.md) | 240 / 240 (weekday block) |
+| Stock contracts on a fresh Base mainnet fork (incl. NorenProtect 26, NorenGifts 21, NorenUmaArbiter 4; security pass in docs/SECURITY-BASE.md) | 240 / 240 (weekday block) |
 | Stocks SDK + underwriter, incl. the Gifts and Disputes tabs end to end (fork + live Base) | 32 / 32 |
 | Unit (`pnpm test`, live Base Chainlink pricing) | 58 / 58 |
 | NorenCreditLine | 47 / 47 |
@@ -169,11 +161,11 @@ Details are in [HACKATHON_SUBMISSION_FORM.md](HACKATHON_SUBMISSION_FORM.md#what-
 | NorenVault | pending: needs a funded deployer | `0xC0579cE3…BfcD` |
 
 **Base mainnet: pending, needs a funded deployer** (`NOREN_DEPLOYER_KEY`) and `NOREN_BASE_MAINNET_APPROVED=yes`. Nothing is
-on mainnet yet. The ask, with the measured cost (about 0.00049 ETH, under $1, at today's gas), the settings and the
+on mainnet yet. The ask, with the measured cost (about 0.00049 ETH, under $1, at the November rehearsal gas price), the settings and the
 one command, is in [docs/MAINNET.md](docs/MAINNET.md) (budget, plan, maker inventory) and [docs/MAINNET-ASK.md](docs/MAINNET-ASK.md) (the rehearsal's own output):
 
 ```sh
-pnpm deploy:mainnet:rehearse                          # the exact mainnet code path on a fork: 51/51 checks, the cost in ETH and USD
+pnpm deploy:mainnet:rehearse                          # the exact mainnet code path on a fork: 53/53 checks in the Nov 29 rehearsal, the cost in ETH and USD
 NOREN_BASE_MAINNET_APPROVED=yes pnpm deploy:mainnet   # Base mainnet (refuses without the flag, a fresh rehearsal and a funded key)
 ```
 
@@ -183,6 +175,13 @@ NOREN_BASE_MAINNET_APPROVED=yes pnpm deploy:mainnet   # Base mainnet (refuses wi
 - sets the sequencer feed;
 - seeds the first merchant (store, NorenProtect terms with UMA as arbiter, a minimum and a 500 USDC bond);
 - measures the deployer's cost: 90 transactions, 81.5M gas, about 0.00049 ETH at today's Base gas price.
+
+## BLOCKED for the public launch
+
+- Mainnet needs a funded `NOREN_DEPLOYER_KEY` and Nick’s explicit broadcast approval. The November 29 rehearsal budget was **0.000747492606 ETH**. Stock purchases at checkout also need maker USDC, stock delivery needs stock inventory, and credit draws need funded lending contracts.
+- Public use needs hosted web and API URLs behind a geo-aware proxy, funded service signers and eligible external participants. There are no public Base payment receipts or verified users in this edition.
+- Builder attribution needs `VITE_NOREN_BUILDER_CODE`, sponsorship needs `VITE_NOREN_PAYMASTER_URL`, and the unbuilt onramp needs server-side CDP credentials. The Base Account passkey still needs a real-browser ceremony. Optional Basescan source verification needs `ETHERSCAN_API_KEY`. Mobile Privy needs its SDK integration and `EXPO_PUBLIC_PRIVY_APP_ID`.
+- Submission needs Nick’s X post with the film tagging @buildonbase and the form submitted from his account. [Nick’s handoff](docs/NICK.md)
 
 ## Honest limits
 
@@ -230,5 +229,5 @@ NOREN_BASE_MAINNET_APPROVED=yes pnpm deploy:mainnet   # Base mainnet (refuses wi
 | Vendored Privacy Pools contracts (`packages/contracts/lib/privacy-pools-core`) | Apache-2.0; files keep their headers ([NOTICE](NOTICE)) |
 
 No endorsement by Coinbase, Base, 1inch, Degensoft, 0xbow, Chainlink or the Ethereum Foundation is implied. The app icon
-and illustrations were generated with ChatGPT; the landing film with Google Gemini (Veo), which keeps its visible mark.
+and illustrations were generated with ChatGPT; the ambient art film with Google Gemini (Veo), which keeps its visible mark. The checkout demo uses recorded fork transactions and the original Chatterbox narration.
 Fonts: Geist, Geist Mono, Instrument Serif, Urbanist and Space Mono (OFL).

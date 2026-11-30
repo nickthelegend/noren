@@ -1,13 +1,31 @@
 # Testing: Noren on Base
 
-Every suite below ran on **Nov 24 2026** against **Base**: either a local fork of Base mainnet run by Base's
-Foundry build (`base-anvil` / `base-forge`, which execute the B20 precompiles that Coinbase tokenized stocks live in),
-or live Base mainnet reads. No mocked chain clients and no stub token contracts in any suite that touches a chain:
-balances come from impersonating real Base holders on the fork, prices from the real Chainlink feeds.
+The tables record the date and network for each run. Base stock tests use Base’s Foundry build, which executes the B20 precompiles. Fork tests use real contracts and transfer balances from real holders on the fork.
 
 ## Totals
 
-**464 tests pass, 0 fail**: 435 rerun on Nov 24 and Nov 27 2026; 17 new on Nov 28 (UTC) for Pot (NorenPot, 11 Foundry fork tests) and the Noren MCP server (6); and 12 new on Nov 29 for the Base sponsor work (x402 5 on the fork, Builder Code and Basenames 5 live + 2 on the fork). The new suites ran on their own, not inside a full rerun of every suite (the stock suite pinned to a weekday block; from a weekend or Monday-morning block a few time-of-week cases skip instead).
+**465 recorded passes across dated runs.** The November ledger contains 435 checks from November 24–27, 17 additional Pot and MCP checks on November 28, and 12 sponsor checks on November 29. The mobile Pot client lifecycle adds one on December 1. The root suite now runs 65 tests together, including the seven deploy-gate tests already counted separately in the November table. Repeat runs are counted once.
+
+## December 1 verification
+
+| Check | How to repeat | Result |
+|---|---|---|
+| Root suite including live Chainlink pricing and deploy gates | `pnpm test` | 65/65 |
+| Aubelle and mobile unit tests | `pnpm --dir examples/shop test` and `npm --prefix packages/mobile test` | 5/5 and 25/25 |
+| Web and mobile type checks | In each package run `./node_modules/.bin/tsc --noEmit` | Both passed |
+| Mobile and web Pot client against Base USDC | Start a disposable `base-anvil` fork at block 63763163. From `packages/mobile`, set `NOREN_POT_TEST_RPC` to its loopback URL and run `./node_modules/.bin/tsx --test test/pots.fork.test.ts`. The test uses the existing `packages/stocks/contracts/out/NorenPot.sol/NorenPotFactory.json` artifact. | 1/1. Two wallets contributed 30 USDC each. A 40 USDC spend waited for funding after the second approval. Execution paid the recipient. Closing released 10 USDC to each member and left the pot empty. |
+
+The 61-second demo uses the November 23 Base v2 recording and its original narration. The first 44.2 seconds are the Aubelle purchase and stock settlement (source 03:05.9–03:50.1). The final 17 seconds are a separate Android credit-line opening (source 01:47.5–02:04.5). The network labels remain visible throughout. The original edit is in commit `cf3ebeb`. [Demo MP4](packages/web/public/demo/stock-checkout.mp4)
+
+The mobile test exercises the same client used by Gifts → Group pots. Its UI has a separate handset acceptance check. The November end-to-end and Foundry results below keep their original run dates.
+
+## BLOCKED public checks
+
+- Mainnet deployment and receipts require a funded `NOREN_DEPLOYER_KEY` (Nov 29 budget 0.000747492606 ETH) and `NOREN_BASE_MAINNET_APPROVED=yes`. Live stock checkout needs maker USDC, stock gifts need stock inventory, and credit draws need lending liquidity.
+- Public browser and independent-user acceptance require a hosted app, a reachable geo-aware API, funded service signers and eligible participants. Base Account needs a real passkey interaction. Registered attribution and sponsored gas require `VITE_NOREN_BUILDER_CODE` and `VITE_NOREN_PAYMASTER_URL`. CDP Onramp needs server-side credentials and implementation. Basescan source verification needs `ETHERSCAN_API_KEY`. Mobile Privy requires SDK integration and `EXPO_PUBLIC_PRIVY_APP_ID`.
+- The submission links require Nick to publish the X video with @buildonbase and submit the form. [Handoff and evidence](docs/NICK.md)
+
+## November suites
 
 | Suite | Command | Chain | Passed |
 |---|---|---|---|

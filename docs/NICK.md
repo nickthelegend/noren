@@ -1,4 +1,4 @@
-# Noren on Base: what Nick needs to know and do (updated Nov 29 2026)
+# Noren on Base: what Nick needs to know and do (updated Dec 1 2026)
 
 ## The event, as the pages read on Nov 27
 Pages: base.org/stocksmaxxing, base.org/stocksmaxxing/rules, and the Google form linked from them.
@@ -39,7 +39,7 @@ Pages: base.org/stocksmaxxing, base.org/stocksmaxxing/rules, and the Google form
   - data sharing yes/no, rules read, conditions accepted.
   - The answers are in [HACKATHON_SUBMISSION_FORM.md](../HACKATHON_SUBMISSION_FORM.md).
 
-## What works today, on a fork of Base mainnet (464 tests)
+## What works today, on a fork of Base mainnet (465 recorded passes)
 | Tab | What runs for real | Test |
 |---|---|---|
 | Pay with USDC | Invoice, payment and signed webhook; private checkout with a browser proof | `pnpm e2e` 9/9, SDK `sdk.fork` |
@@ -48,11 +48,17 @@ Pages: base.org/stocksmaxxing, base.org/stocksmaxxing/rules, and the Google form
 | Gifts: time-lock | 100 USDC earns real Aave interest; a link claim bound to one wallet; opens on the day | SDK `tabs.fork` (Nov 27) |
 | Gifts: Secret Santa | 4 wallets, invite-only, a one-cycle draw, sealed picks, unwrap in NVDAc and USDC | SDK `tabs.fork`; web `e2e:santa` 1/1 |
 | Disputes | Escrow or bond; the merchant's 48 h; the arbiter's 72 h; default refunds; penalties | SDK `tabs.fork` + `protect.fork`; Foundry 26 |
-| Group pot | Friends chip in; spends follow k-of-n rules on chain; close and claim shares | Foundry 11, the rehearsal e2e, browser `pot.fork.e2e.mjs` |
+| Group pot | Friends chip in; spends follow k-of-n rules on chain; close and claim shares | Foundry 11, rehearsal, browser e2e, and the Android/web client lifecycle in `packages/mobile/test/pots.fork.test.ts` |
 | Agent surface | Read-only MCP server: quotes, merchant protection, disputes, pot rule checks | MCP fork test 6/6 |
 
+## BLOCKED
+
+Mainnet awaits `NOREN_DEPLOYER_KEY` funded with the rehearsal budget below and Nick’s approval. Stock checkout needs maker USDC, stock delivery needs maker inventory, and lending needs USDC liquidity. Hosting needs a public web/API pair, a trusted country header and funded service signers. A public usage claim needs an eligible independent user and a transaction receipt.
+
+Set `VITE_NOREN_BUILDER_CODE` from Base Dashboard for attribution and `VITE_NOREN_PAYMASTER_URL` from CDP for gas sponsorship. CDP Onramp also needs implementation and a server-side CDP key. A Base Account holder needs to complete the passkey popup in a real browser. Mobile Privy needs its SDK integration and `EXPO_PUBLIC_PRIVY_APP_ID`. Basescan verification needs `ETHERSCAN_API_KEY`. The submission needs Nick’s X account and the signed-in form.
+
 ## Nick's to-do, in order (exact commands)
-Everything runs from `projects/_wt/noren-base` (branch `base`). Nothing has been pushed, deployed or posted.
+Everything runs from `projects/_wt/noren-base` (branch `base`). This round was committed locally. Mainnet deployment and the submission post are pending.
 1. **Make the deployer and fund it.** `sh scripts/new-base-deployer.sh` prints the one address to fund. Send it
    **0.000747492606 ETH on Base (about $1.21)**. The leftover gets swept back at the end. Budget: [MAINNET.md](MAINNET.md).
 2. **Roles:** the underwriter, CRE forwarder and World ID signer default to the deployer (your Nov 29 call), so there's
@@ -67,8 +73,7 @@ Everything runs from `projects/_wt/noren-base` (branch `base`). Nothing has been
 6. **Optional, for Pay with stocks:** a maker with a small USDC float (20 USDC), per [MAINNET.md](MAINNET.md#maker-inventory-the-honest-plan).
 7. **Host it:** run the server on the deployment files, then build the app with
    `VITE_NOREN_API=<server URL> pnpm --dir packages/web build:mainnet` and serve `packages/web/dist-mainnet`.
-8. **Record the film** (`research/films/noren/FILM-DRAFT.md`), opening on the live landing, "Stablecoins, stocks or
-   credit — privately". Post it on X tagging @buildonbase. This is required to enter.
+8. **Post the [61-second demo](../packages/web/public/demo/stock-checkout.mp4)** on X tagging @buildonbase. It shows the $148 NVDAc checkout and a separate credit line on a Base fork. The longer storyboard in `research/films/noren/FILM-DRAFT.md` adds disputes, Pot and x402. The short cut is available now.
 9. **Fill the submission form by Dec 12, 23:59 UTC**, once Base links it. Answers are in
    [HACKATHON_SUBMISSION_FORM.md](../HACKATHON_SUBMISSION_FORM.md). Stage: Live product after step 4 (else
    Prototype). Token: No. Entry: Build New. Track: Programmable Stock Markets.
