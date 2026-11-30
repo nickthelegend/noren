@@ -69,6 +69,11 @@ export default function Gifts() {
         </View>
       </View>
 
+      <Card style={{ marginTop: 12 }}>
+        <Row title="Group pots" meta="Pool USDC and approve spending together" right="Open ›"
+          onPress={() => router.push("/pots")} />
+      </Card>
+
       {nothing ? (
         <View style={{ alignItems: "center", marginTop: 20, gap: 8 }}>
           <Art name="empty-gifts" size={160} />

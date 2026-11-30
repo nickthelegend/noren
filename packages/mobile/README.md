@@ -92,6 +92,7 @@ on every share screen.
   and a chain-time countdown. A 1080×1350 share image (art, amount, "opens …", claim QR) goes to the share sheet. The
   unwrap animation (Reanimated) plays only after the claim / open / unwrap / close transaction succeeded. US
   claimants receive USDC instead of a stock; unclaimed gifts return to the giver.
+- **Gifts → Group pots** uses the active test wallet on the Base fork. Include friends by Base address, set an approval count, a single-member spend limit and a request lifetime. Members can chip in, approve a spend, execute an approved request after a top-up, vote to close and claim their share. The list comes from `NorenPotFactory.potsOf`. Older server configurations without `credit.pots` show **Setup required**.
 - **Disputes**: live totals for every buyer on the fork (open disputes, refunds in USDC, the median time from
   Disputed to Refunded events), every protected payment of this wallet (NorenProtect `Paid` events from `stocksFromBlock`), a live
   timeline with countdowns, one-tap dispute (the evidence text is hashed on the device; only the hash goes on-chain),

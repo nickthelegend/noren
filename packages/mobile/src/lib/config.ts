@@ -30,6 +30,7 @@ export type CreditCfg = {
   protectDemo?: ProtectDemo | null;
   /** NorenGifts (Secret Santa circles, time-lock gifts), when deployed. */
   gifts?: Address | null;
+  pots?: Address | null;
   [k: string]: unknown;
 };
 export type Config = {
