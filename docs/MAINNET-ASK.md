@@ -7,15 +7,13 @@ booted on the deployment files the run wrote, served the deployed contracts from
 
 ## Cost
 - **89 transactions, 83054554 gas.**
-- At Base's gas price today (0.006000013 gwei): **0.000498328403709202 ETH, about $0.81** (Chainlink ETH/USD 1622.19).
+- At the rehearsal gas price (0.006000013 gwei): **0.000498328403709202 ETH, about $0.81** (Chainlink ETH/USD 1622.19).
 - **Fund the deployer with 0.000747492605563803 ETH (about $1.21)**, a 1.5x margin for gas moving.
 
 ## What Nick provides
 In `.env.base-deployer` (gitignored, never printed):
 - `NOREN_DEPLOYER_KEY`: a new key for the deployer, funded with the ETH above on Base.
-- `NOREN_BASE_UNDERWRITER`: the address that signs credit approvals (the underwriter service's key).
-- `NOREN_BASE_FORWARDER`: the Chainlink CRE forwarder on Base that reports into NorenCreditLine.
-- `NOREN_BASE_WORLD_ID_SIGNER`: the address of the World ID attester key.
+- The underwriter, forwarder and attester default to the deployer. To use separate signers, set `NOREN_BASE_UNDERWRITER`, `NOREN_BASE_FORWARDER` and `NOREN_BASE_WORLD_ID_SIGNER`.
 - Optional `NOREN_BASE_OWNER`: a Safe to own the contracts (default: the deployer).
 
 ## The command
@@ -38,7 +36,7 @@ Not live until each is funded, a separate decision with real USDC:
 - **Credit and pay later** need USDC in the lender vault.
 - **A merchant's refund bond** comes from that merchant.
 - The deploy writes the two files the hosted server reads (deployments/8453.json and 8453-stocks.json); the server, the
-  ASP postman and the underwriter then run as in docs/DEPLOY-BASE.md, and the web app builds with `VITE_NOREN_MAINNET=1`.
+  ASP postman and the underwriter then run as in docs/DEPLOY-BASE.md, and the web app builds with `VITE_NOREN_API=<server URL> pnpm --dir packages/web build:mainnet`.
 
 ## Contracts (rehearsal addresses; mainnet addresses are written to deployments/8453.json)
 - NorenCheckout: `0xa13dd94aa2e8f58ee1937a039fa5affb8da34122`

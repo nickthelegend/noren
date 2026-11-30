@@ -30,15 +30,14 @@ Then the mainnet path itself, rehearsed on a fork with the same code that runs o
 pnpm deploy:mainnet:rehearse   # signs with NOREN_DEPLOYER_KEY on the fork (Anvil #0 if unset); writes docs/MAINNET-ASK.md
 ```
 
-When Nick says yes, with the funded key and the three role addresses in `.env.base-deployer`:
+When Nick says yes, with the funded key and any optional role overrides in `.env.base-deployer`:
 
 ```sh
 NOREN_BASE_MAINNET_APPROVED=yes pnpm deploy:mainnet
 ```
 
 It deploys the privacy checkout, the stock contracts (Deploy.s.sol, key read from the environment) and NorenCreditLine,
-sets the sequencer feed, verifies all 51 checks on mainnet and writes `deployments/8453.json` and
-`docs/DEPLOYMENT-MAINNET.md`. It refuses without the flag, without a rehearsal from the same deployer in the last 24 hours,
+sets the sequencer feed, verifies the deployed wiring and writes `docs/proof/mainnet.json` plus the two hosted deployment files. It refuses without the flag, without a rehearsal from the same deployer in the last 24 hours,
 without a balance that covers the measured cost, and with Anvil's key or a fork stand-in as a role
 (`scripts/deploy-mainnet.test.ts`).
 
@@ -56,6 +55,8 @@ Forks Base mainnet with `base-anvil` on 127.0.0.1:8705, deploys the privacy chec
 sh packages/stocks/scripts/fork.sh &                  # base-anvil fork on 8720
 sh packages/stocks/scripts/deploy-fork.sh            # Deploy.s.sol + demo balances + makers, prints addresses
 ```
+
+Steps 2 and 3 describe individual components for operators. The combined deploy above already deploys them.
 
 ## 2. Deploy the privacy checkout (mainnet)
 
@@ -96,8 +97,8 @@ On a small VPS: the merchant server (`packages/server/src/hosted.ts`, reads `dep
 (`packages/stocks/underwriter`), and the credit relay (`scripts/dev-credit-relay.ts` logic with the relay key). Put
 them behind a geo-aware proxy (Cloudflare or Vercel) so `/geo` sees the visitor's country; the app refuses US.
 
-Web: `VITE_NOREN_HOSTED=1 VITE_NOREN_MAINNET=1 VITE_NOREN_API=https://<server> pnpm --filter @noren/web build`, then
-deploy `packages/web/dist` and `examples/shop` (with `NOREN_CHECKOUT_URL` set to the app's URL).
+Web: `VITE_NOREN_API=<public API URL> pnpm --dir packages/web build:mainnet`, then
+deploy `packages/web/dist-mainnet` and `examples/shop` (with `NOREN_CHECKOUT_URL` set to the app's URL).
 
 ## 5. Traction (real, never inflated)
 

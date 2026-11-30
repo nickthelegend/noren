@@ -308,15 +308,13 @@ booted on the deployment files the run wrote, served the deployed contracts from
 
 ## Cost
 - **${a.txs} transactions, ${a.gasUsed} gas.**
-- At Base's gas price today (${formatEther(a.gasPrice * 1_000_000_000n)} gwei): **${formatEther(a.costWei)} ETH, about $${a.usd(a.costWei)}** (Chainlink ETH/USD ${a.px.toFixed(2)}).
+- At the rehearsal gas price (${formatEther(a.gasPrice * 1_000_000_000n)} gwei): **${formatEther(a.costWei)} ETH, about $${a.usd(a.costWei)}** (Chainlink ETH/USD ${a.px.toFixed(2)}).
 - **Fund the deployer with ${formatEther(a.fund)} ETH (about $${a.usd(a.fund)})**, a 1.5x margin for gas moving.
 
 ## What Nick provides
 In \`.env.base-deployer\` (gitignored, never printed):
 - \`NOREN_DEPLOYER_KEY\`: a new key for the deployer, funded with the ETH above on Base.
-- \`NOREN_BASE_UNDERWRITER\`: the address that signs credit approvals (the underwriter service's key).
-- \`NOREN_BASE_FORWARDER\`: the Chainlink CRE forwarder on Base that reports into NorenCreditLine.
-- \`NOREN_BASE_WORLD_ID_SIGNER\`: the address of the World ID attester key.
+- The underwriter, forwarder and attester default to the deployer. To use separate signers, set \`NOREN_BASE_UNDERWRITER\`, \`NOREN_BASE_FORWARDER\` and \`NOREN_BASE_WORLD_ID_SIGNER\`.
 - Optional \`NOREN_BASE_OWNER\`: a Safe to own the contracts (default: the deployer).
 
 ## The command
@@ -339,7 +337,7 @@ Not live until each is funded, a separate decision with real USDC:
 - **Credit and pay later** need USDC in the lender vault.
 - **A merchant's refund bond** comes from that merchant.
 - The deploy writes the two files the hosted server reads (deployments/8453.json and 8453-stocks.json); the server, the
-  ASP postman and the underwriter then run as in docs/DEPLOY-BASE.md, and the web app builds with \`VITE_NOREN_MAINNET=1\`.
+  ASP postman and the underwriter then run as in docs/DEPLOY-BASE.md, and the web app builds with \`VITE_NOREN_API=<server URL> pnpm --dir packages/web build:mainnet\`.
 
 ## Contracts (rehearsal addresses; mainnet addresses are written to deployments/8453.json)
 ${Object.entries(a.contracts).map(([n, x]) => `- ${n}: \`${x}\``).join('\n')}
