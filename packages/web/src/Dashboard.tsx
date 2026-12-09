@@ -20,6 +20,8 @@ type Currency = { code: string; name?: string; symbol?: string; decimals: number
 const TOKEN_KEY = "noren.merchant.token";
 const readToken = () => { try { return localStorage.getItem(TOKEN_KEY) ?? ""; } catch { return ""; } };
 const payLink = (id: string) => `${location.origin}${location.pathname}#/pay/${id}`;
+/** Where an AI agent pays this invoice over x402 (one signed USDC authorization; packages/server/src/x402.ts). */
+const agentLink = (id: string) => `${SERVER}/x402/invoices/${id}`;
 const go = (h: string) => { location.hash = h; };
 const STATUS: Record<string, [string, string]> = { paid: ["Succeeded", "ok"], refunded: ["Refunded", "muted"], open: ["Incomplete", "info"], draft: ["Link sent", "info"], expired: ["Expired", "muted"] };
 const Badge = ({ s }: { s: string }) => { const [t, c] = STATUS[s] ?? [s, "info"]; return <span className={`sd-badge ${c}`}>{t}{s === "paid" && <Icon.check />}{s === "refunded" && <Icon.refund />}</span>; };
@@ -466,7 +468,7 @@ function PaymentPage({ id, rows, cfg, token, onDone, tick }: { id: string; rows:
         </div>
         <div className="sd-head-act">
           {r.status === "paid" && !credit && !stock && <button className="sd-btn" disabled={!token} onClick={() => setRefunding(true)}><Icon.refund /> Refund</button>}
-          <Menu trigger={(o) => <button className="sd-btn" onClick={o} aria-label="More actions">⋯</button>} items={[["Copy payment ID", () => { navigator.clipboard?.writeText(r.invoice.invoiceId); toast("Payment ID copied"); }], ["Copy checkout link", () => { navigator.clipboard?.writeText(payLink(r.invoice.invoiceId)); toast("Checkout link copied"); }], ["Open hosted checkout", () => go(`#/pay/${r.invoice.invoiceId}`)]]} />
+          <Menu trigger={(o) => <button className="sd-btn" onClick={o} aria-label="More actions">⋯</button>} items={[["Copy payment ID", () => { navigator.clipboard?.writeText(r.invoice.invoiceId); toast("Payment ID copied"); }], ["Copy checkout link", () => { navigator.clipboard?.writeText(payLink(r.invoice.invoiceId)); toast("Checkout link copied"); }], ["Copy agent link (x402)", () => { navigator.clipboard?.writeText(agentLink(r.invoice.invoiceId)); toast("Agent link copied: an AI agent can pay it over x402"); }], ["Open hosted checkout", () => go(`#/pay/${r.invoice.invoiceId}`)]]} />
         </div>
       </div>
       <div className="sd-summary">
@@ -499,6 +501,7 @@ function PaymentPage({ id, rows, cfg, token, onDone, tick }: { id: string; rows:
               <dt>Description</dt><dd>{r.description || "–"}</dd>
               <dt>Expires</dt><dd>{dt(r.invoice.expiry, true)}</dd>
               <dt>Checkout</dt><dd><a href={`#/pay/${r.invoice.invoiceId}`} className="mono">/pay/{short(r.invoice.invoiceId, 6)}</a></dd>
+              {(r.status === "draft" || r.status === "open") && <><dt>Agent link (x402)</dt><dd className="mono">/x402/invoices/{short(r.invoice.invoiceId, 6)} <Copy text={agentLink(r.invoice.invoiceId)} /></dd></>}
             </dl>
           </section>
           <section className="sd-panel">
