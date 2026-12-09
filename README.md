@@ -78,6 +78,17 @@ test stock** moves real NVDAc, TSLAc, AAPLc… and USDC from real Base holders t
 If ports 8790/8791 are taken: `NOREN_SERVER_PORT=8794 NOREN_UNDERWRITER_PORT=8795 pnpm dev:all` and
 `VITE_NOREN_API=http://127.0.0.1:8794`.
 
+With the stack running, the end-to-end checks:
+
+```sh
+pnpm e2e:x402                     # an AI agent pays a real Aubelle order over x402; the shop sees it paid (6 steps)
+pnpm e2e:credit                   # credit against NVDAc, pay later, pay with stocks, repay (8 steps)
+node packages/web/e2e/pot.fork.e2e.mjs   # three wallets run a group pot at 375 px, a friend added by basename
+pnpm launch:base --check          # what Base mainnet still needs from Nick (nothing is sent)
+```
+
+`NOREN_AQUA_MAKER_STOCK=100000000 pnpm dev:all` gives the fork's maker 1 NVDAc to sell, so stock gifts arrive as stock.
+
 ## How it works on Base
 
 ```
