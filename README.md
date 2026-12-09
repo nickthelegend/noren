@@ -145,20 +145,32 @@ Details are in [HACKATHON_SUBMISSION_FORM.md](HACKATHON_SUBMISSION_FORM.md#what-
 
 ## Deployment
 
-| Contract | Base mainnet | Fork dry run (Nov 24) |
+**Base mainnet is one step away, and that step is Nick's** (no spend without his yes): fund the deployer with
+**0.000747492606 ETH (about $1.21)**, set his Base Builder Code, and run
+
+```sh
+NOREN_BASE_MAINNET_APPROVED=yes pnpm launch:base   # rehearse -> deploy -> verify -> mainnet web build; pnpm launch:base --check lists what's missing
+```
+
+| Contract | Base mainnet | Mainnet dry run on a fork (2026-11-29, block 63763163; Anvil's deployer, so fork-only addresses) |
 |---|---|---|
-| NorenCheckout | pending: needs a funded deployer | `0x966a7ee5…2611` |
-| NorenGateway | pending: needs a funded deployer | `0xBd999bab…6850` |
-| NorenCredit | pending: needs a funded deployer | `0x860FBa15…eA29` |
-| NorenCreditLine | pending: needs a funded deployer | `0x1c3988c6…17f2` |
-| NorenLiquidity | pending: needs a funded deployer | `0x72c59d5e…0441` |
-| NorenAssetOracle | pending: needs a funded deployer | `0x389F19c1…c301` |
-| NorenProtect | pending: needs a funded deployer | `0x62509411…ab19` |
-| NorenUmaArbiter | pending: needs a funded deployer | `0x06eaCdD3…FC99` |
-| NorenGifts | pending: needs a funded deployer | `0x52eb7206…d86E` |
-| NorenPotFactory | pending: needs a funded deployer | in the Nov 28 rehearsal |
-| NorenBorrow | pending: needs a funded deployer | `0x009FF5Ba…260F` |
-| NorenVault | pending: needs a funded deployer | `0xC0579cE3…BfcD` |
+| NorenCheckout | BLOCKED: Nick's ETH + Builder Code + go | `0xa13dd94a…4122` |
+| NorenGateway | BLOCKED: Nick's ETH + Builder Code + go | `0xBd999bab…6850` |
+| NorenCredit | BLOCKED: Nick's ETH + Builder Code + go | `0xB99D1017…D775` |
+| NorenCreditLine | BLOCKED: Nick's ETH + Builder Code + go | `0xf76f9a0c…41d7` |
+| NorenLiquidity | BLOCKED: Nick's ETH + Builder Code + go | `0x72c59d5e…0441` |
+| NorenAssetOracle | BLOCKED: Nick's ETH + Builder Code + go | `0x389F19c1…c301` |
+| NorenProtect | BLOCKED: Nick's ETH + Builder Code + go | `0x62509411…ab19` |
+| NorenUmaArbiter | BLOCKED: Nick's ETH + Builder Code + go | `0x06eaCdD3…FC99` |
+| NorenGifts | BLOCKED: Nick's ETH + Builder Code + go | `0x52eb7206…d86E` |
+| NorenPotFactory | BLOCKED: Nick's ETH + Builder Code + go | `0x9b3C874e…673e` |
+| NorenBorrow | BLOCKED: Nick's ETH + Builder Code + go | `0x41Ace0f2…0684` |
+| NorenVault | BLOCKED: Nick's ETH + Builder Code + go | `0xC0579cE3…BfcD` |
+| NorenReputation | BLOCKED: Nick's ETH + Builder Code + go | `0x8b3E22ff…186B` |
+| NorenDutchAuction | BLOCKED: Nick's ETH + Builder Code + go | `0x11fe40F4…78Ec` |
+| NorenCreditLens | BLOCKED: Nick's ETH + Builder Code + go | `0x58EF4B39…d7fF` |
+
+All 22 contracts and vaults are in [`docs/proof/mainnet-dryrun.json`](docs/proof/mainnet-dryrun.json). The deploy fills the mainnet column with Basescan links.
 
 **Base mainnet: pending, needs a funded deployer** (`NOREN_DEPLOYER_KEY`) and `NOREN_BASE_MAINNET_APPROVED=yes`. Nothing is
 on mainnet yet. The ask, with the measured cost (about 0.00049 ETH, under $1, at the November rehearsal gas price), the settings and the

@@ -256,7 +256,7 @@ function fillReadme(contracts: Record<string, Address>) {
   const file = resolve('README.md');
   let md = readFileSync(file, 'utf8');
   for (const [name, addr] of Object.entries(contracts)) {
-    md = md.replace(`| ${name} | pending: needs a funded deployer |`, `| ${name} | [\`${addr}\`](${BASE_EXPLORER}/address/${addr}) |`);
+    md = md.replace(`| ${name} | BLOCKED: Nick's ETH + Builder Code + go |`, `| ${name} | [\`${addr}\`](${BASE_EXPLORER}/address/${addr}) |`);
   }
   writeFileSync(file, md);
 }
