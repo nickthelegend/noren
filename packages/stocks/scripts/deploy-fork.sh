@@ -93,6 +93,9 @@ for T in 0xb2000000000000000000002D0BA3164cc74f58B7 0xb2000000000000000000008bC8
 done
 fi
 TX_MAKER_USDC=$(send_from $POOL_MANAGER $USDC $MAKER 100000000000)
+# Optional stock inventory for the maker (NOREN_AQUA_MAKER_STOCK, 8 decimals per stock strategy): NVDAc from the real
+# holder, so stock gifts and Santa picks are delivered as stock from day one. Default 0: the maker starts with USDC only.
+if [ "${NOREN_AQUA_MAKER_STOCK:-0}" != 0 ]; then send_from $STOCK_HOLDER $NVDA $MAKER "$NOREN_AQUA_MAKER_STOCK" >/dev/null; fi
 for H in "$POOL_MANAGER" "$STOCK_HOLDER"; do cast rpc --rpc-url "$RPC" anvil_stopImpersonatingAccount "$H" >/dev/null; done
 cast send --rpc-url "$RPC" --private-key "$OWNER_KEY" $USDC 'approve(address,uint256)' "$VAULT" 250000000000 >/dev/null
 TX_LP_DEPOSIT=$(cast send --rpc-url "$RPC" --private-key "$OWNER_KEY" "$VAULT" 'deposit(uint256,address)' 250000000000 "$OWNER" --json | jq -r .transactionHash)
