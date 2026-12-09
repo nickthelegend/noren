@@ -879,6 +879,9 @@ h1, h2, h3, .kpi b, .drawer-amt b, .co-amt, .lp-co-amt, .money.big input, .co-ba
 .tx-link { display: inline-flex; align-items: center; gap: 4px; font-family: var(--mono); font-size: .92em; letter-spacing: -.01em; color: inherit; text-decoration: underline; text-decoration-color: rgba(23, 32, 63, .25); text-underline-offset: 3px; white-space: nowrap; }
 .tx-link:hover { text-decoration-color: currentColor; }
 .tx-link svg { opacity: .7; }
+/* A bigger tap target on phones without changing the look: the hit area reaches ~36 px tall around the hash. */
+.tx-link { position: relative; }
+.tx-link::after { content: ""; position: absolute; inset: -9px -4px; }
 
 /* local fork transaction page (#/tx/<chain>/<hash>) */
 .tx-page { min-height: 100vh; display: flex; flex-direction: column; background: var(--linen); }
