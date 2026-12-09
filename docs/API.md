@@ -16,6 +16,7 @@ Amounts are USDC base units (6 decimals). Merchant writes use `Authorization: Be
 | POST | `/merchants/:addr/invoices` | Create draft with `amount`, `expiry`, optional private `description`, `successUrl`, `cancelUrl`, and `metadata`. |
 | GET | `/merchants/:addr/invoices` | List invoices, newest first. |
 | GET | `/invoices/:id` | Retrieve invoice, status, timestamps, transaction metadata, and `merchantName`. |
+| GET | `/x402/invoices/:id` | x402 v2 (`exact`, USDC on `eip155:8453`): `402` with `PAYMENT-REQUIRED`; with a `PAYMENT-SIGNATURE` (EIP-3009 `TransferWithAuthorization`) Noren verifies, settles on Base, marks the invoice paid (method `x402`) and answers `200` with `PAYMENT-RESPONSE`. `409` if already paid, `404` if unknown. |
 | POST | `/invoices/:id/bind` | Customer binds refund and receipt commitments. |
 | POST | `/invoices/:id/pay` | Submit the customer's proof and pay. |
 | POST | `/invoices/:id/pay-usdc` | Submit `{txHash}` after a direct USDC transfer on Base of the exact invoice amount to the registered payout. |
