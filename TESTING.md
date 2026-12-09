@@ -148,3 +148,19 @@ Two things this suite found:
 | A real transaction from a wallet client with the builder-code suffix carries it on chain; Basenames on the fork | `vitest run --config /dev/null packages/web/src/base-sponsors.fork.test.ts` | Base fork | **2 / 2** |
 | Mainnet deploy gates, with the roles defaulting to the deployer | `pnpm exec vitest run scripts/deploy-mainnet.test.ts` | none | **7 / 7** |
 | Mainnet rehearsal (roles = deployer) | `pnpm deploy:mainnet:rehearse` | Base mainnet fork | 53/53 checks, e2e 12/12, 0.000498 ETH |
+
+## Dec 9 (UTC): one-step launch, x402 end to end, 375 px audit
+
+| Suite or run | Command | Chain | Result |
+|---|---|---|---|
+| Root offline suite (adds the launch gates and the offline x402 checks) | `pnpm test` | none / live Base pricing | **77 / 77** (was 65) |
+| Launch gates: nothing runs without the deployer key, the Builder Code and the yes; an unencodable code is refused | `pnpm exec vitest run scripts/launch-base.test.ts` | none | **4 / 4** |
+| x402 before any chain read: version, network, offered requirement, payee, amount, time window, forged signature | `pnpm exec vitest run packages/server/src/x402.test.ts` | none | **8 / 8** |
+| x402 on chain: the 402, settlement, replay, refusals, and a **front-run** authorization credited once and never reused | `NOREN_BASE_RPC=… pnpm exec vitest run --config /dev/null packages/server/src/x402.fork.test.ts` | Base mainnet fork | **6 / 6** |
+| x402 end to end: Aubelle order → agent pays over x402 → invoice paid (method x402, payer = agent) → shop Paid by webhook → a second payment 409 | `pnpm e2e:x402` against `pnpm dev:all` | Base fork | **6/6 steps** (24.6 s and 17.9 s) |
+| Group pot client logic shared by Android and web: memos, shares at close, live requests | `npm --prefix packages/mobile test` | none | **29 / 29** (was 25) |
+| Makers seeded with stock (`NOREN_AQUA_MAKER_STOCK=100000000`) | `pnpm dev:all`, then `bestAskForAsset(NVDAc, 0.1)` | Base fork | an ask of **13.22 USDC** for 0.1 NVDAc (before: no ask) |
+| 375 px audit of 13 screens (landing, 9 app tabs, new pot, Noren Merchant, docs): overflow, page and console errors, error text | `node packages/web/e2e/audit-375.fork.e2e.mjs` | Base fork | First run: **a crash on Noren Merchant** (stack overflow in wallet discovery), fixed. Rerun: **no overflow and no page errors on any screen** |
+
+Browser e2e now fall back to the installed Google Chrome (headless, throwaway profile) when Playwright's Chromium cache
+is missing (`packages/web/e2e/browser.mjs`).
