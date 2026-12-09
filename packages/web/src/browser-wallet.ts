@@ -98,7 +98,14 @@ export function useBrowserWallets() {
   const [list, setList] = useState<InjectedWallet[] | null>(null);
   useEffect(() => {
     let on = true;
-    const scan = () => discoverWallets().then((l) => on && setList(l));
+    // A scan asks every wallet to announce itself; those answers belong to that scan, not a reason to start another
+    // (rescanning on each answer would ask again forever). Later announcements, e.g. a wallet installed now, rescan.
+    let scanning = false;
+    const scan = () => {
+      if (scanning) return;
+      scanning = true;
+      discoverWallets().then((l) => on && setList(l)).finally(() => { scanning = false; });
+    };
     scan(); addEventListener("eip6963:announceProvider", scan);
     return () => { on = false; removeEventListener("eip6963:announceProvider", scan); };
   }, []);

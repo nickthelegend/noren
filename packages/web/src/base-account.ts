@@ -33,6 +33,7 @@ export function announceBaseAccount(target: Window | undefined = typeof window =
   };
   const detail = Object.freeze({ info: Object.freeze({ uuid: "6f6b1a2e-0b1e-4b8a-9c1e-8a8f1c0b5a01", name: "Base Account", icon: ICON, rdns: BASE_ACCOUNT_RDNS }), provider });
   const announce = () => target.dispatchEvent(new CustomEvent("eip6963:announceProvider", { detail }));
-  target.addEventListener("eip6963:requestProvider", announce);
+  // Answer requests asynchronously, as wallet extensions do: a synchronous answer re-enters whoever asked.
+  target.addEventListener("eip6963:requestProvider", () => setTimeout(announce, 0));
   announce();
 }
