@@ -17,7 +17,8 @@
     "build:contracts": "cd packages/contracts && forge build --skip 'test/**'",
     "deploy:mainnet:rehearse": "tsx scripts/deploy-mainnet.ts --rehearse",
     "deploy:mainnet": "tsx scripts/deploy-mainnet.ts --broadcast",
-    "launch:base": "tsx scripts/launch-base.ts"
+    "launch:base": "tsx scripts/launch-base.ts",
+    "e2e:x402": "tsx scripts/e2e-x402.ts"
   },
   "devDependencies": {
     "@noren/core": "workspace:*",
