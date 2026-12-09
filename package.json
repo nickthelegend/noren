@@ -16,7 +16,8 @@
     "test": "pnpm exec vitest run",
     "build:contracts": "cd packages/contracts && forge build --skip 'test/**'",
     "deploy:mainnet:rehearse": "tsx scripts/deploy-mainnet.ts --rehearse",
-    "deploy:mainnet": "tsx scripts/deploy-mainnet.ts --broadcast"
+    "deploy:mainnet": "tsx scripts/deploy-mainnet.ts --broadcast",
+    "launch:base": "tsx scripts/launch-base.ts"
   },
   "devDependencies": {
     "@noren/core": "workspace:*",
