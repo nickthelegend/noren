@@ -75,7 +75,8 @@ export function memoOf(text: string): Hex {
   if (bytes.length <= 32) return toHex(bytes, { size: 32 });
   return keccak256(toHex(t));
 }
-function memoText(m: Hex): string {
+/** A proposal memo as text: the reason itself when it was short, else "#" and the start of its hash. */
+export function memoText(m: Hex): string {
   const raw = m.replace(/(00)+$/, "");
   try {
     const t = new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from((raw.slice(2).match(/../g) ?? []).map((h) => parseInt(h, 16))));
