@@ -4,14 +4,15 @@ import { EXPLORER, MAINNET } from "./network";
 
 const TOC: [string, string][] = [
   ["start", "Quickstart"], ["ways", "Four ways to pay"], ["sdk", "Accept a payment"], ["webhooks", "Webhooks"], ["protect", "Protection"],
-  ["gifts", "Gifts"], ["api", "API reference"], ["contracts", "Contracts on Base"], ["limits", "Limits"],
+  ["gifts", "Gifts"], ["agents", "Agents (x402, MCP)"], ["api", "API reference"], ["contracts", "Contracts on Base"], ["limits", "Limits"],
 ];
 
 const API: [string, string, string][] = [
   ["POST", "/auth/siwe", "Sign in with Ethereum (Base, chain 8453); returns a 24-hour session token."],
   ["POST, GET", "/stores", "Create a store {name, payout} (registers its merchant account on Base) or list yours."],
   ["POST", "/merchants/:addr/invoices", "Create a payment link: amount in USDC, or {currency, fiatAmount} priced by Chainlink."],
-  ["GET", "/invoices/:id", "Status, method (private, usdc, stocks, credit, protected), timestamps and the paying tx."],
+  ["GET", "/invoices/:id", "Status, method (private, usdc, stocks, credit, protected, x402), timestamps and the paying tx."],
+  ["GET", "/x402/invoices/:id", "x402 v2: answers 402 with USDC payment requirements; with a PAYMENT-SIGNATURE (EIP-3009) it settles and marks the invoice paid."],
   ["POST", "/invoices/:id/refund", "Refund to the buyer's private inbox."],
   ["GET, POST", "/merchants/:addr/webhooks", "List or add signed webhook endpoints; the secret is shown once."],
   ["POST", "/merchants/:addr/protect", "Publish NorenProtect terms {arbiter, windowSeconds, penaltyBps, bondMode}."],
@@ -80,6 +81,19 @@ export function Docs() {
           <li><b>Secret Santa</b>: one invite link, a draw fixed by a committed seed and a block hash, sealed picks, and one unwrap that buys every gift.</li>
           <li>Gift links carry a one-time key; the claimer signs for their own address, so a copied link can't redirect the gift.</li>
         </ul>
+
+        <h2 id="agents">Agents (x402, MCP)</h2>
+        <p>An AI agent can pay a Noren invoice without a wallet screen. <code>GET /x402/invoices/:id</code> answers <b>402</b> with a
+          <code>PAYMENT-REQUIRED</code> header: USDC on Base (<code>eip155:8453</code>), the amount, the merchant's payout address and USDC's
+          signing domain. The agent signs one EIP-3009 <code>TransferWithAuthorization</code> and sends it back in <code>PAYMENT-SIGNATURE</code>.
+          Noren checks the signature, payee, amount, time window and nonce, settles the transfer on Base itself, marks the invoice paid
+          (method <code>x402</code>) and fires your <code>payment.succeeded</code> webhook.</p>
+        <Code>{`curl -i https://<your Noren server>/x402/invoices/<invoice id>   # -> 402 + PAYMENT-REQUIRED (base64 JSON)
+# sign TransferWithAuthorization for exactly that amount and payee, then:
+curl -H "PAYMENT-SIGNATURE: <base64 payload>" https://<your Noren server>/x402/invoices/<invoice id>   # -> 200 + PAYMENT-RESPONSE`}</Code>
+        <p>Before they act, agents can also read Noren through its MCP server (<code>packages/stocks/mcp/noren-mcp.ts</code>, read-only): stock quotes
+          from Chainlink and the makers, a merchant's protection terms and dispute record, a protected payment's deadlines, and whether a group
+          pot's rules let a spend go out now or need approvals.</p>
 
         <h2 id="api">API reference</h2>
         <div className="docs-table-wrap"><table className="docs-table"><thead><tr><th>Method</th><th>Path</th><th>What it does</th></tr></thead><tbody>{API.map(([m, p, d]) => <tr key={p + m}><td className="mono">{m}</td><td className="mono">{p}</td><td>{d}</td></tr>)}</tbody></table></div>
