@@ -11,7 +11,7 @@ Prices: Base gas at the time of the run (0.006 gwei), and ETH/USD 1622.19 from C
 | **Fund the deployer with** (1.5× the measured gas, for gas price moves) | **0.000747492606 ETH** | **$1.21** | Yes | The unspent part (about 0.00025 ETH) is swept to `NOREN_BASE_SWEEP_TO` at the end | dry run, `gas.fundWei` |
 | Maker USDC float: an Aqua maker buys the stock a customer pays with and pays the shop USDC | Your choice; 20 USDC covers demo payments up to $20 | $20 | Only for Pay with stocks | Yes: the USDC stays in the maker's wallet (Aqua records virtual balances) | `SeedMakers.s.sol`, `NOREN_AQUA_MAKER_USDC` |
 | Maker gas: approve Aqua, ship and register one strategy per asset (9 assets) | Not measured on a fork yet | about cents at 0.006 gwei | Only for Pay with stocks | No | run `SeedMakers` on a fork first |
-| Stock inventory for the makers (NVDAc to sell) | 0 to start | $0 | No (see the plan below) | — | `SeedMakers` ships `amounts[1] = 0` |
+| Stock inventory for the makers (NVDAc to sell) | 0 to start, or `NOREN_AQUA_MAKER_STOCK` units per stock the maker holds | the stock's value | No (see the plan below) | Yes: it stays the maker's | `SeedMakers` (`NOREN_AQUA_MAKER_STOCK`) |
 | Merchant refund bond (bond mode only) | 0 in escrow mode | $0 | No | Yes, withdrawable | `NorenProtect.setTerms(bondMode=false)` |
 | UMA bond for a disputed ruling (`NorenUmaArbiter`) | Per dispute, only if a merchant names UMA | — | No | Returned to the side that wins | UMA OOv3 |
 
@@ -78,8 +78,9 @@ different things, depending on the flow:
    first. It is not measured yet.
 2. Stock inventory needs no seeding. The first real stock payment gives the maker NVDAc to sell. Until then, Santa
    stock picks arrive as USDC, and the app shows what was delivered.
-3. If Nick wants stock gifts delivered as stock from day one, the maker needs NVDAc in its wallet and a strategy
-   shipped with a non-zero stock amount. `SeedMakers` ships 0 today, so this needs a small change plus a fork test
-   first, and the maker would carry the stock's price risk. Not done.
+3. To deliver stock gifts as stock from day one, the maker holds some NVDAc and runs `SeedMakers` with
+   `NOREN_AQUA_MAKER_STOCK=<units, 8 decimals>`. Each stock it holds that much of is shipped with that sell-side
+   inventory; the others stay USDC-only and are logged. Proven on the fork (Dec 9): with 1 NVDAc, the maker quoted
+   0.1 NVDAc for 13.22 USDC, where before it had nothing to sell. The maker carries the stock's price risk.
 4. Maker risks: the maker holds stock it bought at the Chainlink price minus the bid spread (0.5%, +3% when the market
    is closed), so it carries price moves. Keep the float small.
