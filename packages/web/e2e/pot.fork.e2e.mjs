@@ -7,7 +7,7 @@
 //
 // Needs `pnpm dev:all` (fork on :8645) and the web app on :5190.   node packages/web/e2e/pot.fork.e2e.mjs
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
-import { chromium } from "playwright";
+import { launchBrowser } from "./browser.mjs";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -24,7 +24,7 @@ const rpc = async (method, params = []) => {
 const t0 = Date.now();
 const log = (m) => console.log(`${((Date.now() - t0) / 1000).toFixed(0).padStart(4)}s  ${m}`);
 if (Number(await rpc("eth_chainId")) !== 8453) throw new Error("Setup required: a Base mainnet fork on " + RPC);
-const browser = await chromium.launch();
+const browser = await launchBrowser();
 const errors = [];
 
 async function person(name) {

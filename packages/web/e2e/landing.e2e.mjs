@@ -1,9 +1,9 @@
 // Run against a served Noren web build. Uses the actual MP4 and WebVTT track.
 import assert from "node:assert/strict";
-import { chromium } from "playwright";
+import { launchBrowser } from "./browser.mjs";
 
 const url = process.env.NOREN_WEB || "http://localhost:5190/";
-const browser = await chromium.launch();
+const browser = await launchBrowser();
 try {
   for (const width of [375, 1440]) {
     const page = await browser.newPage({

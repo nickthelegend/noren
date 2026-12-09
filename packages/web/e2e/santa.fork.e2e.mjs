@@ -9,7 +9,7 @@
 // Needs `pnpm dev:all` (fork on :8645, server on NOREN_API) and the web app on :5190 (VITE_NOREN_API to that server).
 //   node packages/web/e2e/santa.fork.e2e.mjs
 // Fork only: it moves the fork's clock twice by 5 minutes (the "5 min · fork test" join and reveal windows).
-import { chromium } from "playwright";
+import { launchBrowser } from "./browser.mjs";
 import assert from "node:assert/strict";
 
 const WEB = process.env.NOREN_WEB ?? "http://localhost:5190/";
@@ -25,7 +25,7 @@ const t0 = Date.now();
 const log = (m) => console.log(`${((Date.now() - t0) / 1000).toFixed(0).padStart(4)}s  ${m}`);
 
 if (Number(await rpc("eth_chainId")) !== 8453) throw new Error("Setup required: a Base mainnet fork on " + RPC);
-const browser = await chromium.launch();
+const browser = await launchBrowser();
 
 async function person(name) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
