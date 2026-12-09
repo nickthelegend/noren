@@ -8,10 +8,10 @@ Two things count as the submission:
 **Track:** Programmable Stock Markets ($20,000 Base prize pool on the event page, read Nov 25 2026; partner prizes are separate): "net-new stock market primitives, e.g. …
 financing tools …". Noren's are pay-with-stocks, credit against stocks, protected payments and programmable gifts.
 
-**Deadline: Dec 12, 2026, 23:59 UTC**, from the Quest page FAQ and Official Rules §2 (the Quest Period runs
-Nov 5 – Dec 12). The older Google form above still says "Ends December 5, 2026, 11:59pm EST". That text is stale, and
-the submission form isn't linked from the Quest page yet. If Base links that same form unchanged, submit by Dec 5 to be
-safe. Details are in [docs/NICK.md](docs/NICK.md).
+**Deadline: Dec 12, 2026, 23:59 UTC.** Read on Dec 9: the Quest page FAQ says "complete the submission form by
+11:59 PM UTC on December 12, 2026", and its Apply Now button links the form above. The rules (§5.2) say the form takes
+the X post link and the track. No judging criteria or weights are published (§7: equal weights unless the Quest Page
+sets others), and testnet entries "will not be judged less favorably". Details: [docs/NICK.md](docs/NICK.md).
 
 > **Nick, before you press submit:**
 > 1. Decide the Current stage. Today it is **Prototype**: Noren runs on a fork of Base mainnet. After the mainnet
@@ -34,16 +34,20 @@ paragraph below wherever the form asks about prior work, and keep the ranges in 
 > - **Nov 5–6 (408 commits, `5e6448e..afd3322`):** Noren began as our ETHGlobal entry, on Arc testnet and Robinhood
 >   Chain. That build had the privacy checkout (Kohaku Privacy Pools), Noren Merchant, the shop SDK, and credit and
 >   pay-with-stocks contracts on Robinhood's stock tokens. It was not on Base.
-> - **Nov 22–24 so far (98 commits, `d4c1bcf..ea59ee4`, still growing): the Base edition, built for this Quest.**
+> - **Nov 22 – Dec 9 (140 commits, `d4c1bcf..base`): the Base edition, built for this Quest.**
 >   - Base port: every contract and app moved to Base and Coinbase tokenized stocks (B20 precompiles, Chainlink
 >     tokenized-equity feeds, 1inch Aqua makers on Base); Arc, Robinhood Chain, CCTP and World ID removed.
 >   - New stock-market primitives: NorenProtect (protected payments with on-chain disputes, refund bonds, public
 >     merchant records, UMA's oracle as arbiter) and NorenGifts (time-lock, market-lock on a Chainlink price, group
 >     stockings, Secret Santa, all bought as real stock).
 >   - New products: the Noren Android app; the web Gifts and Disputes; Noren Merchant's Protection page; the server's
->     dispute index.
->   - Readiness: a security pass with fixes; 465 recorded passes across fork, live-read and unit suites; a one-command mainnet deploy
->     dry run.
+>     dispute index; group pots (NorenPot: friends chip in, every spend follows k-of-n rules anyone can read on chain).
+>   - Base-native pieces: Builder Codes (ERC-8021) on every app transaction, Base Account in the wallet picker with
+>     Paymaster support, Basenames, and x402 so an AI agent pays a Noren invoice with one signed USDC authorization;
+>     a read-only Noren MCP server for agents.
+>   - Readiness: a security pass with fixes; the test ledger in TESTING.md (fork, live-read and unit suites); a mainnet
+>     deploy rehearsed on a Base fork with an end-to-end run on its fresh deployment; one launch command for the
+>     real deploy.
 >
 > No Noren contract is on Base mainnet yet; the deploy needs a funded deployer.
 
@@ -62,7 +66,7 @@ paragraph below wherever the form asks about prior work, and keep the ranges in 
 | Intended Base track | **Programmable Stock Markets** |
 | Launch partners | None (Noren has no token; the launchpad partners are for token launches) |
 | What support is most valuable for you? | Introductions to Base merchants and to market makers who want to quote Coinbase tokenized stocks against USDC; a review of the B20 transfer-policy integration by the Coinbase stocks team. |
-| Product or demo URL | the hosted app URL once deployed; until then the X post with the film; repo link |
+| Product or demo URL | https://github.com/nickthelegend/noren/tree/base (the hosted app URL once deployed) |
 | Why should we select you? | see below |
 | Share contact and project details with partners? | Nick's choice |
 | Read the Official Rules | Yes |
@@ -76,7 +80,9 @@ transaction. Customers can also borrow against their stocks without selling (a U
 with a zero-knowledge proof so the shop never learns who paid. Two features sit under that: merchants can offer buyer protection
 (the merchant has 48 h, a named arbiter 72 h, silence refunds the buyer, a losing merchant is slashed in public, so a
 dispute ends in days, not the ~100 of a card chargeback), and Gifts (time-lock, market-lock, group stockings and Secret
-Santa, bought as real stock). Web app, Noren Merchant, a demo shop and an Android app, with 465 recorded passes across fork, live-read and unit suites. US users are blocked.
+Santa, bought as real stock), plus group pots whose spending rules anyone can read on chain. It is Base-native: Builder
+Codes on every transaction, Base Account, Basenames, and x402 so AI agents can pay a Noren invoice. Web app, Noren
+Merchant, a demo shop and an Android app, tested on a Base mainnet fork. US users are blocked.
 
 ## X post (draft, ≤ 280 characters, attach the film)
 
@@ -109,12 +115,14 @@ this season it was moved to one chain, Base:
 - buyer protection (NorenProtect: escrow or bond, 48 h merchant, 72 h arbiter, default refunds, slashing, public record);
 - gifts (NorenGifts: time-lock gifts with Aave interest on USDC, Secret Santa circles);
 - the Noren Android app (Expo), rebuilt in this season from our own earlier Expo codebase (polaris-clockin);
-- a Base fork dev stack, 465 recorded passes, and the deployment runbook.
+- group pots (NorenPot), x402 invoice payments, Builder Codes, Base Account and Basenames, and a read-only MCP server;
+- a Base fork dev stack, the TESTING.md ledger, and one launch command (`pnpm launch:base`).
 
 The full ETHGlobal submission is kept in [docs/ethglobal/HACKATHON_SUBMISSION_FORM.md](docs/ethglobal/HACKATHON_SUBMISSION_FORM.md).
 
 ## Honest status
 
-- **Fork only.** Nothing is on Base mainnet yet; that needs a funded deployer and Nick's approval.
+- **Fork only.** Nothing is on Base mainnet yet. One step remains, and it is Nick's: fund the deployer
+  (0.000747492606 ETH), add the Builder Code, and run `NOREN_BASE_MAINNET_APPROVED=yes pnpm launch:base`.
 - **Not on Base:** CCIP, CCTP into Base (not in this build), cross-chain Aqua, World ID, 0G.
 - Unaudited hackathon code.
