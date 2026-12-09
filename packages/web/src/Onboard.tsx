@@ -10,6 +10,7 @@ import { privateKeyToAccount, generatePrivateKey } from "viem/accounts";
 import { isAddress, toHex, type Address, type Hex } from "viem";
 import { PRIVY_APP_ID, privyActions, waitForPrivy } from "./signer";
 import { connectWallet, useBrowserWallets, type InjectedWallet } from "./browser-wallet";
+import { BASE_ACCOUNT_RDNS } from "./base-account";
 import { SERVER, usdc, type Config } from "./api";
 import { Copy, Icon, Logo, msgOf } from "./ui";
 import { QR } from "./kit";
@@ -138,7 +139,7 @@ const { invoice } = await noren.invoices.create({
               </button>
               {wallets?.length ? wallets.map((w) => (
                 <button key={w.info.uuid} className="ob-choice" disabled={!!busy} onClick={() => run(w.info.uuid, async () => { onSession(await signIn(cfg, w)); setStep(1); })}>
-                  {w.info.icon ? <img src={w.info.icon} alt="" width={16} height={16} style={{ borderRadius: 4 }} /> : <Icon.shield />}<span><b>{busy === w.info.uuid ? `Waiting for ${w.info.name}…` : w.info.name}</b><small>Browser wallet: sign one message, nothing is sent on-chain</small></span><Icon.arrow />
+                  {w.info.icon ? <img src={w.info.icon} alt="" width={16} height={16} style={{ borderRadius: 4 }} /> : <Icon.shield />}<span><b>{busy === w.info.uuid ? `Waiting for ${w.info.name}…` : w.info.name}</b><small>{w.info.rdns === BASE_ACCOUNT_RDNS ? "Passkey smart wallet by Base: sign one message, nothing is sent on-chain" : "Browser wallet: sign one message, nothing is sent on-chain"}</small></span><Icon.arrow />
                 </button>
               )) : (
                 <button className="ob-choice" disabled><Icon.shield /><span><b>Browser wallet</b><small>{wallets === null ? "Looking for wallets…" : "No browser wallet detected"}</small></span><Icon.arrow /></button>
