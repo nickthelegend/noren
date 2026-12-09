@@ -18,6 +18,8 @@ const usdcAbi = parseAbi([
   'function authorizationState(address authorizer, bytes32 nonce) view returns (bool)',
   'function balanceOf(address) view returns (uint256)',
   'function transferWithAuthorization(address from, address to, uint256 value, uint256 validAfter, uint256 validBefore, bytes32 nonce, bytes signature)',
+  'event AuthorizationUsed(address indexed authorizer, bytes32 indexed nonce)',
+  'event Transfer(address indexed from, address indexed to, uint256 value)',
 ]);
 export const TRANSFER_WITH_AUTHORIZATION = {
   TransferWithAuthorization: [
@@ -92,8 +94,36 @@ export type X402Options = {
   /** Looks up a payable invoice (null when unknown). */
   invoice: (id: Hex) => Promise<X402Invoice | null>;
   /** Records the payment on the invoice once it settled on chain. */
-  onPaid: (id: Hex, s: SettleResponse) => Promise<void>;
+  onPaid: (id: Hex, s: SettleResponse, authorization: Authorization) => Promise<void>;
+  /** Which invoice an authorization (payer, nonce) already paid, if any: a used nonce is never credited twice. */
+  creditedNonce?: (from: Address, nonce: Hex) => Promise<Hex | null>;
+  /** How far back to look for a front-run settlement (default 400 blocks, about 13 minutes on Base: an authorization
+   *  lives at most maxTimeoutSeconds, 300 s, plus 60 s, so it can only have been settled inside that window). */
+  lookbackBlocks?: bigint;
 };
+
+/** If someone else already submitted this exact authorization to USDC (it's public once signed), the money reached the
+ *  payee in that transaction: find it by USDC's AuthorizationUsed and Transfer logs, matching payer, payee and amount. */
+export async function findSettlement(pub: any, req: Requirement, p: PaymentPayload, lookback = 400n): Promise<SettleResponse | null> {
+  const au = p.payload.authorization;
+  const head = await pub.getBlock();
+  const latest: bigint = head.number;
+  // Nothing can settle the authorization before validAfter: start there (Base makes a block every 2 s), capped by lookback.
+  const since = BigInt(head.timestamp) > BigInt(au.validAfter) ? (BigInt(head.timestamp) - BigInt(au.validAfter)) / 2n + 5n : 5n;
+  const back = since < lookback ? since : lookback;
+  const fromBlock = latest > back ? latest - back : 0n;
+  const used = await pub.getContractEvents({ address: req.asset, abi: usdcAbi, eventName: 'AuthorizationUsed', args: { authorizer: au.from, nonce: au.nonce }, fromBlock, toBlock: latest });
+  for (const u of used as any[]) {
+    const r = await pub.getTransactionReceipt({ hash: u.transactionHash });
+    const moved = r.logs.some((l: any) => {
+      if (l.address.toLowerCase() !== req.asset.toLowerCase() || l.topics.length !== 3) return false;
+      const from = getAddress(`0x${l.topics[1].slice(26)}`), to = getAddress(`0x${l.topics[2].slice(26)}`);
+      return from === getAddress(au.from) && to === req.payTo && BigInt(l.data) === BigInt(req.amount);
+    });
+    if (r.status === 'success' && moved) return { success: true, payer: getAddress(au.from), transaction: u.transactionHash, network: req.network, amount: req.amount };
+  }
+  return null;
+}
 
 /** An HTTP handler for the merchant server: returns true when it answered the request. */
 export function createX402(o: X402Options) {
@@ -125,13 +155,24 @@ export function createX402(o: X402Options) {
     try { payload = unb64<PaymentPayload>(header); } catch { const pr = required('PAYMENT-SIGNATURE is not base64 JSON'); reply(res, 402, pr, { 'PAYMENT-REQUIRED': b64(pr) }); return true; }
     const now = Number((await pub.getBlock()).timestamp);
     const problem = await verifyPayment(pub, d.chainId, requirement, payload, now);
+    if (problem === 'nonce already used' && o.creditedNonce && !(await o.creditedNonce(payload.payload.authorization.from, payload.payload.authorization.nonce))) {
+      // Front-run: this exact authorization was settled by someone else and no invoice was credited with it yet.
+      const found = await findSettlement(pub, requirement, payload, o.lookbackBlocks);
+      if (found) { await o.onPaid(id, found, payload.payload.authorization); reply(res, 200, { invoice: id, status: 'paid', transaction: found.transaction, payer: found.payer, settledBy: 'someone else' }, { 'PAYMENT-RESPONSE': b64(found) }); return true; }
+    }
     if (problem) { const pr = required(problem); reply(res, 402, pr, { 'PAYMENT-REQUIRED': b64(pr) }); return true; }
     if (inFlight.has(id)) { reply(res, 409, { error: 'A payment for this invoice is settling' }); return true; }
     inFlight.add(id);
     try {
-      const settled = await settlePayment(pub, relayer, requirement, payload);
+      let settled = await settlePayment(pub, relayer, requirement, payload).catch(async (e) => {
+        // The authorization may have been submitted by someone else between our check and our transaction.
+        const found = await findSettlement(pub, requirement, payload, o.lookbackBlocks);
+        if (found) return found;
+        throw e;
+      });
+      if (!settled.success) settled = (await findSettlement(pub, requirement, payload, o.lookbackBlocks)) ?? settled;
       if (!settled.success) { const pr = required(settled.errorReason); reply(res, 402, pr, { 'PAYMENT-REQUIRED': b64(pr), 'PAYMENT-RESPONSE': b64(settled) }); return true; }
-      await o.onPaid(id, settled);
+      await o.onPaid(id, settled, payload.payload.authorization);
       reply(res, 200, { invoice: id, status: 'paid', transaction: settled.transaction, payer: settled.payer }, { 'PAYMENT-RESPONSE': b64(settled) });
       return true;
     } finally { inFlight.delete(id); }

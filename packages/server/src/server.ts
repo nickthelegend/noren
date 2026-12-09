@@ -17,7 +17,7 @@ import { createPrivateRelay, type PrivateRelayOptions } from './private.ts';
 import { findStoreBySecret, mayAct, newSecretKey, publicStore, validName, validPayout, validateRedirect, validateMetadata, type Principal, type Store } from './stores.ts';
 
 export type DraftInvoice = Pick<Invoice, 'invoiceId' | 'merchant' | 'amount' | 'expiry'> & Partial<Pick<Invoice, 'refundPrecommitment' | 'receiptCommitment'>>;
-export type RecordRow = { invoice: DraftInvoice; status: 'draft' | 'open' | 'paid' | 'refunded'; quote?: UsdcQuote; paymentTx?: Hex; refundTx?: Hex; refundAmount?: bigint; createdAt?: number; boundAt?: number; paidAt?: number; refundedAt?: number; description?: string; successUrl?: string; cancelUrl?: string; metadata?: Record<string, string>; paymentGasUsed?: string; refundGasUsed?: string; paymentBlock?: string; method?: 'private' | 'credit' | 'stocks' | 'usdc' | 'protected' | 'x402'; payer?: Address; creditLineId?: Hex; protectId?: Hex; protectWindowEnd?: number; rateCheck?: RateCheck; stock?: { asset: Address; assetIn: string; usdcOut: string; priceUsd8: string; chainId: number; route?: 'aqua-maker' | 'vault'; maker?: Address; strategyHash?: Hex; makerFeeUsdc?: string } };
+export type RecordRow = { invoice: DraftInvoice; status: 'draft' | 'open' | 'paid' | 'refunded'; quote?: UsdcQuote; paymentTx?: Hex; refundTx?: Hex; refundAmount?: bigint; createdAt?: number; boundAt?: number; paidAt?: number; refundedAt?: number; description?: string; successUrl?: string; cancelUrl?: string; metadata?: Record<string, string>; paymentGasUsed?: string; refundGasUsed?: string; paymentBlock?: string; method?: 'private' | 'credit' | 'stocks' | 'usdc' | 'protected' | 'x402'; payer?: Address; x402?: { from: Address; nonce: Hex }; creditLineId?: Hex; protectId?: Hex; protectWindowEnd?: number; rateCheck?: RateCheck; stock?: { asset: Address; assetIn: string; usdcOut: string; priceUsd8: string; chainId: number; route?: 'aqua-maker' | 'vault'; maker?: Address; strategyHash?: Hex; makerFeeUsdc?: string } };
 type Endpoint = { id: string; merchant: string; url: string; createdAt: number; secret: string };
 type Delivery = { endpointId: string; url: string; attempt: number; status: number | null; ok: boolean; ms: number; error?: string; at: number };
 type MerchantEvent = { id: string; merchant: string; type: string; created: number; data: { invoiceId: Hex; amount: string; status: string; method: string | null; description: string | null; metadata: Record<string, string> | null; paymentTx: Hex | null; refundTx: Hex | null; refundAmount: string | null; quote: UsdcQuote | null }; deliveries: Delivery[] };
@@ -233,9 +233,14 @@ export function createMerchantServer(options: ServerOptions): Server {
       const payTo = await publicClient.readContract({ address: options.deployment.checkout, abi: checkoutAbi, functionName: 'merchantPayout', args: [row.invoice.merchant] }) as Address;
       return { id, amount: row.invoice.amount, payTo: payTo && payTo !== '0x0000000000000000000000000000000000000000' ? payTo : row.invoice.merchant, status: row.status, description: row.description };
     },
-    onPaid: async (id, settled) => {
+    creditedNonce: async (from, nonce) => {
+      for (const r of rows.values()) if (r.x402?.from.toLowerCase() === from.toLowerCase() && r.x402.nonce.toLowerCase() === nonce.toLowerCase()) return r.invoice.invoiceId as Hex;
+      return null;
+    },
+    onPaid: async (id, settled, authorization) => {
       const row = rows.get(id.toLowerCase());
       if (!row) return;
+      row.x402 = { from: authorization.from, nonce: authorization.nonce };
       const receipt = await publicClient.getTransactionReceipt({ hash: settled.transaction as Hex });
       row.status = 'paid'; row.method = 'x402'; row.payer = settled.payer; row.paymentTx = settled.transaction as Hex;
       row.paidAt = Number((await publicClient.getBlock({ blockNumber: receipt.blockNumber })).timestamp); row.paymentBlock = receipt.blockNumber.toString(); row.paymentGasUsed = receipt.gasUsed.toString();

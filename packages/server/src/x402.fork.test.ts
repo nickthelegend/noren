@@ -25,18 +25,27 @@ const merchant = privateKeyToAccount(generatePrivateKey()).address;
 const relayerKey = generatePrivateKey();
 const invoices = new Map<string, { id: Hex; amount: bigint; payTo: Address; status: string }>();
 const paid: { id: Hex; s: SettleResponse }[] = [];
+// Which invoice each authorization nonce paid (the merchant server keeps this on the invoice row).
+const credited = new Map<string, Hex>();
 const inv = (n: number, amount: bigint, payTo = merchant) => { const id = toHex(n, { size: 32 }); invoices.set(id, { id, amount, payTo, status: 'open' }); return id; };
 let server: Server; let base = ''; let snapshot: Hex;
 
 beforeAll(async () => {
   if (Number(await pub.getChainId()) !== 8453) throw new Error(`Setup required: a Base mainnet fork at ${RPC}`);
   snapshot = await pub.request({ method: 'evm_snapshot' });
+  // Mine the fork's own blocks first: a log search that reaches below the fork point goes to the upstream RPC (slow,
+  // rate-limited). On Base itself there is no fork point, so the settlement search needs no such step.
+  await pub.request({ method: 'anvil_mine', params: ['0x40', '0x1'] });
   for (const a of [privateKeyToAccount(relayerKey).address, HOLDER]) await pub.request({ method: 'anvil_setBalance', params: [a, toHex(10n ** 18n)] });
   await pub.request({ method: 'anvil_impersonateAccount', params: [HOLDER] });
   const h = await (createWalletClient({ account: HOLDER, transport: http(RPC) }) as any).writeContract({ address: USDC, abi: erc20, functionName: 'transfer', args: [payer.address, 100_000_000n], chain: null });
   await pub.waitForTransactionReceipt({ hash: h });
   await pub.request({ method: 'anvil_stopImpersonatingAccount', params: [HOLDER] });
-  const mount = createX402({ rpcUrl: RPC, usdc: USDC, relayerKey, invoice: async (id) => invoices.get(id) ?? null, onPaid: async (id, s) => { invoices.get(id)!.status = 'paid'; paid.push({ id, s }); } });
+  const mount = createX402({
+    rpcUrl: RPC, usdc: USDC, relayerKey, invoice: async (id) => invoices.get(id) ?? null,
+    creditedNonce: async (from, n) => credited.get(`${from.toLowerCase()}:${n.toLowerCase()}`) ?? null,
+    onPaid: async (id, s, au) => { invoices.get(id)!.status = 'paid'; paid.push({ id, s }); credited.set(`${au.from.toLowerCase()}:${au.nonce.toLowerCase()}`, id); },
+  });
   server = createServer(async (req, res) => { if (!(await mount(req, res))) { res.writeHead(404); res.end(); } });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
   base = `http://127.0.0.1:${(server.address() as any).port}`;
@@ -112,6 +121,36 @@ describe('x402 v2 exact: paying a Noren invoice with one signed USDC authorizati
     // too little USDC: a valid signature from an empty wallet
     expect(await err(await signPayment(poor, 8453, req, t, nonce()))).toBe('insufficient USDC');
     expect(invoices.get(id)!.status).toBe('open');
+  });
+
+  it('credits a front-run payment once: someone else submits the signed authorization to USDC first', async () => {
+    const id = inv(5, 3_000_000n);
+    const req = (await required(id)).accepts[0];
+    const header = await signPayment(payer, 8453, req, await now(), nonce());
+    const au = unb64<any>(header).payload;
+    // The authorization is public once signed: an outsider submits it straight to USDC before Noren does.
+    const outsider = privateKeyToAccount(generatePrivateKey());
+    await pub.request({ method: 'anvil_setBalance', params: [outsider.address, toHex(10n ** 17n)] });
+    const usdc = parseAbi(['function transferWithAuthorization(address from, address to, uint256 value, uint256 validAfter, uint256 validBefore, bytes32 nonce, bytes signature)']);
+    const a = au.authorization;
+    const m0 = await bal(merchant);
+    const front = await (createWalletClient({ account: outsider, transport: http(RPC) }) as any).writeContract({ address: USDC, abi: usdc, functionName: 'transferWithAuthorization', chain: null,
+      args: [a.from, a.to, BigInt(a.value), BigInt(a.validAfter), BigInt(a.validBefore), a.nonce, au.signature] });
+    await pub.waitForTransactionReceipt({ hash: front });
+    expect((await bal(merchant)) - m0).toBe(3_000_000n);
+    // The agent's request arrives after: Noren finds that settlement and marks this invoice paid with it.
+    const r = await pay(id, header);
+    expect(r.status, await r.clone().text()).toBe(200);
+    const body = await r.json();
+    expect(body).toMatchObject({ status: 'paid', transaction: front, settledBy: 'someone else' });
+    expect(invoices.get(id)!.status).toBe('paid');
+    expect((await bal(merchant)) - m0).toBe(3_000_000n); // paid once, not twice
+    // The same authorization can't pay a second invoice with the same payee and amount.
+    const other = inv(6, 3_000_000n);
+    const again = await pay(other, header);
+    expect(again.status).toBe(402);
+    expect((await again.json()).error).toBe('nonce already used');
+    expect(invoices.get(other)!.status).toBe('open');
   });
 
   it('answers 404 for an unknown invoice and leaves other routes alone', async () => {
