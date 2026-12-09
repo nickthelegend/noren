@@ -58,23 +58,22 @@ Mainnet awaits `NOREN_DEPLOYER_KEY` funded with the rehearsal budget below and N
 Set `VITE_NOREN_BUILDER_CODE` from Base Dashboard for attribution and `VITE_NOREN_PAYMASTER_URL` from CDP for gas sponsorship. CDP Onramp also needs implementation and a server-side CDP key. A Base Account holder needs to complete the passkey popup in a real browser. Mobile Privy needs its SDK integration and `EXPO_PUBLIC_PRIVY_APP_ID`. Basescan verification needs `ETHERSCAN_API_KEY`. The submission needs Nick’s X account and the signed-in form.
 
 ## Nick's to-do, in order (exact commands)
-Everything runs from `projects/_wt/noren-base` (branch `base`). This round was committed locally. Mainnet deployment and the submission post are pending.
+Everything runs from `projects/_wt/noren-base` (branch `base`, pushed to github.com/nickthelegend/noren/tree/base).
+Nothing has been deployed to mainnet or posted.
 1. **Make the deployer and fund it.** `sh scripts/new-base-deployer.sh` prints the one address to fund. Send it
-   **0.000747492606 ETH on Base (about $1.21)**. The leftover gets swept back at the end. Budget: [MAINNET.md](MAINNET.md).
-2. **Roles:** the underwriter, CRE forwarder and World ID signer default to the deployer (your Nov 29 call), so there's
-   nothing to fill. To separate them later, set `NOREN_BASE_UNDERWRITER`, `NOREN_BASE_FORWARDER`,
-   `NOREN_BASE_WORLD_ID_SIGNER`. Optionally add `NOREN_BASE_OWNER` (a Safe) and `NOREN_BASE_SWEEP_TO` (where the
-   leftover ETH goes).
-3. **Rehearse from the funded key** (fork, no spend): `pnpm deploy:mainnet:rehearse`. It must end with
-   "wrote docs/proof/mainnet-dryrun.json".
-4. **Deploy (real ETH):** `NOREN_BASE_MAINNET_APPROVED=yes pnpm deploy:mainnet`. It writes `docs/proof/mainnet.json`,
-   fills the README table and sweeps the leftover.
-5. **Verify on Basescan:** `ETHERSCAN_API_KEY=… sh scripts/verify-basescan.sh`.
-6. **Optional, for Pay with stocks:** a maker with a small USDC float (20 USDC), per [MAINNET.md](MAINNET.md#maker-inventory-the-honest-plan).
-7. **Host it:** run the server on the deployment files, then build the app with
-   `VITE_NOREN_API=<server URL> pnpm --dir packages/web build:mainnet` and serve `packages/web/dist-mainnet`.
-8. **Post the [61-second demo](../packages/web/public/demo/stock-checkout.mp4)** on X tagging @buildonbase. It shows the $148 NVDAc checkout and a separate credit line on a Base fork. The longer storyboard in `research/films/noren/FILM-DRAFT.md` adds disputes, Pot and x402. The short cut is available now.
-9. **Fill the submission form by Dec 12, 23:59 UTC**, once Base links it. Answers are in
-   [HACKATHON_SUBMISSION_FORM.md](../HACKATHON_SUBMISSION_FORM.md). Stage: Live product after step 4 (else
-   Prototype). Token: No. Entry: Build New. Track: Programmable Stock Markets.
-10. **Optional:** the build-in-public posts (`marketing/noren-base-x/BUILD-IN-PUBLIC.md`), for the $6,000 community award.
+   **0.000747492606 ETH on Base (about $1.21)**. The leftover gets swept back at the end.
+2. **Add your Base Builder Code** (Base Dashboard -> Settings -> Builder Code) to `.env.base-deployer` as
+   `VITE_NOREN_BUILDER_CODE=bc_…`. The roles (underwriter, CRE forwarder, World ID signer) default to the deployer.
+3. **Launch, one command:** `pnpm launch:base --check` says what's missing. Then
+   `NOREN_BASE_MAINNET_APPROVED=yes pnpm launch:base` rehearses on a fork, deploys to Base mainnet, verifies on
+   Basescan (if `ETHERSCAN_API_KEY` is set) and builds the mainnet web app (if `VITE_NOREN_API` is set). It writes
+   `docs/proof/mainnet.json` and fills the README table.
+4. **Post the [61-second demo](../packages/web/public/demo/stock-checkout.mp4)** on X tagging @buildonbase (required).
+   Drafts are in `marketing/noren-base-x/BUILD-IN-PUBLIC.md`.
+5. **Submit the form by Dec 12, 23:59 UTC** with the X post link. Answers are in
+   [HACKATHON_SUBMISSION_FORM.md](../HACKATHON_SUBMISSION_FORM.md).
+
+Optional, after launch:
+- a maker with a small USDC float for Pay with stocks ([MAINNET.md](MAINNET.md#maker-inventory-the-honest-plan));
+- a CDP Paymaster URL (`VITE_NOREN_PAYMASTER_URL`) for sponsored Base Account gas;
+- hosting the server behind a geo-aware proxy.
